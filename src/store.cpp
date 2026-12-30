@@ -63,6 +63,16 @@ QByteArray content(const QString &path)
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
 
+// When the kernel that comes with NihilityOS was made, in seconds. 0 without one.
+qint64 kernelDate(const QByteArray &lock)
+{
+    const QJsonObject data = QJsonDocument::fromJson(lock).object();
+    const QJsonObject nodes = data["nodes"_L1].toObject();
+    const QString system = nodes[data["root"_L1].toString()]["inputs"_L1]["nihilityos"_L1].toString();
+    const QString kernel = nodes[system]["inputs"_L1]["nix-cachyos-kernel"_L1].toString();
+    return nodes[kernel]["locked"_L1]["lastModified"_L1].toInteger();
+}
+
 QString helper()
 {
     return qEnvironmentVariable("NIHILITY_CENTER_ACTIVATE", u"nihility-center-activate"_s);
@@ -1109,6 +1119,8 @@ void Store::built(const QString &system)
             return;
         }
         nextTrial();
+    } else if (system.isEmpty() && m_task == "update"_L1 && !m_newestKernel && kernelDate(content(lockFile())) > 0) {
+        updateKernel();
     } else if (system.isEmpty()) {
         if (m_settingUp || !startTrials())
             finish(u"failed"_s, u"build"_s);
@@ -1201,6 +1213,7 @@ bool Store::startUpdate(const QString &task)
     m_lastLine.clear();
     m_skipped.clear();
     m_nix.clear();
+    m_newestKernel = false;
     m_task = task;
     setProgress(m_nix.progress());
     emit logChanged();
@@ -1217,10 +1230,33 @@ void Store::updateSystem()
     setState(u"building"_s);
     startGroup(u"nix"_s, { u"--extra-experimental-features"_s, u"nix-command flakes"_s, u"flake"_s, u"update"_s, u"nihilityos"_s, u"--flake"_s, m_setup.flake },
         [this](bool ok, const QString &) {
-            if (ok)
-                build();
-            else
+            if (!ok)
                 finish(u"failed"_s, u"download"_s);
+            // This computer can already have a newer kernel than NihilityOS: it does not go back.
+            else if (const qint64 date = kernelDate(content(lockFile())); date > 0 && date < kernelDate(m_saved.first().content))
+                updateKernel();
+            else
+                build();
+        });
+}
+
+// An old CachyOS kernel can leave the internet: the one of NihilityOS can be gone.
+void Store::updateKernel()
+{
+    m_newestKernel = true;
+    m_nix.clear();
+    setProgress(m_nix.progress());
+    appendLog("nihility-center: taking the newest kernel\n");
+    const QByteArray before = content(lockFile());
+    startGroup(u"nix"_s, { u"--extra-experimental-features"_s, u"nix-command flakes"_s, u"flake"_s, u"update"_s, u"nihilityos/nix-cachyos-kernel"_s, u"--flake"_s, m_setup.flake },
+        [this, before](bool ok, const QString &) {
+            if (!ok)
+                finish(u"failed"_s, u"download"_s);
+            // It already was the newest: a second build would fail like the first.
+            else if (content(lockFile()) == before)
+                finish(u"failed"_s, u"build"_s);
+            else
+                build();
         });
 }
 

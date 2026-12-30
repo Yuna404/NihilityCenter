@@ -101,6 +101,7 @@ This page only exists on NihilityOS: a configuration whose `flake.lock` has an i
 
 - It downloads the newest commit of that input and shows its `CHANGELOG.md`. Each `## ` starts a version, each `- ` is a point. The versions that this computer does not have yet are marked as new.
 - *Update* runs `nix flake update nihilityos`, builds the system, then switches to it. The rest comes in the versions that NihilityOS was tested with. The list of applications and the files of the user do not change.
+- An old CachyOS kernel can leave the internet. When NihilityOS has an older kernel than this computer, or when the system cannot be built with it, the update takes the newest one instead (`nix flake update nihilityos/nix-cachyos-kernel`).
 - A version that cannot be built, a refused password, *Cancel* or a power cut puts `flake.lock` back.
 - The percentage counts the downloads and the builds that Nix announced. Before that, Nix has no number to give and the gauge only moves.
 - *Go back to the version of before* puts back the `flake.lock` from before the last update. It disappears as soon as something else changes this file: a backup is then the way back.

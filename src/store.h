@@ -226,6 +226,7 @@ private:
     QString lockFile() const { return m_setup.flake + QLatin1String("/flake.lock"); }
     bool startUpdate(const QString &task);
     void rememberUpdate() const;
+    void updateKernel();
     void setProgress(const QVariantMap &progress);
     void runAsRoot(const QStringList &command);
     void askPassword();
@@ -276,6 +277,7 @@ private:
     QString m_task;
     QString m_freed;
     NixLog m_nix;
+    bool m_newestKernel = false; // the update already took the newest one
     QVariantMap m_progress;
     QByteArray m_answer; // what pkexec or sudo said
     bool m_checking = false;
