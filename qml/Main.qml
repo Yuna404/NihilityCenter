@@ -1,0 +1,388 @@
+import QtQuick
+import QtQuick.Controls.Basic
+
+ApplicationWindow {
+    id: window
+
+    property string page: "discover"
+    property string opened: ""
+    property string wantedService: ""
+    readonly property string query: search.text.trim()
+    readonly property bool ready: catalog.count > 0
+
+    width: 1180
+    height: 780
+    minimumWidth: 760
+    minimumHeight: 520
+    visible: true
+    title: "Nihility Center"
+    color: "transparent"
+    onClosing: close => { close.accepted = false; app.closeWindow(); }
+    Component.onCompleted: appimages.restoreAll()
+
+    // The second argument only makes the answer follow the changes of the list.
+    function statusOf(item, revision) {
+        if (!item)
+            return "";
+        const nix = item.attribute ? store.status("nix:" + item.attribute, item.packageName ?? "") : "";
+        const flathub = item.flatpak ? store.status("flathub:" + item.flatpak, "") : "";
+        return nix && nix !== "system" ? nix : flathub || nix;
+    }
+    function changeTheme(id) {
+        const taken = scene.grabToImage(result => {
+            oldTheme.grab = result;
+            oldTheme.source = result.url;
+            theme.choice = id;
+            // The animator only gives the opacity back at the end, so the picture is shown first.
+            oldTheme.opacity = 1;
+            blend.restart();
+        });
+        if (!taken)
+            theme.choice = id;
+    }
+    function openService(id) {
+        go(services.items.find(item => item.id === id)?.group.match(/^(desktops|compositors|login)$/) ? "desktops" : "services");
+        wantedService = id;
+    }
+    // The services that a search is about: their package alone would do nothing.
+    function servicesFor(text) {
+        const word = text.toLowerCase();
+        return word.length < 3 ? [] : services.items.filter(item => Tr.t("sv-" + item.id).toLowerCase().includes(word) || item.packages.some(name => name.startsWith(word))).slice(0, 2);
+    }
+    function go(name) {
+        wantedService = "";
+        search.clear();
+        opened = "";
+        page = name;
+    }
+
+    Shortcut { sequences: [StandardKey.Find]; enabled: !wizard.needed; onActivated: search.forceActiveFocus() }
+    Shortcut { sequence: "Escape"; enabled: store.state === "idle"; onActivated: window.opened ? window.opened = "" : search.clear() }
+    Shortcut { sequences: [StandardKey.Close]; onActivated: app.closeWindow() }
+    Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: app.quit() }
+
+    // A category of the menu. Its title opens and closes it.
+    component Section: Column {
+        id: section
+        property string name
+        property var pages: []
+        readonly property bool folded: theme.folded.includes(name)
+        readonly property bool current: window.query === "" && pages.some(entry => entry[0] === window.page)
+
+        width: parent.width
+        spacing: 2
+
+        AbstractButton {
+            id: title
+            property bool used: false
+            width: parent.width
+            height: 32
+            text: Tr.t("section-" + section.name)
+            onClicked: {
+                used = true;
+                theme.fold(section.name);
+            }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            background: Rectangle {
+                radius: 10
+                color: title.hovered ? theme.colors.surface : "transparent"
+                border.width: title.visualFocus ? 2 : 0
+                border.color: theme.colors.accent
+                Behavior on color { ColorAnimation { duration: Motion.quick } }
+                Ripple { control: title; radius: parent.radius }
+            }
+            contentItem: Item {
+                Text {
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: title.text
+                    color: section.folded && section.current ? theme.colors.accent : theme.quiet
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+                Icon {
+                    anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    width: 14
+                    height: 14
+                    name: "back"
+                    color: theme.quiet
+                    rotation: section.folded ? 180 : 270
+                    Behavior on rotation { enabled: title.used; NumberAnimation { duration: Motion.normal; easing { type: Easing.BezierSpline; bezierCurve: Motion.standard } } }
+                }
+            }
+        }
+        Item {
+            width: parent.width
+            height: section.folded ? 0 : entries.implicitHeight
+            opacity: section.folded ? 0 : 1
+            visible: height > 0
+            clip: true
+            Behavior on height { enabled: title.used; NumberAnimation { duration: Motion.normal; easing { type: Easing.BezierSpline; bezierCurve: Motion.standard } } }
+            Behavior on opacity { enabled: title.used; NumberAnimation { duration: Motion.normal; easing.type: Easing.InOutQuad } }
+            Column {
+                id: entries
+                width: parent.width
+                spacing: 4
+                Repeater {
+                    model: section.pages
+                    NavItem { required property var modelData; page: modelData[0]; symbol: modelData[1] }
+                }
+            }
+        }
+    }
+
+    component NavItem: AbstractButton {
+        id: nav
+        property string page
+        property string symbol
+        readonly property bool active: window.page === page && window.query === ""
+
+        width: parent.width
+        height: 42
+        text: Tr.t(page)
+        onClicked: window.go(page)
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        background: Rectangle {
+            radius: 11
+            color: nav.hovered && !nav.active ? theme.colors.surface : "transparent"
+            Behavior on color { ColorAnimation { duration: Motion.quick } }
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width * (nav.active ? 1 : 0.7)
+                height: parent.height
+                radius: parent.radius
+                color: Qt.tint(theme.colors.sidebar, theme.colors.accentSoft)
+                opacity: nav.active ? 1 : 0
+                Behavior on width { NumberAnimation { duration: Motion.slow; easing { type: Easing.BezierSpline; bezierCurve: Motion.arrive } } }
+                Behavior on opacity { NumberAnimation { duration: Motion.quick } }
+            }
+            Ripple { control: nav; radius: parent.radius }
+            border.width: nav.visualFocus ? 2 : 0
+            border.color: theme.colors.accent
+        }
+        contentItem: Item {
+            Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: nav.symbol; color: nav.active ? theme.colors.accent : theme.quiet }
+            Text { x: 44; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; elide: Text.ElideRight; text: nav.text; color: nav.active ? theme.colors.text : theme.quiet; font.pixelSize: 14; font.weight: nav.active ? Font.DemiBold : Font.Medium }
+        }
+    }
+
+    Rectangle {
+        id: scene
+        anchors.fill: parent
+        color: "transparent"
+
+        // Only these two backgrounds are transparent.
+        Rectangle {
+            visible: !wizard.needed
+            anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: parent.bottom }
+            color: Qt.alpha(theme.colors.window, 1 - theme.transparency)
+        }
+
+        Rectangle {
+            id: sidebar
+            visible: !wizard.needed
+            width: 260
+            height: parent.height
+            color: Qt.alpha(theme.colors.sidebar, 1 - theme.transparency)
+
+            Row {
+                id: brand
+                x: 18
+                y: 22
+                spacing: 12
+                Image { width: 36; height: 36; source: "data/nihility-center.svg"; sourceSize: Qt.size(72, 72) }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+                    Text { text: "Nihility Center"; color: theme.colors.text; font.pixelSize: 16; font.weight: Font.Bold }
+                    ChannelPicker { current: channels.active; onPicked: channel => channels.choose(channel) }
+                }
+            }
+            Flickable {
+                anchors { left: parent.left; right: parent.right; top: brand.bottom; bottom: about.top; topMargin: 20; bottomMargin: 8; leftMargin: 12; rightMargin: 12 }
+                contentHeight: menu.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: menu
+                    width: parent.width
+                    spacing: 14
+                    Section { name: "apps"; pages: [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["services", "power"], ["appimages", "package"], ["installed", "check"]] }
+                    Section { name: "maintenance"; pages: [["backup", "backup"], ["storage", "disk"]] }
+                    // Always the last one: new categories go above.
+                    Section { name: "system"; pages: [["desktops", "desktop"], ["overview", "computer"]] }
+                }
+            }
+            Column {
+                id: about
+                anchors { left: parent.left; bottom: parent.bottom; margins: 18 }
+                spacing: 3
+                Text { visible: window.ready; text: Tr.count(catalog.count); color: theme.quiet; font.pixelSize: 12 }
+                Text { text: "Version " + Qt.application.version; color: theme.quiet; font.pixelSize: 12 }
+            }
+            SettingsMenu { onThemePicked: id => window.changeTheme(id); onFlatpakRemoveAsked: removeFlatpak.open(); onServiceAsked: id => window.openService(id); anchors { right: parent.right; rightMargin: 12; verticalCenter: about.verticalCenter } }
+        }
+
+        Item {
+            id: main
+            visible: !wizard.needed
+            anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: footer.top; leftMargin: 28; rightMargin: 16; topMargin: 18; bottomMargin: 14 }
+
+            TextField {
+                id: search
+                width: Math.min(520, parent.width - 12)
+                height: 42
+                leftPadding: 44
+                rightPadding: 40
+                focus: true
+                placeholderText: Tr.t("search")
+                placeholderTextColor: theme.colors.textMuted
+                color: theme.colors.text
+                selectionColor: theme.colors.accent
+                selectedTextColor: theme.colors.onAccent
+                font.pixelSize: 14
+                onTextChanged: window.opened = ""
+                background: Rectangle {
+                    radius: height / 2
+                    color: theme.colors.surface
+                    border.width: 1
+                    border.color: search.activeFocus ? theme.colors.accent : theme.colors.border
+                    Behavior on border.color { ColorAnimation { duration: Motion.quick } }
+                    Icon { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; name: "search"; color: theme.colors.textMuted }
+                }
+                AbstractButton {
+                    visible: search.text !== ""
+                    anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    width: 28
+                    height: 28
+                    onClicked: search.clear()
+                    contentItem: Icon { name: "close"; width: 16; height: 16; color: theme.colors.textMuted }
+                }
+            }
+
+            Rectangle {
+                id: notice
+                readonly property string message: !store.configured ? Tr.t("notConfigured") : catalog.error ? Tr.t("error-" + catalog.error) : ""
+                visible: message !== ""
+                anchors { top: search.bottom; topMargin: visible ? 14 : 0; left: parent.left; right: parent.right; rightMargin: 12 }
+                height: visible ? 40 : 0
+                radius: 12
+                color: theme.colors.warningSoft
+                Text { anchors { fill: parent; leftMargin: 16; rightMargin: 16 } text: notice.message; color: theme.colors.warning; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+            }
+
+            Item {
+                id: body
+                anchors { top: notice.bottom; topMargin: 20; left: parent.left; right: parent.right; bottom: parent.bottom }
+
+                Loader {
+                    id: pages
+                    width: parent.width
+                    height: parent.height
+                    // Built a little at each frame, so the click stays smooth.
+                    asynchronous: true
+                    onLoaded: arrival.restart()
+                    onVisibleChanged: if (visible && status === Loader.Ready) comeBack.restart()
+                    Entrance { id: arrival; page: pages; dy: 12 }
+                    Entrance { id: comeBack; page: pages; dx: -18 }
+                    visible: window.opened === ""
+                    // Going back must work when the configuration cannot be read anymore.
+                    active: window.ready || (["backup", "storage", "services", "desktops"].includes(window.page) && window.query === "")
+                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : installed
+                }
+                Details {
+                    id: details
+                    width: parent.width
+                    height: parent.height
+                    onVisibleChanged: if (visible) forward.restart()
+                    Entrance { id: forward; page: details; dx: 18 }
+                    visible: window.opened !== ""
+                    appKey: window.opened
+                    onClosed: window.opened = ""
+                    onServiceAsked: id => window.openService(id)
+                }
+                Message { visible: !pages.active; title: Tr.t(catalog.error ? "error-" + catalog.error : "loading"); text: catalog.error ? "" : Tr.t("loadingFirst") }
+            }
+        }
+
+        Component { id: discover; Discover { onServiceAsked: id => window.openService(id); onOpened: key => window.opened = key; onBrowse: window.go("browse") } }
+        Component { id: browse; Browse { onOpened: key => window.opened = key } }
+        Component { id: overview; Overview { } }
+        Component { id: appImages; AppImages { } }
+        Component { id: flakesPage; Flakes { onServiceAsked: id => window.openService(id); onFlatpakRemoveAsked: removeFlatpak.open(); onApplyAsked: saveFirst.ask(() => store.apply()) } }
+        Component { id: servicesPage; Services { wanted: window.wantedService; onFlatpakRemoveAsked: removeFlatpak.open() } }
+        Component { id: desktopsPage; Desktops { wanted: window.wantedService } }
+        Component { id: storagePage; Storage { } }
+        Component { id: backupPage; Backup { onSaveAsked: action => saveFirst.ask(action) } }
+        Component {
+            id: results
+            Item {
+                Column {
+                    id: hints
+                    width: parent.width - 12
+                    spacing: 10
+                    bottomPadding: found.count > 0 ? 14 : 0
+                    Repeater { id: found; model: window.servicesFor(window.query); ServiceHint { required property var modelData; width: hints.width; service: modelData.id; onAsked: id => window.openService(id) } }
+                }
+                AppGrid { id: grid; anchors { top: hints.bottom; left: parent.left; right: parent.right; bottom: parent.bottom } apps: catalog.count > 0 ? catalog.search(window.query) : []; onOpened: key => window.opened = key }
+                Message { visible: grid.count === 0 && found.count === 0; icon: "search"; title: Tr.t("nothing"); text: store.flathubProblem ? Tr.t("flathubHidden") + "\n" + Tr.t(store.flathubProblem) : "" }
+            }
+        }
+        Component { id: installed; Installed { onOpened: key => window.opened = key } }
+
+        Rectangle {
+            id: footer
+            anchors { left: sidebar.right; right: parent.right; bottom: parent.bottom }
+            height: store.pendingCount > 0 ? 66 : 0
+            visible: height > 0
+            clip: true
+            color: theme.colors.surface
+            Behavior on height { NumberAnimation { duration: Motion.slow; easing { type: Easing.BezierSpline; bezierCurve: Motion.arrive } } }
+
+            Text {
+                anchors { left: parent.left; leftMargin: 28; right: actions.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                // Reads the names again when the catalogue is ready.
+                readonly property var names: { catalog.count; return store.pending.map(change => (change.changed ? "✎ " : change.adding ? "+ " : "− ") + (change.key.startsWith("service:") ? Tr.t("sv-" + change.key.slice(8)) : change.key.startsWith("channel:") ? Tr.t("channelNew").arg(change.key === "channel:stable" ? channels.number : "unstable") : change.key.startsWith("flake:") ? change.key.replace(/^.*\/([^\/]+)\/[0-9a-f]+(\?dir=[^#]+)?#((nixosModules|homeModules|homeManagerModules)\.)?/, "$1 · ").replace(" · default", "") : catalog.app(change.key).name)); }
+                text: Tr.changes(store.pendingCount) + "  ·  " + names.join("   ")
+                color: theme.colors.text
+                font.pixelSize: 14
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+            Row {
+                id: actions
+                anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
+                spacing: 10
+                PushButton { kind: "soft"; text: Tr.t("cancel"); onClicked: store.clearPending() }
+                PushButton { text: Tr.t("apply"); onClicked: saveFirst.ask(() => store.apply()) }
+            }
+        }
+
+        Loader { anchors.fill: parent; active: wizard.needed; source: active ? "Welcome.qml" : "" }
+        Progress { anchors.fill: parent; z: 10 }
+        SaveFirst { id: saveFirst }
+        RemoveFlatpak { id: removeFlatpak }
+    }
+
+    // A picture of the old colors fades out over the new ones.
+    Image {
+        id: oldTheme
+        property var grab: null
+        anchors.fill: parent
+        z: 20
+        visible: opacity > 0
+        opacity: 0
+        OpacityAnimator {
+            id: blend
+            target: oldTheme
+            from: 1
+            to: 0
+            duration: Motion.slow
+            easing.type: Easing.InOutQuad
+            onFinished: {
+                oldTheme.source = "";
+                oldTheme.grab = null;
+            }
+        }
+    }
+}

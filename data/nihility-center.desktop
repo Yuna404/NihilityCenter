@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nihility Center
+Comment=Manage NihilityOS and its applications
+Comment[fr]=Gérer NihilityOS et ses applications
+Exec=nihility-center
+Icon=nihility-center
+Categories=System;Settings;PackageManager;
+Keywords=store;settings;package;software;flatpak;flathub;nixpkgs;
+StartupNotify=true

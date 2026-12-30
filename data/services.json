@@ -1,0 +1,44 @@
+[
+  { "id": "plasma", "group": "desktops", "icon": "computer", "desktop": "kde", "sessions": ["plasma"], "packages": ["kdePackages.plasma-desktop", "kdePackages.plasma-workspace"] },
+  { "id": "gnome", "group": "desktops", "icon": "computer", "sessions": ["gnome"], "packages": ["gnome-shell", "gnome-session"] },
+  { "id": "cosmic", "group": "desktops", "icon": "computer", "sessions": ["cosmic"], "packages": ["cosmic-session", "cosmic-comp"] },
+
+  { "id": "hyprland", "group": "compositors", "icon": "desktop", "sessions": ["hyprland", "hyprland-uwsm"], "packages": ["hyprland"], "boxes": [{ "name": "basics", "on": true }] },
+  { "id": "niri", "group": "compositors", "icon": "desktop", "sessions": ["niri"], "packages": ["niri"], "boxes": [{ "name": "basics", "on": true }] },
+  { "id": "umbriel", "group": "compositors", "icon": "desktop", "sessions": ["umbriel"], "packages": ["umbriel"], "boxes": [{ "name": "basics", "on": true }] },
+  { "id": "sway", "group": "compositors", "icon": "desktop", "sessions": ["sway"], "packages": ["sway"] },
+  { "id": "mango", "group": "compositors", "icon": "desktop", "sessions": ["mango"], "packages": ["mango"], "boxes": [{ "name": "basics", "on": true }] },
+  { "id": "labwc", "group": "compositors", "icon": "desktop", "sessions": ["labwc"], "packages": ["labwc"], "boxes": [{ "name": "basics", "on": true }] },
+
+  { "id": "tuigreet", "group": "login", "icon": "terminal", "packages": ["tuigreet", "greetd"] },
+  { "id": "regreet", "group": "login", "icon": "login", "packages": ["regreet", "greetd"] },
+  { "id": "sddm", "group": "login", "icon": "login", "packages": ["kdePackages.sddm"] },
+  { "id": "gdm", "group": "login", "icon": "login", "packages": ["gdm"] },
+  { "id": "cosmic-greeter", "group": "login", "icon": "login", "packages": ["cosmic-greeter"] },
+  { "id": "ly", "group": "login", "icon": "terminal", "packages": ["ly"] },
+
+  { "id": "flatpak", "group": "apps", "icon": "package", "packages": ["flatpak"], "boxes": [{ "name": "update", "on": true }] },
+
+  { "id": "tailscale", "group": "network", "icon": "network", "units": ["tailscaled.service"], "packages": ["tailscale"], "boxes": [{ "name": "autostart", "on": true }, { "name": "reach", "on": false }, { "name": "exit", "on": false }] },
+  { "id": "mullvad", "group": "network", "icon": "shield", "units": ["mullvad-daemon.service"], "open": "mullvad-vpn.desktop", "packages": ["mullvad", "mullvad-vpn"] },
+  { "id": "ssh", "group": "network", "icon": "terminal", "units": ["sshd.service"], "packages": ["openssh"], "boxes": [{ "name": "autostart", "on": true }, { "name": "password", "on": false }] },
+  { "id": "syncthing", "group": "network", "icon": "sync", "units": ["syncthing.service"], "link": "http://127.0.0.1:8384", "packages": ["syncthing", "syncthingtray"], "boxes": [{ "name": "autostart", "on": true }] },
+  { "id": "localsend", "group": "network", "icon": "send", "open": "LocalSend.desktop", "packages": ["localsend"] },
+
+  { "id": "vms", "group": "machines", "icon": "computer", "member": "libvirtd", "open": "virt-manager.desktop", "packages": ["virt-manager", "libvirt", "qemu", "gnome-boxes"], "boxes": [{ "name": "windows", "on": false }, { "name": "usb", "on": false }] },
+  { "id": "docker", "group": "machines", "icon": "package", "member": "docker", "units": ["docker.service", "docker.socket"], "packages": ["docker", "docker-compose", "lazydocker"], "boxes": [{ "name": "autostart", "on": true }, { "name": "group", "on": false }] },
+  { "id": "podman", "group": "machines", "icon": "package", "open": "io.github.dvlv.boxbuddyrs.desktop", "packages": ["podman", "podman-desktop", "distrobox", "boxbuddy", "distroshelf"], "boxes": [{ "name": "distrobox", "on": false }, { "name": "docker", "on": false }] },
+  { "id": "waydroid", "group": "machines", "icon": "phone", "units": ["waydroid-container.service"], "open": "Waydroid.desktop", "packages": ["waydroid", "waydroid-nftables"], "boxes": [{ "name": "autostart", "on": true }] },
+
+  { "id": "printing", "group": "hardware", "icon": "printer", "units": ["cups.service", "cups.socket"], "link": "http://localhost:631", "packages": ["cups", "hplip", "gutenprint", "simple-scan"], "boxes": [{ "name": "scanner", "on": false }, { "name": "hp", "on": false }] },
+  { "id": "bluetooth", "group": "hardware", "icon": "bluetooth", "units": ["bluetooth.service"], "open": "blueman-manager.desktop", "packages": ["blueman", "bluez"] },
+  { "id": "openrgb", "group": "hardware", "icon": "bulb", "units": ["openrgb.service"], "open": "org.openrgb.OpenRGB.desktop", "packages": ["openrgb", "openrgb-with-all-plugins"] },
+  { "id": "tablet", "group": "hardware", "icon": "tablet", "user": true, "units": ["opentabletdriver.service"], "open": "OpenTabletDriver.desktop", "packages": ["opentabletdriver"], "boxes": [{ "name": "autostart", "on": true }] },
+  { "id": "mouse", "group": "hardware", "icon": "mouse", "open": "org.freedesktop.Piper.desktop", "packages": ["piper", "libratbag"] },
+  { "id": "cooling", "group": "hardware", "icon": "fan", "units": ["coolercontrold.service"], "open": "org.coolercontrol.CoolerControl.desktop", "packages": ["coolercontrol.coolercontrol-gui", "coolercontrol.coolercontrold", "coolercontrold", "coolercontrol-gui"] },
+  { "id": "firmware", "group": "hardware", "icon": "chip", "open": "org.gnome.Firmware.desktop", "packages": ["fwupd", "gnome-firmware"] },
+
+  { "id": "sunshine", "group": "home", "icon": "game", "user": true, "units": ["sunshine.service"], "link": "https://localhost:47990", "packages": ["sunshine"], "boxes": [{ "name": "autostart", "on": true }] },
+  { "id": "jellyfin", "group": "home", "icon": "video", "units": ["jellyfin.service"], "link": "http://localhost:8096", "packages": ["jellyfin", "jellyfin-web"], "boxes": [{ "name": "autostart", "on": true }, { "name": "network", "on": false }] },
+  { "id": "ollama", "group": "home", "icon": "chat", "units": ["ollama.service"], "packages": ["ollama", "ollama-cuda", "ollama-rocm", "ollama-vulkan", "alpaca"], "boxes": [{ "name": "autostart", "on": true }, { "name": "gpu", "on": false }] }
+]

@@ -1,0 +1,76 @@
+#pragma once
+
+#include <QColor>
+#include <QFileSystemWatcher>
+#include <QObject>
+#include <QTimer>
+#include <QVariantMap>
+
+// The colors of the interface: Acheron dark, Acheron light, or the file written by matugen in
+// ~/.config/nihility-center/theme.json. That file is read again when it changes.
+class Theme : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
+    Q_PROPERTY(QVariantList hero READ hero NOTIFY changed)
+    Q_PROPERTY(QString choice READ choice WRITE setChoice NOTIFY changed)
+    Q_PROPERTY(QVariantList choices READ choices NOTIFY changed)
+    Q_PROPERTY(double transparency READ transparency WRITE setTransparency NOTIFY transparencyChanged)
+    Q_PROPERTY(QColor quiet READ quiet NOTIFY quietChanged)
+    Q_PROPERTY(double maxTransparency READ maxTransparency CONSTANT)
+    Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    Q_PROPERTY(QStringList folded READ folded NOTIFY foldedChanged)
+    Q_PROPERTY(QStringList hidden READ hidden NOTIFY hiddenChanged)
+    Q_PROPERTY(bool french READ french NOTIFY languageChanged)
+
+public:
+    explicit Theme(QObject *parent = nullptr);
+    QVariantMap colors() const { return m_colors; }
+    QVariantList hero() const { return m_hero; }
+    QString choice() const;
+    void setChoice(const QString &choice);
+    QVariantList choices() const;
+
+    // Only the background: the texts, the cards and the pictures stay solid.
+    double transparency() const { return m_transparency; }
+    double maxTransparency() const { return 0.8; }
+    void setTransparency(double value);
+    // The muted text written on the background. It gets stronger with the transparency, to stay readable.
+    QColor quiet() const;
+    Q_INVOKABLE void save() const;
+
+    // "fr", "en", or "" for the language of the system.
+    QString language() const { return m_language; }
+    void setLanguage(const QString &language);
+    bool french() const;
+
+    // The categories of the menu that are closed.
+    QStringList folded() const { return m_folded; }
+    Q_INVOKABLE void fold(const QString &category);
+
+    // The advice that the user does not want to see anymore.
+    QStringList hidden() const { return m_hidden; }
+    Q_INVOKABLE void hide(const QString &advice);
+
+signals:
+    void changed();
+    void transparencyChanged();
+    void quietChanged();
+    void languageChanged();
+    void foldedChanged();
+    void hiddenChanged();
+
+private:
+    void load();
+    void useLanguage() const;
+    QString m_folder;
+    QString m_choice;
+    QString m_language;
+    QStringList m_folded;
+    QStringList m_hidden;
+    double m_transparency = 0;
+    QFileSystemWatcher m_watcher;
+    QTimer m_settle;
+    QVariantMap m_matugen;
+    QVariantMap m_colors;
+    QVariantList m_hero;
+};

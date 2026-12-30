@@ -1,0 +1,212 @@
+import QtQuick
+import QtQuick.Controls.Basic
+
+// Follows a rebuild, from the first download to the new system.
+Rectangle {
+    id: root
+
+    readonly property bool working: ["building", "activating", "cancelling"].includes(step)
+    readonly property bool asking: step === "password"
+    property bool showLog: false
+
+    // The last step stays readable while the dialog disappears.
+    readonly property bool open: store.state !== "idle"
+    property string step: ""
+    property string problem: ""
+    property bool settingUp: false
+    property bool restoring: false
+    property string task: ""
+    readonly property string kind: settingUp ? "setup-" : restoring ? "restore-" : task ? task + "-" : ""
+    function follow() {
+        if (open) {
+            step = store.state;
+            problem = store.problem;
+            settingUp = store.settingUp;
+            restoring = store.restoring;
+            task = store.task;
+        }
+    }
+    Component.onCompleted: follow()
+    function send() {
+        store.submitPassword(password.text);
+        password.clear();
+    }
+    Connections { target: store; function onStateChanged() { root.follow(); } }
+
+    visible: opacity > 0
+    enabled: open
+    opacity: open ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: Motion.normal; easing.type: Easing.InOutQuad } }
+    color: theme.colors.scrim
+    MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: wheel => wheel.accepted = true }
+
+    Rectangle {
+        id: card
+
+        // The password makes the card grow downwards: the top stays where it was.
+        readonly property real fullHeight: box.implicitHeight + 56
+        property real restHeight: fullHeight
+        Binding { target: card; property: "restHeight"; value: card.fullHeight; when: !root.asking; restoreMode: Binding.RestoreNone }
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.max(20, Math.min((root.height - restHeight) / 2, root.height - fullHeight - 20))
+        Behavior on y { enabled: root.visible; NumberAnimation { duration: Motion.normal; easing { type: Easing.BezierSpline; bezierCurve: Motion.standard } } }
+        width: Math.min(620, root.width - 60)
+        height: fullHeight
+        clip: true
+        scale: root.open ? 1 : 0.97
+        Behavior on scale { ScaleAnimator { duration: Motion.slow; easing { type: Easing.BezierSpline; bezierCurve: Motion.arrive } } }
+        Behavior on height { enabled: root.visible; NumberAnimation { duration: root.asking ? Motion.slow : Motion.normal; easing { type: Easing.BezierSpline; bezierCurve: Motion.standard } } }
+        radius: 20
+        color: theme.colors.window
+        border.width: 1
+        border.color: theme.colors.border
+
+        Column {
+            id: box
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 28 }
+            spacing: 14
+
+            Text {
+                width: parent.width
+                text: root.problem === "half" ? Tr.t(root.kind + "half") : root.task ? Tr.pick(root.kind, root.step) : Tr.t(root.step)
+                color: root.step === "failed" ? theme.colors.danger : theme.colors.text
+                font.pixelSize: 21
+                font.weight: Font.Bold
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                width: parent.width
+                visible: text !== ""
+                text: root.step === "failed" ? Tr.pick(root.kind, "problem-" + root.problem) : root.step === "cancelling" ? "" : Tr.pick(root.kind, root.step + (store.freed ? "Freed" : "Text")).arg(Tr.french ? store.freed.replace("iB", "io").replace(".", ",") : store.freed)
+                color: theme.colors.textMuted
+                font.pixelSize: 14
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                width: parent.width
+                visible: (root.step === "done" || root.step === "reboot") && store.skipped.length > 0
+                text: Tr.t("updatesSkipped").arg(store.skipped.join(", "))
+                color: theme.colors.warning
+                font.pixelSize: 14
+                wrapMode: Text.WordWrap
+            }
+            DataReport { width: parent.width; visible: text !== "" && (root.step === "done" || root.step === "reboot") }
+            Rectangle {
+                id: track
+                visible: root.working || root.asking
+                width: parent.width
+                height: 6
+                radius: 3
+                clip: true
+                color: theme.colors.surfaceAlt
+                // Full while the password is asked: the long part is over.
+                Rectangle { width: root.asking ? parent.width : 0; height: parent.height; radius: 3; color: theme.colors.accent; Behavior on width { NumberAnimation { duration: Motion.slow; easing { type: Easing.BezierSpline; bezierCurve: Motion.arrive } } } }
+                Rectangle {
+                    id: runner
+                    visible: root.working
+                    width: parent.width * 0.3
+                    height: parent.height
+                    radius: 3
+                    color: theme.colors.accent
+                    XAnimator on x { running: root.visible && root.working; loops: Animation.Infinite; from: -runner.width; to: track.width; duration: 2200; easing.type: Easing.InOutSine }
+                }
+            }
+            Text { width: parent.width; visible: root.working && !root.showLog; text: store.lastLine; color: theme.colors.textMuted; font.pixelSize: 12; elide: Text.ElideMiddle; textFormat: Text.PlainText }
+
+            // ---- Password ---- //
+            Column {
+                visible: root.asking
+                width: parent.width
+                topPadding: 4
+                spacing: 10
+                opacity: root.asking ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Motion.slow } }
+                TextField {
+                    id: password
+                    width: parent.width
+                    height: 44
+                    leftPadding: 18
+                    rightPadding: 18
+                    enabled: root.asking && !store.checking
+                    echoMode: TextInput.Password
+                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                    placeholderText: Tr.t("passwordField")
+                    placeholderTextColor: theme.colors.textMuted
+                    color: theme.colors.text
+                    selectionColor: theme.colors.accent
+                    selectedTextColor: theme.colors.onAccent
+                    font.pixelSize: 14
+                    onEnabledChanged: if (enabled) forceActiveFocus()
+                    onAccepted: root.send()
+                    background: Rectangle {
+                        radius: height / 2
+                        color: theme.colors.surface
+                        border.width: 1
+                        border.color: store.wrongPassword ? theme.colors.danger : password.activeFocus ? theme.colors.accent : theme.colors.border
+                        Behavior on border.color { ColorAnimation { duration: Motion.quick } }
+                    }
+                }
+                Text {
+                    width: parent.width
+                    text: Tr.t(store.checking ? "passwordChecking" : store.wrongPassword ? "passwordWrong" : "passwordSafety")
+                    color: store.wrongPassword ? theme.colors.danger : theme.colors.textMuted
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+            }
+            Rectangle {
+                visible: root.showLog
+                width: parent.width
+                height: 240
+                radius: 10
+                color: theme.colors.sidebar
+                Flickable {
+                    id: logView
+                    anchors { fill: parent; margins: 12 }
+                    clip: true
+                    contentHeight: logText.implicitHeight
+                    onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
+                    ScrollBar.vertical: ScrollBar { }
+                    TextEdit { id: logText; width: logView.width; text: root.showLog ? store.log : ""; readOnly: true; selectByMouse: true; color: theme.colors.textMuted; font.family: "monospace"; font.pixelSize: 11; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.PlainText }
+                }
+            }
+            Item {
+                width: parent.width
+                height: 40
+                PushButton { kind: "soft"; text: Tr.t("details"); visible: store.log !== ""; onClicked: root.showLog = !root.showLog }
+                Row {
+                    anchors.right: parent.right
+                    visible: root.asking
+                    spacing: 10
+                    PushButton { kind: "soft"; text: Tr.t("cancel"); enabled: !store.checking; onClicked: { password.clear(); store.cancel(); } }
+                    PushButton { text: Tr.pick(root.kind, "continue"); enabled: password.text !== "" && !store.checking; onClicked: root.send() }
+                }
+                PushButton {
+                    anchors.right: parent.right
+                    visible: !root.asking && (root.step === "building" || !root.working)
+                    kind: root.step === "building" ? "soft" : "primary"
+                    enabled: root.step === "building" || !leftovers.erasing
+                    text: Tr.t(root.step === "building" ? "cancel" : root.settingUp && root.step === "done" ? "openStore" : "close")
+                    onClicked: {
+                        if (store.state === "building") {
+                            store.cancel();
+                        } else if (root.settingUp && root.step === "done") {
+                            app.finishSetup();
+                        } else if (root.settingUp && root.step === "reboot") {
+                            app.closeWindow();
+                        } else {
+                            root.showLog = false;
+                            const flatpak = store.status("service:flatpak", "");
+                            const changed = root.step === "done" && (flatpak === "installed" ? store.flathubProblem !== "" : flatpak === "" && store.flathubProblem === "");
+                            store.acknowledge();
+                            leftovers.acknowledge();
+                            if (changed)
+                                app.startAgain();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

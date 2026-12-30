@@ -1,0 +1,12 @@
+{
+  "sections": [
+    { "title": "browsers", "apps": ["org.mozilla.firefox", "com.brave.Browser", "org.chromium.Chromium", "io.gitlab.librewolf-community", "app.zen_browser.zen", "com.vivaldi.Vivaldi"] },
+    { "title": "chat", "apps": ["com.discordapp.Discord", "dev.vencord.Vesktop", "org.telegram.desktop", "org.signal.Signal", "im.riot.Riot", "org.mozilla.thunderbird"] },
+    { "title": "games", "apps": ["com.valvesoftware.Steam", "net.lutris.Lutris", "com.heroicgameslauncher.hgl", "org.prismlauncher.PrismLauncher", "com.usebottles.bottles", "org.libretro.RetroArch"] },
+    { "title": "music", "apps": ["com.spotify.Client", "org.strawberrymusicplayer.strawberry", "org.gnome.Lollypop", "org.atheme.audacious", "org.audacityteam.Audacity", "org.tenacityaudio.Tenacity"] },
+    { "title": "video", "apps": ["org.videolan.VLC", "io.mpv.Mpv", "com.obsproject.Studio", "org.kde.kdenlive", "org.shotcut.Shotcut", "fr.handbrake.ghb"] },
+    { "title": "creation", "apps": ["org.gimp.GIMP", "org.kde.krita", "org.inkscape.Inkscape", "org.blender.Blender", "org.darktable.Darktable", "org.godotengine.Godot"] },
+    { "title": "office", "apps": ["org.libreoffice.LibreOffice", "org.onlyoffice.desktopeditors", "md.obsidian.Obsidian", "org.kde.okular", "com.logseq.Logseq", "org.zotero.Zotero"] },
+    { "title": "tools", "apps": ["com.visualstudio.code", "dev.zed.Zed", "org.keepassxc.KeePassXC", "com.bitwarden.desktop", "org.qbittorrent.qBittorrent", "com.github.tchx84.Flatseal"] }
+  ]
+}
