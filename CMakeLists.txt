@@ -15,6 +15,7 @@ qt_add_executable(nihility-center
   src/catalog.cpp src/catalog.h
   src/channels.cpp src/channels.h
   src/store.cpp src/store.h
+  src/nixlog.cpp src/nixlog.h
   src/backups.cpp src/backups.h
   src/appimages.cpp src/appimages.h
   src/flakes.cpp src/flakes.h src/forge.h
@@ -27,6 +28,7 @@ qt_add_executable(nihility-center
   src/leftovers.cpp src/leftovers.h
   src/storage.cpp src/storage.h
   src/flakefile.cpp src/flakefile.h
+  src/updates.cpp src/updates.h
   src/wizard.cpp src/wizard.h
 )
 target_compile_definitions(nihility-center PRIVATE NIHILITY_CENTER_VERSION="${PROJECT_VERSION}" NIHILITY_CENTER_ADDRESS="${NIHILITY_CENTER_ADDRESS}")

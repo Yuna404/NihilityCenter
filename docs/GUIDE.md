@@ -95,6 +95,16 @@ For what is neither in nixpkgs nor in Flathub. Give a file, the link of a file, 
 - Left alone: links and folders written by the configuration, folders that another installed application shares, keys, and what the whole session uses.
 - The data only leaves once the new system runs. After a cancel or a failure, nothing is deleted. There is no trash: it is final.
 
+## Updates Of NihilityOS
+
+This page only exists on NihilityOS: a configuration whose `flake.lock` has an input named `nihilityos`. The name of the system does not count.
+
+- It downloads the newest commit of that input and shows its `CHANGELOG.md`. Each `## ` starts a version, each `- ` is a point. The versions that this computer does not have yet are marked as new.
+- *Update* runs `nix flake update nihilityos`, builds the system, then switches to it. The rest comes in the versions that NihilityOS was tested with. The list of applications and the files of the user do not change.
+- A version that cannot be built, a refused password, *Cancel* or a power cut puts `flake.lock` back.
+- The percentage counts the downloads and the builds that Nix announced. Before that, Nix has no number to give and the gauge only moves.
+- *Go back to the version of before* puts back the `flake.lock` from before the last update. It disappears as soon as something else changes this file: a backup is then the way back.
+
 ## Backup And Restore
 
 A backup is a copy of the whole folder of the configuration, with its versions (`flake.lock`) and its list of applications. Personal files are not in it.
@@ -156,6 +166,8 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/catalog.cpp` | The list of applications, from nixpkgs and Flathub |
 | `src/channels.cpp` | The stable and unstable channels, and the choice between them |
 | `src/store.cpp` | The list, the build and the way back |
+| `src/nixlog.cpp` | Reads the output of Nix: the text and the progress |
+| `src/updates.cpp` | The newest NihilityOS and its changelog |
 | `src/wizard.cpp` | The first start: finds the configuration and shows the changes |
 | `src/flakefile.cpp` | Adds Nihility Center to the text of a `flake.nix` |
 | `src/flakes.cpp` | The flakes: search on GitHub and reading |

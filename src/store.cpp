@@ -51,6 +51,18 @@ bool inGit(const QString &path)
     return false;
 }
 
+// flake.lock before and after the last update of NihilityOS.
+QString updateRecord()
+{
+    return stateFolder() + u"/system-update.json"_s;
+}
+
+QByteArray content(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
 QString helper()
 {
     return qEnvironmentVariable("NIHILITY_CENTER_ACTIVATE", u"nihility-center-activate"_s);
@@ -172,7 +184,7 @@ void Store::recover()
         if (setup && m_setup.valid()) {
             // The new system was started just before the interruption: the files are right.
             QFile::remove(journal());
-        } else if (setup || (m_setup.valid() && !saved.isEmpty() && saved.first().path == m_setup.file)) {
+        } else if (setup || (m_setup.valid() && !saved.isEmpty() && (saved.first().path == m_setup.file || saved.first().path == lockFile()))) {
             m_saved = saved;
             restoreFiles();
         }
@@ -966,6 +978,7 @@ void Store::apply()
     if (!m_setup.valid() || pendingCount() == 0 || m_process || busy())
         return;
     m_source.clear();
+    m_task.clear();
     m_log.clear();
     m_lastLine.clear();
     m_skipped.clear();
@@ -1026,7 +1039,16 @@ void Store::startGroup(const QString &program, const QStringList &arguments, con
     m_process = new QProcess(this);
     // Its own group, so that a cancel also stops what it started.
     m_process->setChildProcessModifier([] { ::setpgid(0, 0); });
-    connect(m_process, &QProcess::readyReadStandardError, this, [this] { appendLog(m_process->readAllStandardError()); });
+    connect(m_process, &QProcess::readyReadStandardError, this, [this] {
+        const QByteArray data = m_process->readAllStandardError();
+        if (!updating()) {
+            appendLog(data);
+            return;
+        }
+        if (const QByteArray text = m_nix.read(data); !text.isEmpty())
+            appendLog(text);
+        setProgress(m_nix.progress());
+    });
     connect(m_process, &QProcess::finished, this, [this, done](int code, QProcess::ExitStatus status) {
         const QString output = QString::fromUtf8(m_process->readAllStandardOutput()).trimmed();
         m_process->deleteLater();
@@ -1051,6 +1073,8 @@ void Store::build()
     QStringList arguments { u"--extra-experimental-features"_s, u"nix-command flakes"_s, u"build"_s, u"--no-link"_s,
         u"--print-out-paths"_s, u"--print-build-logs"_s,
         flake + u"#nixosConfigurations.\""_s + m_setup.host + u"\".config.system.build.toplevel"_s };
+    if (updating())
+        arguments << u"--log-format"_s << u"internal-json"_s;
     // The running system does not know a new cache yet. Nix ignores this for the users it does not trust.
     QStringList caches;
     QFile file(listIn(flake));
@@ -1068,6 +1092,11 @@ void Store::build()
 
 void Store::built(const QString &system)
 {
+    if (updating() && !system.isEmpty()) {
+        QVariantMap progress = m_progress;
+        progress[u"percent"_s] = 100;
+        setProgress(progress);
+    }
     if (m_trial) {
         if (!system.isEmpty()) {
             m_good = m_tried;
@@ -1160,6 +1189,75 @@ void Store::nextTrial()
         activate(m_goodSystem);
     else
         build();
+}
+
+// ---- NihilityOS ---- //
+
+bool Store::startUpdate(const QString &task)
+{
+    if (!m_setup.valid() || m_process || m_state != "idle"_L1 || pendingCount() > 0)
+        return false;
+    m_log.clear();
+    m_lastLine.clear();
+    m_skipped.clear();
+    m_nix.clear();
+    m_task = task;
+    setProgress(m_nix.progress());
+    emit logChanged();
+    if (saveFiles({ lockFile() }))
+        return true;
+    finish(u"failed"_s, u"write"_s);
+    return false;
+}
+
+void Store::updateSystem()
+{
+    if (!startUpdate(u"update"_s))
+        return;
+    setState(u"building"_s);
+    startGroup(u"nix"_s, { u"--extra-experimental-features"_s, u"nix-command flakes"_s, u"flake"_s, u"update"_s, u"nihilityos"_s, u"--flake"_s, m_setup.flake },
+        [this](bool ok, const QString &) {
+            if (ok)
+                build();
+            else
+                finish(u"failed"_s, u"download"_s);
+        });
+}
+
+// Only as long as flake.lock is the one that the update wrote: something else could be lost otherwise.
+bool Store::canGoBack() const
+{
+    const QJsonObject record = QJsonDocument::fromJson(content(updateRecord())).object();
+    return m_setup.valid() && !record.isEmpty() && record["after"_L1].toString().toUtf8() == content(lockFile());
+}
+
+void Store::goBack()
+{
+    if (!canGoBack() || !startUpdate(u"goback"_s))
+        return;
+    const QJsonObject record = QJsonDocument::fromJson(content(updateRecord())).object();
+    if (writeFile(lockFile(), record["before"_L1].toString().toUtf8()))
+        build();
+    else
+        finish(u"failed"_s, u"write"_s);
+}
+
+void Store::rememberUpdate() const
+{
+    const QByteArray before = m_saved.isEmpty() ? QByteArray() : m_saved.first().content;
+    const QByteArray after = content(lockFile());
+    if (m_task == "goback"_L1)
+        QFile::remove(updateRecord());
+    else if (!before.isEmpty() && before != after)
+        writeFile(updateRecord(), QJsonDocument(QJsonObject { { u"before"_s, QString::fromUtf8(before) }, { u"after"_s, QString::fromUtf8(after) } }).toJson());
+}
+
+void Store::setProgress(const QVariantMap &progress)
+{
+    if (m_progress == progress)
+        return;
+    m_progress = progress;
+    emit progressChanged();
 }
 
 // ---- Nix store ---- //
@@ -1343,7 +1441,7 @@ QProcess *Store::startHelper(const QString &program, const QStringList &argument
 
 void Store::finishActivation(int code)
 {
-    if (!m_task.isEmpty()) {
+    if (!m_task.isEmpty() && !updating()) {
         looked(code);
         return;
     }
@@ -1380,6 +1478,8 @@ void Store::finish(const QString &state, const QString &problem)
 {
     m_trial = false;
     if (state == "done"_L1 || state == "reboot"_L1) {
+        if (updating())
+            rememberUpdate();
         // Only a change that worked goes in the history.
         if (!m_settingUp && !m_saved.isEmpty() && m_saved.first().path == m_setup.file && m_saved.first().existed)
             saveHistory(m_saved.first().content);

@@ -58,6 +58,7 @@ Application::Application(const Setup &setup, QObject *parent)
     , m_leftovers(&m_store, &m_appImages)
     , m_pictures(&m_store)
     , m_services(setup.missing, setup.sessions)
+    , m_updates(setup.flake)
     , m_wizard(&m_store, !setup.valid() && setup.flake.isEmpty())
 {
     m_open = m_menu.addAction(QString());
@@ -90,6 +91,8 @@ Application::Application(const Setup &setup, QObject *parent)
     connect(&m_store, &Store::stateChanged, this, [this] {
         if (m_store.state() == "done"_L1 && m_store.task() == "compression"_L1)
             m_storage.keepCompression(m_store.log());
+        if (m_store.state() == "done"_L1 && m_store.updating())
+            m_renewed = true;
     });
     connect(&m_leftovers, &Leftovers::changed, this, [this] {
         if (!m_engine && !m_leftovers.erasing())
@@ -191,6 +194,7 @@ void Application::open()
         { u"trial"_s, QVariant::fromValue<QObject *>(&m_trial) },
         { u"services"_s, QVariant::fromValue<QObject *>(&m_services) },
         { u"permissions"_s, QVariant::fromValue<QObject *>(&m_permissions) },
+        { u"updates"_s, QVariant::fromValue<QObject *>(&m_updates) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
         { u"computer"_s, QVariant::fromValue<QObject *>(&m_computer) },
         { u"theme"_s, QVariant::fromValue<QObject *>(&m_theme) },
@@ -274,13 +278,28 @@ void Application::startAgain()
     finishSetup();
 }
 
+QString Application::installed() const
+{
+    return u"/etc/profiles/per-user/"_s + (m_wizard.needed() ? m_wizard.user() : qEnvironmentVariable("USER")) + u"/bin/nihility-center"_s;
+}
+
+bool Application::renew()
+{
+    const QString other = QFileInfo(installed()).canonicalPath();
+    if (other.isEmpty() || other == QFileInfo(QCoreApplication::applicationFilePath()).canonicalPath())
+        return false;
+    startAgain();
+    return true;
+}
+
 void Application::launch(bool hidden)
 {
     QString program = QCoreApplication::applicationFilePath();
-    const QString installed = u"/etc/profiles/per-user/"_s + m_wizard.user() + u"/bin/nihility-center"_s;
-    if (m_wizard.needed() && QFileInfo(installed).isExecutable()) {
-        program = installed;
-        qunsetenv("NIHILITY_CENTER_ACTIVATE");
+    if ((m_renewed || m_wizard.needed()) && QFileInfo(installed()).isExecutable()) {
+        program = installed();
+        // The new one comes with its own.
+        for (const char *name : { "NIHILITY_CENTER_ACTIVATE", "NIHILITY_CENTER_BACKUP", "NIHILITY_CENTER_CLEAN" })
+            qunsetenv(name);
     }
     QStringList arguments = QCoreApplication::arguments();
     arguments.removeAll(u"--hidden"_s);
@@ -341,9 +360,11 @@ void Application::notify()
     if (m_store.task() == "compression"_L1) {
         if (state == "done"_L1)
             m_tray.showMessage(u"Nihility Center"_s, text("The compression is measured.", "La compression est mesurée."));
-    } else if (state == "done"_L1 && !m_store.task().isEmpty())
+    } else if (state == "done"_L1 && m_store.updating())
+        m_tray.showMessage(u"Nihility Center"_s, text("NihilityOS changed its version.", "NihilityOS a changé de version."));
+    else if (state == "done"_L1 && !m_store.task().isEmpty())
         m_tray.showMessage(u"Nihility Center"_s, text("The Nix store is clean.", "Le ménage du store Nix est terminé."));
-    else if (state == "failed"_L1 && !m_store.task().isEmpty())
+    else if (state == "failed"_L1 && !m_store.task().isEmpty() && !m_store.updating())
         m_tray.showMessage(u"Nihility Center"_s, text("The clean-up stopped. Open Nihility Center to know more.", "Le nettoyage s'est arrêté. Ouvre Nihility Center pour en savoir plus."),
             QSystemTrayIcon::Warning);
     else if (state == "done"_L1 && !m_store.skipped().isEmpty())

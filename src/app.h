@@ -14,6 +14,7 @@
 #include "store.h"
 #include "theme.h"
 #include "trial.h"
+#include "updates.h"
 #include "wizard.h"
 
 #include <QLocalServer>
@@ -40,6 +41,8 @@ public:
     Q_INVOKABLE void finishSetup();
     // Flatpak was just added or removed: the catalogue is made again with the new system.
     Q_INVOKABLE void startAgain();
+    // After an update of NihilityOS: true when it brought another Nihility Center, which opens.
+    Q_INVOKABLE bool renew();
 
 private:
     void open();
@@ -47,6 +50,7 @@ private:
     void release();
     void restart();
     void launch(bool hidden);
+    QString installed() const;
     void notify();
     void watch();
     void tell();
@@ -63,6 +67,7 @@ private:
     Trial m_trial;
     Permissions m_permissions;
     Services m_services;
+    Updates m_updates;
     Wizard m_wizard;
     Theme m_theme;
     Computer m_computer;
@@ -71,6 +76,7 @@ private:
     QSystemTrayIcon m_tray;
     QMenu m_menu;
     bool m_released = false;
+    bool m_renewed = false; // an update of NihilityOS can bring another Nihility Center
     QAction *m_open = nullptr;
     QAction *m_quit = nullptr;
     std::unique_ptr<QQmlApplicationEngine> m_engine;

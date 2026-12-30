@@ -4,7 +4,10 @@ import QtQuick.Controls.Basic
 ApplicationWindow {
     id: window
 
-    property string page: "discover"
+    // NihilityOS changes its version: the menu waits, and the window opens again on that page.
+    readonly property bool updating: store.task === "update" || store.task === "goback"
+    readonly property bool held: updating && ["building", "activating", "password", "cancelling"].includes(store.state)
+    property string page: store.task === "update" || store.task === "goback" ? "updates" : "discover"
     property string opened: ""
     property string wantedService: ""
     readonly property string query: search.text.trim()
@@ -181,6 +184,7 @@ ApplicationWindow {
         Rectangle {
             id: sidebar
             visible: !wizard.needed
+            enabled: !window.held
             width: 260
             height: parent.height
             color: Qt.alpha(theme.colors.sidebar, 1 - theme.transparency)
@@ -208,7 +212,7 @@ ApplicationWindow {
                     width: parent.width
                     spacing: 14
                     Section { name: "apps"; pages: [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["services", "power"], ["appimages", "package"], ["installed", "check"]] }
-                    Section { name: "maintenance"; pages: [["backup", "backup"], ["storage", "disk"]] }
+                    Section { name: "maintenance"; pages: (updates.available ? [["updates", "sync"]] : []).concat([["backup", "backup"], ["storage", "disk"]]) }
                     // Always the last one: new categories go above.
                     Section { name: "system"; pages: [["desktops", "desktop"], ["overview", "computer"]] }
                 }
@@ -232,6 +236,7 @@ ApplicationWindow {
                 id: search
                 width: Math.min(520, parent.width - 12)
                 height: 42
+                enabled: !window.held
                 leftPadding: 44
                 rightPadding: 40
                 focus: true
@@ -287,8 +292,8 @@ ApplicationWindow {
                     Entrance { id: comeBack; page: pages; dx: -18 }
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
-                    active: window.ready || (["backup", "storage", "services", "desktops"].includes(window.page) && window.query === "")
-                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : installed
+                    active: window.ready || (["updates", "backup", "storage", "services", "desktops"].includes(window.page) && window.query === "")
+                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : installed
                 }
                 Details {
                     id: details
@@ -313,6 +318,7 @@ ApplicationWindow {
         Component { id: servicesPage; Services { wanted: window.wantedService; onFlatpakRemoveAsked: removeFlatpak.open() } }
         Component { id: desktopsPage; Desktops { wanted: window.wantedService } }
         Component { id: storagePage; Storage { } }
+        Component { id: updatesPage; Updates { onSaveAsked: action => saveFirst.ask(action) } }
         Component { id: backupPage; Backup { onSaveAsked: action => saveFirst.ask(action) } }
         Component {
             id: results

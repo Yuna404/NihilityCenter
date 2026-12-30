@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nixlog.h"
+
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
@@ -42,8 +44,13 @@ class Store : public QObject {
     Q_PROPERTY(bool settingUp READ settingUp NOTIFY stateChanged)
     Q_PROPERTY(bool restoring READ restoring NOTIFY stateChanged)
     // "clean", "optimise" or "compression" while the Nix store is looked after, and what it gave back ("5.2 GiB").
+    // "update" or "goback" while NihilityOS changes its version.
     Q_PROPERTY(QString task READ task NOTIFY stateChanged)
     Q_PROPERTY(QString freed READ freed NOTIFY stateChanged)
+    // How far the build of a version of NihilityOS is, see NixLog::progress.
+    Q_PROPERTY(QVariantMap progress READ progress NOTIFY progressChanged)
+    // The version from before the last update can come back.
+    Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY stateChanged)
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     Q_PROPERTY(QString problem READ problem NOTIFY stateChanged)
     // "password" state: this computer has no window that asks for the password, so the store asks.
@@ -73,6 +80,10 @@ public:
     bool restoring() const { return !m_source.isEmpty(); }
     QString task() const { return m_task; }
     QString freed() const { return m_freed; }
+    // The whole system changes its version, not the list.
+    bool updating() const { return m_task == QLatin1String("update") || m_task == QLatin1String("goback"); }
+    QVariantMap progress() const { return m_progress; }
+    bool canGoBack() const;
     QString flake() const { return m_setup.flake; }
     bool modules() const { return m_setup.modules; }
     bool home() const { return m_setup.home; }
@@ -140,6 +151,9 @@ public:
     Q_INVOKABLE void useSettings(const QString &key, const QVariantList &settings);
     Q_INVOKABLE void useCaches(const QString &project, const QStringList &caches);
     Q_INVOKABLE void apply();
+    // The newest NihilityOS. Only flake.lock changes: the choices and the applications of the user stay.
+    Q_INVOKABLE void updateSystem();
+    Q_INVOKABLE void goBack();
     // Deletes these versions of the system, then what nothing uses anymore in the Nix store. Without a number, only the second part.
     Q_INVOKABLE void clean(const QStringList &generations);
     Q_INVOKABLE void optimise();
@@ -175,6 +189,7 @@ signals:
     void changed();
     void stateChanged();
     void logChanged();
+    void progressChanged();
     // These applications just left the system. An update is not in it.
     void removed(const QStringList &keys);
     // By key: version, homepage, path, unfree, and what can go wrong: missing, broken, insecure, unsupported. Empty when Nix failed.
@@ -208,6 +223,10 @@ private:
     void activate(const QString &system);
     void look(const QString &task, const QStringList &arguments);
     void looked(int code);
+    QString lockFile() const { return m_setup.flake + QLatin1String("/flake.lock"); }
+    bool startUpdate(const QString &task);
+    void rememberUpdate() const;
+    void setProgress(const QVariantMap &progress);
     void runAsRoot(const QStringList &command);
     void askPassword();
     QProcess *startHelper(const QString &program, const QStringList &arguments, const std::function<void(int)> &done);
@@ -256,6 +275,8 @@ private:
     QStringList m_command; // what runs as root
     QString m_task;
     QString m_freed;
+    NixLog m_nix;
+    QVariantMap m_progress;
     QByteArray m_answer; // what pkexec or sudo said
     bool m_checking = false;
     bool m_wrongPassword = false;

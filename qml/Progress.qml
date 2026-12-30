@@ -10,7 +10,8 @@ Rectangle {
     property bool showLog: false
 
     // The last step stays readable while the dialog disappears.
-    readonly property bool open: store.state !== "idle"
+    // The page of the updates shows its own progress: only the password is asked here.
+    readonly property bool open: store.state !== "idle" && (!["update", "goback"].includes(store.task) || store.state === "password")
     property string step: ""
     property string problem: ""
     property bool settingUp: false
