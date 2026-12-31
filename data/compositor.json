@@ -62,7 +62,6 @@
     {"id": "speed-layers", "page": "motion", "group": "layers", "umbriel": "animation.layers.curve", "kind": "speed", "fallback": ""},
     {"id": "feel-layers", "page": "motion", "group": "layers", "umbriel": "animation.layers.curve", "kind": "feel", "fallback": ""},
     {"id": "on-scroll", "page": "motion", "group": "scroll", "niri": {"path": "animations/horizontal-view-movement", "type": "bool", "default": true, "kind": "state"}},
-    {"id": "spaceStyle", "page": "motion", "group": "space", "umbriel": "animation.workspaces.style"},
     {"id": "dimIdle", "page": "look", "group": "shape", "umbriel": "animation.dim_unfocused.dim"},
     {"id": "dragOpacity", "page": "look", "group": "shape", "umbriel": "appearance.drag_opacity", "percent": true},
     {"id": "layoutMode", "page": "windows", "group": "place", "umbriel": "layout.mode"},

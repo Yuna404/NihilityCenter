@@ -91,6 +91,8 @@ public:
             setPace(setting, value.toDouble());
         else
             assign(setting.path, word(setting, value));
+        if (setting.path[0] == "animation"_L1)
+            cleanMotion();
     }
 
     // ---- Rules ---- //
@@ -395,6 +397,24 @@ private:
         }
         const double stiffness = std::clamp(std::pow(settle(now.damping) / now.time, 2), 1.0, 10000.0);
         assign(event + QStringList(u"curve"_s), quoted(u"spring:%1,%2"_s.arg(number(now.damping)).arg(qRound64(stiffness))));
+    }
+
+    // What Umbriel does not want beside a spring, and for which it calls the files invalid.
+    void cleanMotion()
+    {
+        QSet<QString> events;
+        for (const QString &file : files())
+            for (const Line &line : lines(file))
+                if (!line.section && line.path.size() == 3 && line.path[0] == "animation"_L1 && line.path[2] == "duration_ms"_L1)
+                    events << line.path[1];
+        const auto springs = [this](const QString &event) { return pace({ {}, {}, { u"animation"_s, event, u"curve"_s }, {}, {}, {}, false }).spring; };
+        for (const QString &event : std::as_const(events))
+            if (springs(event))
+                eraseAll({ u"animation"_s, event, u"duration_ms"_s });
+        // It needs a shader.
+        const QStringList style { u"animation"_s, u"workspaces"_s, u"style"_s };
+        if (get({ {}, {}, style, {}, {}, {}, false }).toString() == "reveal"_L1 && springs(style[1]))
+            eraseAll(style);
     }
 
     static QString word(const Setting &setting, const QVariant &value)

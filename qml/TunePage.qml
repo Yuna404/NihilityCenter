@@ -29,23 +29,26 @@ Item {
             width: page.width - 12
             spacing: 18
 
-            Item {
+            Column {
                 width: parent.width
-                height: Math.max(words.implicitHeight, buttons.height)
-                Column {
-                    id: words
-                    anchors { left: parent.left; right: buttons.left; rightMargin: 16 }
-                    spacing: 6
-                    Text { width: parent.width; text: root.title; color: theme.colors.text; font.pixelSize: 27; font.weight: Font.Bold; elide: Text.ElideRight }
-                    Text { width: parent.width; text: root.text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
+                spacing: 6
+                Item {
+                    id: top
+                    // Without room for both, the buttons go under the title.
+                    readonly property bool narrow: buttons.width > 0 && width < title.implicitWidth + buttons.width + 16
+                    width: parent.width
+                    height: narrow ? title.height + buttons.height + 10 : Math.max(title.height, buttons.height)
+                    Text { id: title; width: top.narrow ? parent.width : parent.width - buttons.width - 16; text: root.title; color: theme.colors.text; font.pixelSize: 27; font.weight: Font.Bold; elide: Text.ElideRight }
+                    Row {
+                        id: buttons
+                        x: top.narrow ? 0 : parent.width - width
+                        y: top.narrow ? title.height + 10 : 0
+                        layoutDirection: top.narrow ? Qt.LeftToRight : Qt.RightToLeft
+                        spacing: 10
+                        PushButton { visible: root.compositing && compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
+                    }
                 }
-                Row {
-                    id: buttons
-                    anchors { right: parent.right; top: parent.top }
-                    layoutDirection: Qt.RightToLeft
-                    spacing: 10
-                    PushButton { visible: root.compositing && compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
-                }
+                Text { width: parent.width; text: root.text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
             }
 
             Rectangle {

@@ -280,6 +280,14 @@ private slots:
         QCOMPARE(file->get(border).toInt(), 120);
         file->set(at(u"windows_in"_s, u"feel"_s, {}), 0.65);
         QVERIFY(std::abs(file->get(open).toDouble() - 200) < 3); // as fast as before
+
+        // Umbriel refuses milliseconds beside a spring: a change also cleans the ones that are already there.
+        put(u"config.toml"_s, u"[animation]\nenabled = true\n[animation.workspaces]\nstyle = \"reveal\"\ncurve = \"spring:0.85,140\"\n[animation.layers]\ncurve = \"spring:0.85,140\"\nduration_ms = 300\n[animation.border]\ncurve = \"ease_out\"\nduration_ms = 120\n"_s);
+        file = CompositorFile::open(false, path(u"config.toml"_s));
+        file->set(at(u"dialogs"_s, u"speed"_s, {}), 400);
+        file->set(at(u"dialogs"_s, u"feel"_s, {}), 0.65);
+        const QString clean = after(*file, u"config.toml"_s);
+        QVERIFY2(!clean.contains(u"reveal"_s) && clean.count(u"duration_ms"_s) == 1 && clean.contains(u"duration_ms = 120"_s) && clean.contains(u"[animation.dialogs]\ncurve = \"spring:0.65,"_s), qPrintable(clean));
     }
 };
 

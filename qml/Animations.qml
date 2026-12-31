@@ -32,7 +32,7 @@ TunePage {
     component Kind: Setting {
         id: line
         required property string modelData
-        readonly property string style: ({ open: "animIn", close: "animOut", space: "spaceStyle" })[modelData] ?? ""
+        readonly property string style: ({ open: "animIn", close: "animOut" })[modelData] ?? ""
         readonly property bool used: root.values["on-" + modelData] !== false
         name: Tr.t("motion-" + modelData)
         Row {
@@ -47,7 +47,7 @@ TunePage {
                 label: value => value === "none" ? Tr.t("motionNone") : Tr.words["cmpValue-" + value] ? Tr.t("cmpValue-" + value) : String(value ?? "")
                 onPicked: value => compositor.set(line.style, value)
             }
-            PaceSlider { visible: root.has("speed-" + line.modelData); enabled: line.used; name: line.name; value: root.values["speed-" + line.modelData] ?? 250; label: root.seconds; onPicked: value => compositor.set("speed-" + line.modelData, Math.round(value)) }
+            PaceSlider { visible: root.has("speed-" + line.modelData); enabled: line.used; small: line.width < 620; name: line.name; value: root.values["speed-" + line.modelData] ?? 250; label: root.seconds; onPicked: value => compositor.set("speed-" + line.modelData, Math.round(value)) }
             Check { width: 24; height: 38; checked: line.used; Accessible.name: line.name; nextCheckState: () => checkState; onClicked: compositor.set("on-" + line.modelData, !line.used) }
         }
     }

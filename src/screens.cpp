@@ -761,23 +761,26 @@ void Screens::settle(int tries)
 {
     ask({ command(u"config-dump"_s) }, [this, tries](const Replies &replies) {
         const QJsonObject rules = replies.value(0)["base"_L1]["output"_L1].toObject();
-        bool read = true;
-        for (const auto &[screen, values] : changes(m_real, m_draft)) {
-            const QJsonObject rule = rules[m_sections.value(screen.name, screen.name)].toObject();
-            for (auto it = values.cbegin(); it != values.cend(); ++it) {
-                const QJsonValue now = rule[it.key()];
-                if (it.key() == "position"_L1)
-                    read &= now[0].toInt(-1) == screen.position.x() && now[1].toInt(-1) == screen.position.y();
-                else if (it.key() == "scale"_L1)
-                    read &= std::abs(now.toDouble() - screen.scale) < 0.001;
-                else if (it.key() == "enabled"_L1)
-                    read &= now.toBool() == screen.enabled;
-                else if (it.key() == "mode"_L1)
-                    read &= now.toString().startsWith(it->toString().section(u'@', 0, 0));
-                else
-                    read &= now.toString() == it->toString();
+        // An older Umbriel does not say what it read: it gets a second for it, and the screens are compared below.
+        const bool silent = replies.value(0)["base"_L1].isUndefined();
+        bool read = !silent || tries <= 10;
+        if (!silent)
+            for (const auto &[screen, values] : changes(m_real, m_draft)) {
+                const QJsonObject rule = rules[m_sections.value(screen.name, screen.name)].toObject();
+                for (auto it = values.cbegin(); it != values.cend(); ++it) {
+                    const QJsonValue now = rule[it.key()];
+                    if (it.key() == "position"_L1)
+                        read &= now[0].toInt(-1) == screen.position.x() && now[1].toInt(-1) == screen.position.y();
+                    else if (it.key() == "scale"_L1)
+                        read &= std::abs(now.toDouble() - screen.scale) < 0.001;
+                    else if (it.key() == "enabled"_L1)
+                        read &= now.toBool() == screen.enabled;
+                    else if (it.key() == "mode"_L1)
+                        read &= now.toString().startsWith(it->toString().section(u'@', 0, 0));
+                    else
+                        read &= now.toString() == it->toString();
+                }
             }
-        }
         if (!read && tries > 0) {
             QTimer::singleShot(200, this, [this, tries] {
                 if (m_state == "saving"_L1)

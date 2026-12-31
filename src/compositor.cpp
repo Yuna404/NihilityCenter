@@ -506,6 +506,32 @@ void Compositor::removeRule(int index)
 }
 
 // One rule for all the applications of the family, even the ones that do not exist yet.
+// The names of the pictures stay. The shortcuts of DMS take their folder from their command.
+void Compositor::saveShotsIn(const QString &folder)
+{
+    QString place = QUrl(folder).toLocalFile();
+    const auto path = std::find_if(m_settings.cbegin(), m_settings.cend(), [](const Setting &setting) { return setting.id == "shotPath"_L1; });
+    if (place.isEmpty() || path == m_settings.cend())
+        return;
+    while (place.size() > 1 && place.endsWith(u'/'))
+        place.chop(1);
+    const QString old = m_state.values.value(path->id).toString();
+    const QString name = old.contains(u'/') ? old.section(u'/', -1) : QString();
+    const QString home = QDir::homePath() + u'/';
+    QString shown = place.startsWith(home) ? u"~/"_s + place.sliced(home.size()) : place;
+    shown.replace(u'%', u"%%"_s); // the date is written with this sign
+    shown += (shown.endsWith(u'/') ? u""_s : u"/"_s) + (name.isEmpty() ? u"Screenshot from %Y-%m-%d %H-%M-%S.png"_s : name);
+    const QString word = u'\'' + QString(place).replace(u'\'', u"'\\''"_s) + u'\'';
+    change([setting = *path, shown, word](CompositorFile &file) {
+        file.set(setting, shown);
+        static const QRegularExpression dms(u"^dms\\s+screenshot(\\s|$)"_s);
+        static const QRegularExpression given(u"\\s+(--dir|-d)(\\s+|=)('([^']|'\\\\'')*'|\"[^\"]*\"|\\S+)"_s);
+        for (const CompositorFile::Shortcut &shortcut : file.shortcuts())
+            if (shortcut.command && dms.match(shortcut.action).hasMatch())
+                file.setShortcut(shortcut.keys, QString(shortcut.action).remove(given) + u" --dir "_s + word, true);
+    });
+}
+
 void Compositor::blurUs()
 {
     if (const Setting blur = effect(u"blur"_s); !blur.path.isEmpty())

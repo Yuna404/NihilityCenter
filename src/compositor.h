@@ -61,6 +61,7 @@ public:
     Q_INVOKABLE void set(const QString &id, const QVariant &value);
     Q_INVOKABLE void setAll(const QVariantMap &values);
     Q_INVOKABLE void blurUs();
+    Q_INVOKABLE void saveShotsIn(const QString &folder); // the address of a folder
     // The applications and the title are regular expressions.
     Q_INVOKABLE void addRule(const QStringList &apps, const QString &title, const QVariantMap &effects);
     // An empty value takes the effect away.
