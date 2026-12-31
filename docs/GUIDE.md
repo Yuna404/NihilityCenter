@@ -96,6 +96,7 @@ This category has the name of the compositor that is running, and shows only wha
 - *Shortcuts* are sorted by subject. The commands of DankMaterialShell, Noctalia and the usual tools are said in words, from the `commands` of `data/compositor.json`. *Startup* has the applications that open with the session, and the environment variables, read at the next login.
 - A change is written at once, only this value, where it already is, included files too. Comments and other settings stay. A file made by a theme is not touched: the value goes in the main file, which wins.
 - Niri or Umbriel checks the files after each change. With an error, they go back to what they were. *Undo the change* takes back the last ones, until the window is closed.
+- With NihilityOS, the switch under the name goes from DMS to Noctalia and back. The command `nihilityos-shell` brings the settings that are missing in `config/` and changes `shell` in `vars.nix`, then the system is built. The settings of both shells stay. A failure puts `vars.nix` back.
 - *Look* offers a blur behind the Nihility applications when no rule gives it.
 - A file that NixOS writes itself (a link to the Nix store) cannot be changed from here.
 

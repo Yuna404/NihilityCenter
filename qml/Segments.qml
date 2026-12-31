@@ -8,6 +8,7 @@ Rectangle {
     property var current
     property string name
     property var label: value => String(value)
+    property bool wide: false // they share the whole width
     property var plain // the choice that changes nothing: it does not stand out
     signal picked(var value)
 
@@ -25,6 +26,7 @@ Rectangle {
                 id: one
                 required property var modelData
                 readonly property bool active: root.current === modelData
+                width: root.wide ? (root.width - 6 - row.spacing * (root.values.length - 1)) / root.values.length : implicitWidth
                 height: 32
                 leftPadding: 13
                 rightPadding: 13
@@ -41,7 +43,7 @@ Rectangle {
                     border.color: theme.colors.text
                     Behavior on color { ColorAnimation { duration: Motion.quick } }
                 }
-                contentItem: Text { text: one.text; color: one.active ? (one.modelData === root.plain ? theme.colors.text : theme.colors.onAccent) : theme.quiet; font.pixelSize: 13; font.weight: one.active ? Font.DemiBold : Font.Medium; verticalAlignment: Text.AlignVCenter }
+                contentItem: Text { text: one.text; color: one.active ? (one.modelData === root.plain ? theme.colors.text : theme.colors.onAccent) : theme.quiet; font.pixelSize: 13; font.weight: one.active ? Font.DemiBold : Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
             }
         }
     }

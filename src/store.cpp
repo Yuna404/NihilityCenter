@@ -85,6 +85,12 @@ QString systemProfile()
     return qEnvironmentVariable("NIHILITY_CENTER_PROFILE", u"/nix/var/nix/profiles/system"_s);
 }
 
+// The command of NihilityOS that changes the shell in its configuration.
+QString shellHelper()
+{
+    return qEnvironmentVariable("NIHILITY_CENTER_SHELL", u"nihilityos-shell"_s);
+}
+
 QString sudo()
 {
     return qEnvironmentVariable("NIHILITY_CENTER_SUDO", u"sudo"_s);
@@ -257,7 +263,7 @@ void Store::repair()
         if (setup && m_setup.valid()) {
             // The new system was started just before the interruption: the files are right.
             QFile::remove(journal());
-        } else if (setup || (m_setup.valid() && !saved.isEmpty() && (saved.first().path == m_setup.file || saved.first().path == lockFile()))) {
+        } else if (setup || (m_setup.valid() && !saved.isEmpty() && (saved.first().path == m_setup.file || saved.first().path == lockFile() || saved.first().path == choicesFile()))) {
             m_saved = saved;
             restoreFiles();
         }
@@ -1306,7 +1312,14 @@ bool Store::startUpdate(const QString &task)
     if (!begin())
         return false;
     // The list first: it goes in the history when it changes.
-    if (saveFiles(task == "goback"_L1 ? QStringList { m_setup.file, lockFile() } : QStringList { lockFile() }))
+    QStringList files { lockFile() };
+    if (task == "goback"_L1)
+        files = { m_setup.file, lockFile() };
+    if (task == "shell"_L1)
+        files = { choicesFile() };
+    else if (task == "goback"_L1 && !shell().isEmpty())
+        files << choicesFile();
+    if (saveFiles(files))
         return true;
     finish(u"failed"_s, u"write"_s);
     return false;
@@ -1327,6 +1340,27 @@ void Store::updateSystem()
             else
                 build();
         });
+}
+
+QString Store::shell() const
+{
+    if (!m_setup.valid() || QStandardPaths::findExecutable(shellHelper()).isEmpty())
+        return {};
+    static const QRegularExpression line(u"^\\s*shell\\s*=\\s*\"(dms|noctalia)\"\\s*;"_s, QRegularExpression::MultilineOption);
+    return line.match(QString::fromUtf8(content(choicesFile()))).captured(1);
+}
+
+void Store::changeShell(const QString &shell)
+{
+    if (const QString now = this->shell(); now.isEmpty() || shell == now || (shell != "dms"_L1 && shell != "noctalia"_L1) || !startUpdate(u"shell"_s))
+        return;
+    setState(u"building"_s);
+    startGroup(shellHelper(), { shell, m_setup.flake }, [this](bool ok, const QString &) {
+        if (ok)
+            build();
+        else
+            finish(u"failed"_s, u"write"_s);
+    });
 }
 
 // An old CachyOS kernel can leave the internet: the one of NihilityOS can be gone.
@@ -1363,6 +1397,13 @@ void Store::goBack(int generation)
             finish(u"failed"_s, u"write"_s);
             return;
         }
+    }
+    // Its shell too, or the next change would bring the other one back.
+    const QString before = QString::fromUtf8(content(system + u"/etc/nihilityos/shell"_s)).trimmed();
+    if (const QString now = shell(); !before.isEmpty() && !now.isEmpty() && before != now
+        && QProcess::execute(shellHelper(), { before, m_setup.flake }) != 0) {
+        finish(u"failed"_s, u"write"_s);
+        return;
     }
     if (const QString lost = lostWith(system); !lost.isEmpty())
         finish(u"failed"_s, u"no-"_s + lost);
@@ -1560,7 +1601,7 @@ QProcess *Store::startHelper(const QString &program, const QStringList &argument
 
 void Store::finishActivation(int code)
 {
-    if (!m_task.isEmpty() && !updating() && !rebuilding()) {
+    if (!m_task.isEmpty() && !updating() && !rebuilding() && !switching()) {
         looked(code);
         return;
     }

@@ -262,8 +262,22 @@ ApplicationWindow {
                     Text { visible: !window.inStore && text !== ""; text: window.inCustomisation ? compositor.name : window.inGaming ? Tr.t("gamingSubtitle") : Tr.t("centerSubtitle"); color: theme.quiet; font.pixelSize: 12 }
                 }
             }
+            // DMS or Noctalia, only with NihilityOS. The other one needs a new system, so it asks first.
+            Segments {
+                id: shells
+                anchors { left: parent.left; right: parent.right; top: brand.bottom; topMargin: 16; leftMargin: 12; rightMargin: 12 }
+                visible: window.inCustomisation && store.shell !== ""
+                height: visible ? implicitHeight : 0
+                wide: true
+                enabled: store.state === "idle"
+                name: Tr.t("shellSwitch")
+                values: ["dms", "noctalia"]
+                current: store.shell
+                label: value => value === "dms" ? "DMS" : "Noctalia"
+                onPicked: value => saveFirst.ask(() => store.changeShell(value), { title: Tr.t("shellSure").arg(label(value)), text: Tr.t("shellSureText-" + value) })
+            }
             Flickable {
-                anchors { left: parent.left; right: parent.right; top: brand.bottom; bottom: about.top; topMargin: 20; bottomMargin: 8; leftMargin: 12; rightMargin: 12 }
+                anchors { left: parent.left; right: parent.right; top: shells.visible ? shells.bottom : brand.bottom; bottom: about.top; topMargin: 20; bottomMargin: 8; leftMargin: 12; rightMargin: 12 }
                 contentHeight: menu.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
