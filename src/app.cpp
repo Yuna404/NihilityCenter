@@ -91,7 +91,7 @@ Application::Application(const Setup &setup, QObject *parent)
     connect(&m_store, &Store::stateChanged, this, [this] {
         if (m_store.state() == "done"_L1 && m_store.task() == "compression"_L1)
             m_storage.keepCompression(m_store.log());
-        if (m_store.state() == "done"_L1 && m_store.updating())
+        if (m_store.state() == "done"_L1 && (m_store.updating() || m_store.rebuilding()))
             m_renewed = true;
     });
     connect(&m_leftovers, &Leftovers::changed, this, [this] {
@@ -362,9 +362,11 @@ void Application::notify()
             m_tray.showMessage(u"Nihility Center"_s, text("The compression is measured.", "La compression est mesurée."));
     } else if (state == "done"_L1 && m_store.updating())
         m_tray.showMessage(u"Nihility Center"_s, text("NihilityOS changed its version.", "NihilityOS a changé de version."));
+    else if (state == "done"_L1 && m_store.rebuilding())
+        m_tray.showMessage(u"Nihility Center"_s, text("Your system is rebuilt.", "Ton système est reconstruit."));
     else if (state == "done"_L1 && !m_store.task().isEmpty())
         m_tray.showMessage(u"Nihility Center"_s, text("The Nix store is clean.", "Le ménage du store Nix est terminé."));
-    else if (state == "failed"_L1 && !m_store.task().isEmpty() && !m_store.updating())
+    else if (state == "failed"_L1 && !m_store.task().isEmpty() && !m_store.updating() && !m_store.rebuilding())
         m_tray.showMessage(u"Nihility Center"_s, text("The clean-up stopped. Open Nihility Center to know more.", "Le nettoyage s'est arrêté. Ouvre Nihility Center pour en savoir plus."),
             QSystemTrayIcon::Warning);
     else if (state == "done"_L1 && !m_store.skipped().isEmpty())

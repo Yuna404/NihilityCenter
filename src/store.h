@@ -44,7 +44,7 @@ class Store : public QObject {
     Q_PROPERTY(bool settingUp READ settingUp NOTIFY stateChanged)
     Q_PROPERTY(bool restoring READ restoring NOTIFY stateChanged)
     // "clean", "optimise" or "compression" while the Nix store is looked after, and what it gave back ("5.2 GiB").
-    // "update" or "goback" while NihilityOS changes its version.
+    // "update" or "goback" while NihilityOS changes its version, "rebuild" for the configuration as it is.
     Q_PROPERTY(QString task READ task NOTIFY stateChanged)
     Q_PROPERTY(QString freed READ freed NOTIFY stateChanged)
     // How far the build of a version of NihilityOS is, see NixLog::progress.
@@ -82,6 +82,8 @@ public:
     QString freed() const { return m_freed; }
     // The whole system changes its version, not the list.
     bool updating() const { return m_task == QLatin1String("update") || m_task == QLatin1String("goback"); }
+    // The configuration as it is, with what was edited by hand.
+    bool rebuilding() const { return m_task == QLatin1String("rebuild"); }
     QVariantMap progress() const { return m_progress; }
     bool canGoBack() const;
     QString flake() const { return m_setup.flake; }
@@ -151,6 +153,8 @@ public:
     Q_INVOKABLE void useSettings(const QString &key, const QVariantList &settings);
     Q_INVOKABLE void useCaches(const QString &project, const QStringList &caches);
     Q_INVOKABLE void apply();
+    // Builds and starts the configuration as it is. Nothing is updated and no file is written.
+    Q_INVOKABLE void rebuild();
     // The newest NihilityOS. Only flake.lock changes: the choices and the applications of the user stay.
     Q_INVOKABLE void updateSystem();
     Q_INVOKABLE void goBack();

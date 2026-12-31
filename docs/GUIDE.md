@@ -13,6 +13,7 @@ Every page of Nihility Center, and what it writes. The pages are sorted in categ
 - The applications are in one small list that your configuration reads. After the first start, your `.nix` files are never edited.
 - The applications go in your user profile, not in the system. Only the few that need a NixOS option, like Steam, use it.
 - The new system is built first. If the build fails, the list goes back and nothing has changed.
+- *Rebuild the system*, at the top right of every page, builds and starts your configuration as it is, with what you edited by hand. It replaces `nixos-rebuild switch`: nothing is updated. The changes that wait in the window go in too.
 - Under the name of the window, choose where new applications come from: the stable NixOS of the moment (26.11, then 27.05 the day it is out) or `unstable`. The choice is remembered, and the stable one is the default. It never changes the system itself.
 - When your configuration already follows the chosen channel, its own nixpkgs is used. Otherwise the exact version of the channel is written in `nihility-center.json`, and `flake.lock` is not touched. Your overlays do not apply to these packages.
 - The page of an application has the same choice, for that one alone. An installed application keeps its channel until you change it there, and stays where it is when the other channel does not have it. *Installed* tells when a channel has a newer version. Steam, GameMode, Gamescope and KDE Connect always follow the system.

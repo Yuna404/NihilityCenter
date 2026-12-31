@@ -234,7 +234,7 @@ ApplicationWindow {
 
             TextField {
                 id: search
-                width: Math.min(520, parent.width - 12)
+                width: Math.min(520, rebuild.x - 14)
                 height: 42
                 enabled: !window.held
                 leftPadding: 44
@@ -263,6 +263,27 @@ ApplicationWindow {
                     onClicked: search.clear()
                     contentItem: Icon { name: "close"; width: 16; height: 16; color: theme.colors.textMuted }
                 }
+            }
+
+            // The changes that wait go in too, with the usual question about a backup.
+            PushButton {
+                id: rebuild
+                readonly property bool small: main.width < 620
+                anchors { right: parent.right; rightMargin: 12; verticalCenter: search.verticalCenter }
+                kind: "soft"
+                implicitHeight: 42
+                enabled: store.configured && store.state === "idle"
+                text: Tr.t("rebuild")
+                Accessible.name: text
+                onClicked: store.pendingCount > 0 ? saveFirst.ask(() => store.apply()) : store.rebuild()
+                contentItem: Row {
+                    spacing: 10
+                    Icon { anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; name: "build"; color: rebuild.ink }
+                    Text { visible: !rebuild.small; anchors.verticalCenter: parent.verticalCenter; text: rebuild.text; font: rebuild.font; color: rebuild.ink }
+                }
+                ToolTip.visible: small && hovered
+                ToolTip.text: text
+                ToolTip.delay: 500
             }
 
             Rectangle {

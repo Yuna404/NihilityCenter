@@ -1010,6 +1010,19 @@ void Store::apply()
     build();
 }
 
+void Store::rebuild()
+{
+    if (!m_setup.valid() || m_process || m_state != "idle"_L1 || pendingCount() > 0)
+        return;
+    m_log.clear();
+    m_lastLine.clear();
+    m_skipped.clear();
+    m_freed.clear();
+    m_task = u"rebuild"_s;
+    emit logChanged();
+    build();
+}
+
 // ---- First Start ---- //
 
 void Store::install(const Setup &setup, const QList<std::pair<QString, QByteArray>> &files)
@@ -1477,7 +1490,7 @@ QProcess *Store::startHelper(const QString &program, const QStringList &argument
 
 void Store::finishActivation(int code)
 {
-    if (!m_task.isEmpty() && !updating()) {
+    if (!m_task.isEmpty() && !updating() && !rebuilding()) {
         looked(code);
         return;
     }

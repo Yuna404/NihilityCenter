@@ -200,9 +200,11 @@ Rectangle {
                             root.showLog = false;
                             const flatpak = store.status("service:flatpak", "");
                             const changed = root.step === "done" && (flatpak === "installed" ? store.flathubProblem !== "" : flatpak === "" && store.flathubProblem === "");
+                            const renewed = root.step === "done" && root.task === "rebuild";
                             store.acknowledge();
                             leftovers.acknowledge();
-                            if (changed)
+                            // The configuration was edited by hand: what the window knows of it can be old.
+                            if (changed || renewed)
                                 app.startAgain();
                         }
                     }
