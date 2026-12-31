@@ -6,6 +6,7 @@
 #include "channels.h"
 #include "compositor.h"
 #include "computer.h"
+#include "defaults.h"
 #include "flakes.h"
 #include "gaming.h"
 #include "leftovers.h"
@@ -108,6 +109,7 @@ private:
     Wizard m_wizard;
     Theme m_theme;
     Computer m_computer;
+    Defaults m_defaults;
     Storage m_storage;
     QLocalServer m_server;
     QSystemTrayIcon m_tray;

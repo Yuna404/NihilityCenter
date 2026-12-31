@@ -22,6 +22,7 @@ They were made for NihilityOS, and work on any NixOS configuration that uses fla
 - **Games**: a limit of FPS and a main screen for all of them.
 - **Backups**: a copy of the configuration before a change, and the way back.
 - **Storage**: what fills the disk, old generations, clean-up.
+- **Default apps**: what opens each kind of file, down to each extension.
 
 After the first start, your `.nix` files are never edited. Everything you choose is in one file, `nihility-center.json`, next to your `flake.nix`.
 Each change is built first: when the build fails, nothing has changed.

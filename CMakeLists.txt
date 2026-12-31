@@ -39,6 +39,7 @@ qt_add_executable(nihility-center
   src/updates.cpp src/updates.h
   src/protons.cpp src/protons.h
   src/gaming.cpp src/gaming.h
+  src/defaults.cpp src/defaults.h
   src/wizard.cpp src/wizard.h
 )
 target_compile_definitions(nihility-center PRIVATE NIHILITY_CENTER_VERSION="${PROJECT_VERSION}" NIHILITY_CENTER_ADDRESS="${NIHILITY_CENTER_ADDRESS}")
@@ -53,7 +54,7 @@ endforeach()
 
 set_source_files_properties(qml/Tr.qml qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
-qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/matches.json data/services.json data/templates.json data/protons.json data/variables.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS})
+qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/filetypes.json data/matches.json data/services.json data/templates.json data/protons.json data/variables.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS})
 target_link_libraries(nihility-center PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
 
 include(GNUInstallDirs)
@@ -95,4 +96,8 @@ if(BUILD_TESTING)
   qt_add_executable(test-gaming tests/gaming.cpp src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-gaming PRIVATE Qt6::Test Qt6::Gui Qt6::Network)
   add_test(NAME gaming COMMAND test-gaming)
+  qt_add_executable(test-defaults tests/defaults.cpp src/defaults.cpp src/defaults.h src/desktop.h src/configtext.cpp src/configtext.h)
+  qt_add_resources(test-defaults groups PREFIX /qt/qml/NihilityCenter FILES data/filetypes.json)
+  target_link_libraries(test-defaults PRIVATE Qt6::Test)
+  add_test(NAME defaults COMMAND test-defaults)
 endif()

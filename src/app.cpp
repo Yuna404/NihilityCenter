@@ -245,6 +245,7 @@ void Application::open(const QString &page)
         { u"gaming"_s, QVariant::fromValue<QObject *>(&m_gaming) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
         { u"computer"_s, QVariant::fromValue<QObject *>(&m_computer) },
+        { u"defaults"_s, QVariant::fromValue<QObject *>(&m_defaults) },
         { u"theme"_s, QVariant::fromValue<QObject *>(&m_theme) },
     });
     m_engine->loadFromModule("NihilityCenter", "Main");

@@ -5,7 +5,7 @@ Every page of the four applications, and what it writes:
 | Application | Pages |
 | --- | --- |
 | Nihility Store | Search nixpkgs and Flathub, press *Install*, done. Flakes. AppImages, from a file or a link. Services: Tailscale, virtual machines, printers. Desktops: install another one, remove the old one, choose the login screen |
-| Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
+| Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Default apps: what opens each kind of file. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
 | Nihility Customisation | Only in a session of Niri or Umbriel: look, windows, window rules, keyboard and mouse, shortcuts, startup, screens, and all the other settings |
 | Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS and the main screen. Variables: what each one does, for one game or for all |
 
@@ -162,6 +162,15 @@ The box *Versions* of that page lists the generations, and *See all* also delete
 - *Restart to finish* means that the computer still runs another version, or an older kernel.
 - The one in use, the next one and the one that the computer started with cannot be deleted. The start menu is written again before anything leaves the store. When that fails, the generations come back.
 
+## Default Apps
+
+- A card for each kind of file (`data/filetypes.json`): one application for all of it, then each extension. The search finds any other extension that the computer knows.
+- Extensions that are the same type, like `.jpg` and `.jpeg`, always change together.
+- For a whole kind, only the types that the application says it opens change. The others stay as they are.
+- A choice is written at once in `~/.config/mimeapps.list`, through its link when it is one, and only on its own lines. A `<desktop>-mimeapps.list` next to it wins over that file, so its line follows. *Undo the change* takes back the last one.
+- A grey name is automatic: nobody chose, and this is the first application that knows the type.
+- A file that NixOS writes itself (`xdg.mimeApps`, a link to the Nix store) cannot be changed from here: the page says so.
+
 ## Backup And Restore
 
 A backup is a copy of the whole folder of the configuration, with its versions (`flake.lock`) and its list of applications. Personal files are not in it.
@@ -256,6 +265,7 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/appimages.cpp` | The AppImages: download, unpacking and menu |
 | `src/backups.cpp` | The backups: list, pins, comparison |
 | `src/storage.cpp` | The disks, the sizes, the generations, the trash |
+| `src/defaults.cpp` | The default apps: reads and writes `mimeapps.list` |
 | `src/computer.cpp` | What the system page shows |
 | `src/ansitext.cpp` | The colors of the console, from the files of the terminals |
 | `src/theme.cpp` | The colors, the language and the folded categories |
