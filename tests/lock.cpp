@@ -52,10 +52,11 @@ private slots:
     {
         QVERIFY(QDir(m_folder.path()).mkpath(u"flake"_s) && QDir(m_folder.path()).mkpath(u"bin"_s));
         // A build lasts as long as the file "wait" is there.
-        write(u"bin/nix"_s, "#!/bin/sh\ntouch \"$TEST_FOLDER/building\"\nwhile [ -e \"$TEST_FOLDER/wait\" ]; do sleep 0.05; done\n[ ! -e \"$TEST_FOLDER/broken\" ] || exit 1\necho /nix/store/fake\n", true);
-        write(u"bin/pkexec"_s, "#!/bin/sh\necho 'nihility-center-activate: start'\n", true);
+        write(u"bin/nix"_s, "#!/bin/sh\ntouch \"$TEST_FOLDER/building\"\nwhile [ -e \"$TEST_FOLDER/wait\" ]; do sleep 0.05; done\n[ ! -e \"$TEST_FOLDER/broken\" ] || exit 1\necho \"${TEST_SYSTEM:-/nix/store/fake}\"\n", true);
+        write(u"bin/pkexec"_s, "#!/bin/sh\necho 'nihility-center-activate: start'\nwhile [ -e \"$TEST_FOLDER/hang\" ]; do touch \"$TEST_FOLDER/installing\"; sleep 0.05; done\n", true);
         write(u"bin/nihilityos-shell"_s, "#!/bin/sh\nsed -i \"s/shell = .*/shell = \\\"$1\\\";/\" \"$2/vars.nix\"\n", true);
         qputenv("TEST_FOLDER", m_folder.path().toLocal8Bit());
+        qputenv("NIHILITY_CENTER_PROFILE", path(u"profile"_s).toLocal8Bit());
         qputenv("TEST_FLAKE", path(u"flake"_s).toLocal8Bit());
         qputenv("XDG_STATE_HOME", path(u"state"_s).toLocal8Bit());
         qputenv("PATH", path(u"bin"_s).toLocal8Bit() + ':' + qgetenv("PATH"));
@@ -112,6 +113,48 @@ private slots:
         store.apply();
         QTRY_COMPARE(store.state(), u"done"_s);
         QCOMPARE(list(), QStringList({ u"gimp"_s, u"vlc"_s }));
+    }
+
+    // Killed during the installation: the list follows the system that is there.
+    void crashAtTheEnd()
+    {
+        const QStringList kept = QDir(u"/nix/store"_s).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+        if (kept.isEmpty())
+            QSKIP("needs a Nix store");
+        const QString system = u"/nix/store/"_s + kept.first();
+        qputenv("TEST_SYSTEM", system.toLocal8Bit());
+        for (const bool started : { true, false }) {
+            write(u"flake/nihility-center.json"_s, R"({ "nixpkgs": ["vlc"], "flathub": [] })");
+            write(u"hang"_s, {});
+            QFile::remove(path(u"wait"_s));
+            QFile::remove(path(u"installing"_s));
+            QProcess other;
+            other.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+            other.start(QCoreApplication::applicationFilePath(), { u"add"_s, u"htop"_s });
+            QTRY_VERIFY(QFile::exists(path(u"installing"_s)));
+            ::kill(other.processId(), SIGKILL);
+            other.waitForFinished();
+            QFile::remove(path(u"hang"_s));
+            QFile::remove(path(u"profile"_s));
+            QVERIFY(QFile::link(started ? system : path(u"flake"_s), path(u"profile"_s)));
+            Store store(setup());
+            store.recover();
+            QCOMPARE(list(), started ? QStringList({ u"htop"_s, u"vlc"_s }) : QStringList({ u"vlc"_s }));
+        }
+    }
+
+    // Changed by hand after a crash: the file of the user stays.
+    void edited()
+    {
+        QProcess other;
+        startOther(other);
+        ::kill(other.processId(), SIGKILL);
+        other.waitForFinished();
+        QFile::remove(path(u"wait"_s));
+        write(u"flake/nihility-center.json"_s, R"({ "nixpkgs": ["mine"], "flathub": [] })");
+        Store store(setup());
+        store.recover();
+        QCOMPARE(list(), QStringList({ u"mine"_s }));
     }
 
     // From DMS to Noctalia: a system that cannot be built puts the choice back.

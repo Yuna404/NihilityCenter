@@ -4,6 +4,7 @@
 #include "services.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -14,10 +15,16 @@
 #include <QSaveFile>
 #include <QScopeGuard>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QVariantList>
 
 #include <algorithm>
+#include <cerrno>
 #include <csignal>
+
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
 
 using namespace Qt::StringLiterals;
 
@@ -83,6 +90,21 @@ QString helper()
 QString systemProfile()
 {
     return qEnvironmentVariable("NIHILITY_CENTER_PROFILE", u"/nix/var/nix/profiles/system"_s);
+}
+
+// The helper goes on when the application that started it is gone, and holds this file until its end.
+bool installing()
+{
+    const int file = ::open("/run/nihility-center-activate.lock", O_RDONLY | O_CLOEXEC);
+    const bool taken = file >= 0 && ::flock(file, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK;
+    if (file >= 0)
+        ::close(file);
+    return taken;
+}
+
+QByteArray hashOf(const QString &path)
+{
+    return QCryptographicHash::hash(content(path), QCryptographicHash::Sha256).toHex();
 }
 
 // The command of NihilityOS that changes the shell in its configuration.
@@ -186,11 +208,11 @@ Store::~Store()
 // The first thing of every change. With another application at work, nothing is touched and the changes keep waiting.
 bool Store::begin()
 {
-    if (!m_lock.take()) {
+    if (!m_lock.take() || !repair()) {
+        m_lock.release();
         setState(u"failed"_s, u"elsewhere"_s);
         return false;
     }
-    repair();
     if (QSet<QString> keys; readList(keys))
         m_installed = keys;
     return true;
@@ -235,32 +257,49 @@ void Store::recover()
         emit elsewhere();
     });
     // The journal of a change that still runs in another application is not a crash.
-    if (m_lock.take()) {
-        repair();
-        m_lock.release();
-    }
+    mend();
     reload();
 }
 
+void Store::mend()
+{
+    if (busy() || !m_lock.take())
+        return;
+    if (!repair())
+        QTimer::singleShot(2000, this, [this] {
+            mend();
+            reload();
+        });
+    m_lock.release();
+}
+
 // After a power cut or a crash, the files go back to the ones of the running system.
-void Store::repair()
+bool Store::repair()
 {
     QFile file(journal());
     if (file.open(QIODevice::ReadOnly)) {
+        if (installing())
+            return false;
         const QJsonObject data = QJsonDocument::fromJson(file.readAll()).object();
         file.close();
+        const bool started = data.contains("system"_L1) && QFileInfo(systemProfile()).canonicalFilePath() == data["system"_L1].toString();
         // The system of a backup was started just before the interruption: its files follow.
         if (const QString source = data["source"_L1].toString(); !source.isEmpty() && m_setup.valid()) {
-            if (QFileInfo(systemProfile()).canonicalFilePath() == data["system"_L1].toString())
+            if (started)
                 QProcess::execute(backupHelper(), { m_setup.flake, u"finish"_s, source, data["backups"_L1].toString() });
             QFile::remove(journal());
+            return true;
         }
         const bool setup = data["setup"_L1].toBool();
+        bool edited = false; // by the user since the interruption
         QList<Saved> saved;
-        for (const QJsonValue &item : data["files"_L1].toArray())
+        for (const QJsonValue &item : data["files"_L1].toArray()) {
             saved.append({ item["file"_L1].toString(), item["existed"_L1].toBool(),
                 QByteArray::fromBase64(item["content"_L1].toString().toLatin1()) });
-        if (setup && m_setup.valid()) {
+            if (const QString written = item["written"_L1].toString(); !written.isEmpty() && written != QLatin1StringView(hashOf(saved.last().path)) && content(saved.last().path) != saved.last().content)
+                edited = true;
+        }
+        if (m_setup.valid() && (setup || started || edited)) {
             // The new system was started just before the interruption: the files are right.
             QFile::remove(journal());
         } else if (setup || (m_setup.valid() && !saved.isEmpty() && (saved.first().path == m_setup.file || saved.first().path == lockFile() || saved.first().path == choicesFile()))) {
@@ -268,6 +307,7 @@ void Store::repair()
             restoreFiles();
         }
     }
+    return true;
 }
 
 void Store::reload()
@@ -427,6 +467,22 @@ bool Store::saveFiles(const QStringList &paths)
         return false;
     m_saved = saved;
     return true;
+}
+
+// Adds to the journal what the change wrote, and the system that it starts: repair() reads them.
+bool Store::note(const QString &system, bool written)
+{
+    QJsonObject data = QJsonDocument::fromJson(content(journal())).object();
+    QJsonArray files = data["files"_L1].toArray();
+    for (qsizetype i = 0; i < files.size(); ++i) {
+        QJsonObject item = files[i].toObject();
+        item["written"_L1] = written ? QString::fromLatin1(hashOf(item["file"_L1].toString())) : QString();
+        files[i] = item;
+    }
+    data["files"_L1] = files;
+    if (!system.isEmpty())
+        data["system"_L1] = system;
+    return files.isEmpty() || writeFile(journal(), QJsonDocument(data).toJson());
 }
 
 void Store::restoreFiles()
@@ -1171,6 +1227,7 @@ void Store::build()
 {
     // Where each try starts, for src/nixerror.h.
     appendLog("nihility-center: building\n");
+    note();
     setState(u"building"_s);
     const QString flake = m_source.isEmpty() ? m_setup.flake : m_source;
     QStringList arguments { u"--extra-experimental-features"_s, u"nix-command flakes"_s, u"build"_s, u"--no-link"_s,
@@ -1372,6 +1429,7 @@ void Store::updateKernel()
     m_nix.clear();
     setProgress(m_nix.progress());
     appendLog("nihility-center: taking the newest kernel\n");
+    note({}, false); // Nix writes the file again
     const QByteArray before = content(lockFile());
     startGroup(u"nix"_s, { u"--extra-experimental-features"_s, u"nix-command flakes"_s, u"flake"_s, u"update"_s, u"nihilityos/nix-cachyos-kernel"_s, u"--flake"_s, m_setup.flake },
         [this, before](bool ok, const QString &) {
@@ -1409,6 +1467,8 @@ void Store::goBack(int generation)
     }
     if (const QString lost = lostWith(system); !lost.isEmpty())
         finish(u"failed"_s, u"no-"_s + lost);
+    else if (!note(system))
+        finish(u"failed"_s, u"write"_s);
     else
         runAsRoot({ helper(), system, QString::number(generation) });
 }
@@ -1509,6 +1569,10 @@ void Store::activate(const QString &system)
     if (restoring()
         && !writeFile(journal(), QJsonDocument(QJsonObject { { u"source"_s, m_source }, { u"backups"_s, m_backups }, { u"system"_s, system } }).toJson())) {
         finish(u"failed"_s, u"copy"_s);
+        return;
+    }
+    if (!restoring() && !note(system)) {
+        finish(u"failed"_s, u"write"_s);
         return;
     }
     runAsRoot({ helper(), system });

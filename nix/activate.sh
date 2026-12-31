@@ -18,6 +18,12 @@ if [ -n "$number" ] && { [[ ! $number =~ ^[0-9]{1,9}$ ]] || [ "$(readlink -f "$p
 fi
 [ "$EUID" -eq 0 ] || { echo "nihility-center-activate: must run as root" >&2; exit 2; }
 
+# Nihility Center can be closed or crash: what is written to it must not stop the change halfway.
+trap '' PIPE
+# Held until the end: a Nihility Center that opens meanwhile waits before it repairs anything (Store::installing).
+exec 8> /run/nihility-center-activate.lock
+flock -w 60 8 || true
+
 # Nihility Center waits for this line: it means that the password was right.
 echo "nihility-center-activate: start"
 
@@ -65,7 +71,7 @@ else
   nix-env -p "$profile" --set "$system"
 fi
 code=0
-run "$action" | tee "$log" || code=$?
+run "$action" | tee -p "$log" || code=$?
 if [ "$code" -eq 0 ] && [ "$action" = boot ]; then
   tidy
   exit 100
@@ -85,18 +91,18 @@ esac
 
 # A new kernel cannot replace the running one: the system is ready for the next start.
 if grep -qi "pre-switch check" "$log"; then
-  if run boot; then
+  if run boot | tee -p -a "$log"; then
     tidy
     exit 100
   fi
 fi
 
-echo "nihility-center-activate: going back to the previous system" >&2
+echo "nihility-center-activate: going back to the previous system" >&2 || true
 if [ -n "$number" ] && [ -n "$before" ]; then
   nix-env -p "$profile" --switch-generation "$before"
 else
   nix-env -p "$profile" --set "$previous"
 fi
 system=$previous
-run switch || true
+run switch | tee -p -a "$log" || true
 exit 1
