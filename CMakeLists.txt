@@ -34,7 +34,7 @@ qt_add_executable(nihility-center
   src/compositorfile.cpp src/compositorfile.h
   src/compositor.cpp src/compositor.h
   src/icons.cpp src/icons.h
-  src/iconthemes.cpp src/iconthemes.h
+  src/iconthemes.cpp src/iconthemes.h src/folderpaint.cpp src/folderpaint.h
   src/looks.cpp src/looks.h
   src/templatefile.cpp src/templatefile.h
   src/templates.cpp src/templates.h
@@ -91,10 +91,10 @@ if(BUILD_TESTING)
   qt_add_executable(test-compositor tests/compositor.cpp src/compositorfile.cpp src/compositorfile.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-compositor PRIVATE Qt6::Test)
   add_test(NAME compositor COMMAND test-compositor)
-  qt_add_executable(test-iconthemes tests/iconthemes.cpp src/iconthemes.cpp src/iconthemes.h src/configtext.cpp src/configtext.h)
+  qt_add_executable(test-iconthemes tests/iconthemes.cpp src/iconthemes.cpp src/iconthemes.h src/folderpaint.cpp src/folderpaint.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-iconthemes PRIVATE Qt6::Test Qt6::Quick Qt6::Svg Qt6::Concurrent)
   add_test(NAME iconthemes COMMAND test-iconthemes)
-  qt_add_executable(test-looks tests/looks.cpp src/looks.cpp src/looks.h src/iconthemes.cpp src/iconthemes.h src/icons.cpp src/icons.h src/configtext.cpp src/configtext.h)
+  qt_add_executable(test-looks tests/looks.cpp src/looks.cpp src/looks.h src/iconthemes.cpp src/iconthemes.h src/folderpaint.cpp src/folderpaint.h src/icons.cpp src/icons.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-looks PRIVATE Qt6::Test Qt6::Quick Qt6::Svg Qt6::Concurrent)
   add_test(NAME looks COMMAND test-looks)
   qt_add_executable(test-templates tests/templates.cpp src/templates.cpp src/templates.h src/templatefile.cpp src/templatefile.h src/configtext.cpp src/configtext.h)

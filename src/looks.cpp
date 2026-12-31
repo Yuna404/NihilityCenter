@@ -280,7 +280,7 @@ QJsonObject Looks::capture(const QString &shell, bool *good)
     QJsonObject colors;
     QJsonObject walls; // screen, picture
     QString theme = IconThemes::family(IconThemes::inUse());
-    bool painted = false;
+    bool painted = shell == "noctalia"_L1 && IconThemes::painted(shell);
     *good = true;
     if (shell == "dms"_L1) {
         const QJsonObject settings = QJsonDocument::fromJson(dms({ u"settings"_s, u"dump"_s }).toUtf8()).object();
@@ -435,8 +435,8 @@ QStringList Looks::wear(const QString &shell, const QJsonObject &look, const QSt
         missed << u"wallpaper"_s << u"colors"_s;
 
     if (const QString theme = look["icons"_L1]["theme"_L1].toString(); !theme.isEmpty()) {
-        if (isDms)
-            setDms(u"iconFolderRecolor"_s, look["icons"_L1]["painted"_L1].toBool() ? u"true"_s : u"false"_s);
+        if (!shell.isEmpty())
+            IconThemes::setPainted(shell, look["icons"_L1]["painted"_L1].toBool());
         if (!IconThemes::use(shell, theme, !light).isEmpty())
             missed << u"icons"_s;
     }

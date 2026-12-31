@@ -1,4 +1,5 @@
 #include "app.h"
+#include "iconthemes.h"
 #include "news.h"
 
 #include <QApplication>
@@ -37,6 +38,10 @@ int main(int argc, char *argv[])
     // Without a window, so without the weight of one.
     if (argc > 1 && qstrcmp(argv[1], "--news") == 0)
         return News::run(argc, argv);
+    if (argc > 1 && qstrcmp(argv[1], "--paint-folders") == 0) {
+        QCoreApplication app(argc, argv);
+        return IconThemes::follow().isEmpty() ? 0 : 1;
+    }
 
     // The animations follow a real clock, so they last the same time on every screen.
     if (!qEnvironmentVariableIsSet("QSG_USE_SIMPLE_ANIMATION_DRIVER"))
@@ -66,6 +71,7 @@ int main(int argc, char *argv[])
         { u"first"_s, u"With nihility-hello: do nothing when this person already saw it."_s },
         { u"hidden"_s, u"Start in the tray, without a window."_s },
         { u"news"_s, u"Say on the desktop that NihilityOS has an update, and quit. Only as the first option."_s },
+        { u"paint-folders"_s, u"Give the folders the colors of the wallpaper again, and quit. Noctalia calls it. Only as the first option."_s },
         { u"search"_s, u"Print the results of a search and quit."_s, u"text"_s },
         { u"setup"_s, u"Print the lines that the first start would add to a configuration, and quit."_s, u"folder"_s },
         { u"matches"_s, u"Print the applications found in both nixpkgs and Flathub, and quit."_s },
