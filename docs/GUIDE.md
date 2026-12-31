@@ -7,7 +7,7 @@ Every page of the five applications, and what it writes:
 | Nihility Store | Search nixpkgs and Flathub, press *Install*, done. Flakes. AppImages, from a file or a link. Services: Tailscale, virtual machines, printers. Desktops: install another one, remove the old one, choose the login screen |
 | Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Default apps: what opens each kind of file. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
 | Nihility Customisation | Only in a session of Niri or Umbriel: look, windows, window rules, keyboard and mouse, shortcuts, startup, screens, and all the other settings |
-| Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS and the main screen. Variables: what each one does, for one game or for all. Graphics cache: its size, and how to empty it |
+| Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS, the main screen and the performance mode. Games: a preset and a limit of FPS for one of them. Variables: what each one does, for one game or for all. Graphics cache: its size, and how to empty it |
 | Nihility Hello | The first start of the desktop: the main keys, then a tour to try them |
 
 ## One Program, Five Names
@@ -33,6 +33,12 @@ Every page of the five applications, and what it writes:
 - *Installed* has a *Select* button: tick some applications or all of them, then move them to the other channel or remove them together. The ones that cannot move are listed, the others go on.
 - *Installed* can export the list to a file, and import one. The settings of the flakes are only exported when asked: they can hold private things. In an imported list, the flakes, their modules, settings and binary caches, and the AppImages each wait for their own tick.
 - Two themes, Acheron dark and Acheron light, or the colors of matugen.
+
+## When A Change Fails
+
+- The window says why in simple words, and what to do: `src/nixerror.cpp` recognises the usual errors of Nix, `er-` in `qml/Tr.qml` has the words. A mistake in a file of the configuration comes with its name and its line. An error that is not in the list is said to be unknown.
+- *Details* still shows everything Nix wrote.
+- *Copy the report* puts in the clipboard: the error, the versions, the graphics card, the free space and the useful part of the log. Nothing is sent. The names of the person and of the computer, the home folder, the addresses and the passwords it recognises are taken out.
 
 ## Flakes
 
@@ -94,6 +100,10 @@ This category has the name of the compositor that is running, and shows only wha
 - *Look*, *Windows* and *Keyboard and mouse* hold the common settings, with a drawing of the result. The rarer ones are only in the files, and stay as they are. The themes of the pointer are the ones in `~/.icons`, the `icons` folders of the system and `XCURSOR_PATH`.
 - *Window rules*: choose one or several applications, then what they do: blur, opacity, size, workspace... The rules for windows that are not in the menu are under *Special rules*. A condition that cannot be shown is kept, and an expression that was not touched is written back as it was.
 - *Animations*: the speed and the style of all the movements, or of one of them. With Umbriel the speed of a spring is its stiffness, so this is what changes; Niri has one speed for everything.
+- *Folders* (*Dossiers*): the theme of the icons of the whole computer, with what each one looks like. With DankMaterialShell it is a setting of the shell, that gives it to GTK and Qt. Otherwise the files of GTK, of qt5ct, qt6ct, KDE and qtengine are written, all of them or none. The themes to install are in `data/iconthemes.json`; their pictures in `data/folders` come from these themes, under their own licenses (GPL-3 or public domain).
+- *Full looks* (*Looks complets*): wallpaper, colors, folders, cursor, spaces and animations under one name, in `~/.local/share/nihility-center/looks`. What was there before the last one is in `before.json`, for the way back. The colors of the borders are left out: they follow the wallpaper.
+  - Shared as one `.nihility-look` file, a JSON with the picture inside. It never has a command, a path, the screens, the shortcuts or the applications. The picture is drawn again when it is sent and when it is received, so nothing hidden travels with it (place, date), and everything that is not a known kind of value is left out.
+  - With the other shell, a palette is replaced by the colors of the wallpaper. With the other compositor, the settings it does not have are left out.
 - *Shortcuts* are sorted by subject. The commands of DankMaterialShell, Noctalia and the usual tools are said in words, from the `commands` of `data/compositor.json`. *Startup* has the applications that open with the session, and the environment variables, read at the next login.
 - A change is written at once, only this value, where it already is, included files too. Comments and other settings stay. A file made by a theme is not touched: the value goes in the main file, which wins.
 - Niri or Umbriel checks the files after each change. With an error, they go back to what they were. *Undo the change* takes back the last ones, until the window is closed.
@@ -153,6 +163,8 @@ This page only exists on NihilityOS: a configuration whose `flake.lock` has an i
 - The percentage counts the downloads and the builds that Nix announced. Before that, Nix has no number to give and the gauge only moves.
 - The console has the colors of the terminal: `~/.config/underterm/colors` or `~/.config/ghostty/themes/dankcolors`, when matugen writes one of them and the theme is Matugen. Otherwise it takes the closest ones of the theme.
 
+- A message on the desktop tells once that a new version is there (`nihility-center --news`, started by a timer of the session: soon after the login, then every 6 hours). A click opens this page. It is turned off from the message itself, or from the gear.
+
 ## Versions Of The System
 
 The box *Versions* of that page lists the generations, and *See all* also deletes the old ones. On any other NixOS, the window opens from *Storage*.
@@ -160,6 +172,7 @@ The box *Versions* of that page lists the generations, and *See all* also delete
 - Each generation holds the `flake.lock` and the list it was built with, in `/etc/nihility-center`. Going back to one puts both back in the configuration, so the next change starts from there. The rest of the configuration does not change.
 - A generation from before this has none of them: the system goes back, but the next change brings the newer versions again. The window says it first.
 - Nothing is built and no new generation is made: the profile points to the old one again. A failure or a refused password leaves everything as it was.
+- *Keep at most* limits their number (`/var/lib/nihility-center/keep`). After each change by the application, the oldest ones beyond it leave by themselves; after a rebuild by hand, two minutes after the next start of the computer. The ones in use and the one of before always stay, and count in the number. The store itself is only cleaned when the number is chosen, or from *Storage*.
 - *Restart to finish* means that the computer still runs another version, or an older kernel.
 - The one in use, the next one and the one that the computer started with cannot be deleted. The start menu is written again before anything leaves the store. When that fails, the generations come back.
 
@@ -229,7 +242,9 @@ It changes nothing in the system: no rebuild, no password.
 - With TwintailLauncher, each Proton installed here also gets a link in `~/.local/share/twintaillauncher/compatibility/runners`, removed with it. Its own downloads stay as they are. Its Flatpak and a folder that was moved in its settings are not covered.
 - A Proton that another application installed there shows up as well. Before one is deleted, the window tells how many games of Steam are set on it.
 - **Presets** and the *All games* side of **Variables** write in the `[global]` part of `~/.config/proton/config.ini`, that only Proton Wineland reads. The other lines and your comments stay. The launch options of a game win over this file.
+- **Games** writes in the `[steam:NUMBER]` part of the same file, which wins over `[global]`. The launch options of Steam are not touched. A limit of `-1` is no limit, even with one for every game. The banners come from the folder of Steam (`appcache/librarycache`, or the picture chosen by hand): nothing is downloaded.
 - The limit of FPS is `PROTON_FRAME_RATE`, the main screen is `WAYLANDDRV_PRIMARY_MONITOR`.
+- **Performance mode** (in Presets) only shows when the system has the user service `game-performance`: NihilityOS, not on a laptop. *Only in game* writes `game` in `~/.config/nihilityos/performance`; *Always* removes the file. The service reads it, sees games by `wineserver` or the `reaper SteamLaunch` of Steam, and works with the application closed. A game that uses neither (a native game started outside Steam) is not seen.
 - **Graphics cache** shows the cache of the driver (`mesa_shader_cache*`, `nvidia/GLCache`) and the one of Steam for each game (`steamapps/shadercache`, on every disk of Steam). Emptying keeps the folders themselves, and the videos that Steam puts beside the shaders. Nothing is deleted while a game runs.
 - To add a variable: a line in `data/variables.json`, with the Protons that know it, and its texts `gv-` and `gvText-` in `qml/Tr.qml`.
 
@@ -265,6 +280,8 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/compositor.cpp` | The other settings of Niri and Umbriel: writes, checks, takes back |
 | `src/compositorfile.cpp` | Changes settings, rules and shortcuts in the files of Niri and Umbriel |
 | `src/configtext.cpp` | Finds these files, and reads KDL and TOML |
+| `src/iconthemes.cpp` | The Folders page: finds the themes of icons, and puts one everywhere |
+| `src/looks.cpp` | The Full looks page: keeps, puts on, sends and receives a look. `clean()` decides what a file of somebody else can hold |
 | `src/templates.cpp` | The Matugen page: downloads the templates, turns them on and off |
 | `src/templatefile.cpp` | Reads a template of Noctalia and writes it for matugen |
 | `src/protons.cpp` | The Protons: versions, download, check and deletion |

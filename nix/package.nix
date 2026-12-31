@@ -5,6 +5,7 @@
   ninja,
   pkg-config,
   qt6,
+  dconf,
   desktop-file-utils,
   zlib,
   matugen,
@@ -57,6 +58,8 @@ stdenv.mkDerivation {
     "--set-default NIHILITY_CENTER_BACKUP ${nihility-center-backup}/bin/nihility-center-backup"
     "--set-default NIHILITY_CENTER_CLEAN ${nihility-center-clean}/bin/nihility-center-clean"
     "--suffix PATH : ${lib.makeBinPath [
+      # The theme of the icons, for the open applications.
+      dconf
       desktop-file-utils
       matugen
       # The archives of the Protons.

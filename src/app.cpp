@@ -1,5 +1,7 @@
 #include "app.h"
 
+#include "news.h"
+
 #include "icons.h"
 
 #include <QApplication>
@@ -65,6 +67,7 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
     , m_services(setup.missing, setup.sessions)
     , m_compositor(m_screens.compositor(), m_screens.socket())
     , m_updates(setup.flake)
+    , m_report(&m_store, &m_updates)
     , m_wizard(&m_store, !setup.valid() && setup.flake.isEmpty())
     , m_config(setup.config)
     , m_known(configuration())
@@ -143,7 +146,16 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
             openOther(Suite::store, page);
     });
     connect(&m_store, &Store::stateChanged, this, &Application::notify);
+    connect(&m_store, &Store::stateChanged, this, [this] {
+        if (m_store.state() == "done"_L1)
+            m_iconThemes.grant();
+    });
     connect(&m_theme, &Theme::languageChanged, this, &Application::translate);
+    // Seen on its page: no message for this one.
+    connect(&m_updates, &Updates::changed, this, [this] {
+        if (m_updates.state() == "ready"_L1 && m_updates.fresh())
+            News::remember(m_updates.version());
+    });
     translate();
 
     if (!resident())
@@ -223,6 +235,7 @@ void Application::open(const QString &page)
     m_engine->setNetworkAccessManagerFactory(&images);
     m_engine->addImageProvider(u"app"_s, new AppIcons);
     m_engine->addImageProvider(u"pointer"_s, new PointerImages);
+    m_engine->addImageProvider(u"folders"_s, new FolderImages);
     m_engine->rootContext()->setContextProperties({
         { u"app"_s, QVariant::fromValue<QObject *>(this) },
         { u"channels"_s, QVariant::fromValue<QObject *>(&m_channels) },
@@ -239,8 +252,11 @@ void Application::open(const QString &page)
         { u"screens"_s, QVariant::fromValue<QObject *>(&m_screens) },
         { u"compositor"_s, QVariant::fromValue<QObject *>(&m_compositor) },
         { u"templates"_s, QVariant::fromValue<QObject *>(&m_templates) },
+        { u"iconThemes"_s, QVariant::fromValue<QObject *>(&m_iconThemes) },
+        { u"looks"_s, QVariant::fromValue<QObject *>(&m_looks) },
         { u"permissions"_s, QVariant::fromValue<QObject *>(&m_permissions) },
         { u"updates"_s, QVariant::fromValue<QObject *>(&m_updates) },
+        { u"report"_s, QVariant::fromValue<QObject *>(&m_report) },
         { u"protons"_s, QVariant::fromValue<QObject *>(&m_protons) },
         { u"gaming"_s, QVariant::fromValue<QObject *>(&m_gaming) },
         { u"shaders"_s, QVariant::fromValue<QObject *>(&m_shaders) },

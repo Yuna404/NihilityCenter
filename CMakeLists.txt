@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options(-Wall -Wextra)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2 Network Concurrent Widgets Svg ShaderTools)
+find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2 Network Concurrent DBus Widgets Svg ShaderTools)
 find_package(ZLIB REQUIRED)
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -34,9 +34,13 @@ qt_add_executable(nihility-center
   src/compositorfile.cpp src/compositorfile.h
   src/compositor.cpp src/compositor.h
   src/icons.cpp src/icons.h
+  src/iconthemes.cpp src/iconthemes.h
+  src/looks.cpp src/looks.h
   src/templatefile.cpp src/templatefile.h
   src/templates.cpp src/templates.h
-  src/updates.cpp src/updates.h
+  src/nixerror.cpp src/nixerror.h
+  src/report.cpp src/report.h
+  src/updates.cpp src/updates.h src/news.cpp src/news.h
   src/protons.cpp src/protons.h
   src/gaming.cpp src/gaming.h
   src/defaults.cpp src/defaults.h
@@ -48,16 +52,17 @@ target_compile_definitions(nihility-center PRIVATE NIHILITY_CENTER_VERSION="${PR
 file(GLOB QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} qml/*.qml)
 file(GLOB APP_ICONS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} data/nihility-*-app.svg)
 file(GLOB LOGOS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} data/desktops/*.svg)
+file(GLOB FOLDERS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} data/folders/*/*.svg)
 foreach(file ${QML_FILES})
   get_filename_component(name ${file} NAME)
   set_source_files_properties(${file} PROPERTIES QT_RESOURCE_ALIAS ${name})
 endforeach()
 
-set_source_files_properties(qml/Tr.qml qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Tr.qml qml/Motion.qml qml/PresetList.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
-qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/filetypes.json data/matches.json data/services.json data/templates.json data/protons.json data/variables.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS})
+qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/filetypes.json data/matches.json data/services.json data/templates.json data/iconthemes.json data/protons.json data/variables.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS} ${FOLDERS})
 qt_add_shaders(nihility-center shaders PREFIX /qt/qml/NihilityCenter FILES qml/glass.frag OUTPUTS glass.frag.qsb)
-target_link_libraries(nihility-center PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
+target_link_libraries(nihility-center PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::DBus Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
 
 include(GNUInstallDirs)
 install(TARGETS nihility-center RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -86,12 +91,21 @@ if(BUILD_TESTING)
   qt_add_executable(test-compositor tests/compositor.cpp src/compositorfile.cpp src/compositorfile.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-compositor PRIVATE Qt6::Test)
   add_test(NAME compositor COMMAND test-compositor)
+  qt_add_executable(test-iconthemes tests/iconthemes.cpp src/iconthemes.cpp src/iconthemes.h src/configtext.cpp src/configtext.h)
+  target_link_libraries(test-iconthemes PRIVATE Qt6::Test Qt6::Quick Qt6::Svg Qt6::Concurrent)
+  add_test(NAME iconthemes COMMAND test-iconthemes)
+  qt_add_executable(test-looks tests/looks.cpp src/looks.cpp src/looks.h src/iconthemes.cpp src/iconthemes.h src/icons.cpp src/icons.h src/configtext.cpp src/configtext.h)
+  target_link_libraries(test-looks PRIVATE Qt6::Test Qt6::Quick Qt6::Svg Qt6::Concurrent)
+  add_test(NAME looks COMMAND test-looks)
   qt_add_executable(test-templates tests/templates.cpp src/templates.cpp src/templates.h src/templatefile.cpp src/templatefile.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-templates PRIVATE Qt6::Test Qt6::Network Qt6::Concurrent)
   add_test(NAME templates COMMAND test-templates)
   qt_add_executable(test-lock tests/lock.cpp src/store.cpp src/store.h src/channels.cpp src/channels.h src/services.cpp src/services.h src/nixlog.cpp src/nixlog.h src/catalog.cpp src/catalog.h src/trial.cpp src/trial.h)
   target_link_libraries(test-lock PRIVATE Qt6::Test Qt6::Gui Qt6::Network Qt6::Concurrent ZLIB::ZLIB)
   add_test(NAME lock COMMAND test-lock)
+  qt_add_executable(test-nixerror tests/nixerror.cpp src/nixerror.cpp src/nixerror.h)
+  target_link_libraries(test-nixerror PRIVATE Qt6::Test)
+  add_test(NAME nixerror COMMAND test-nixerror)
   qt_add_executable(test-ansitext tests/ansitext.cpp src/ansitext.cpp src/ansitext.h)
   target_link_libraries(test-ansitext PRIVATE Qt6::Test Qt6::Gui)
   add_test(NAME ansitext COMMAND test-ansitext)

@@ -114,6 +114,35 @@ QVariantList Storage::generations() const
     return generations;
 }
 
+// Written by nix/clean.sh and nix/activate.sh.
+static int rootNumber(const QString &name, int none = 0)
+{
+    QFile file(qEnvironmentVariable("NIHILITY_CENTER_STATE", u"/var/lib/nihility-center"_s) + u'/' + name);
+    return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed().toInt() : none;
+}
+
+int Storage::limit() const
+{
+    return rootNumber(u"keep"_s, -1);
+}
+
+// The same rule as "--old" in nix/clean.sh.
+QStringList Storage::beyond(int limit) const
+{
+    if (limit <= 0)
+        return {};
+    const int before = rootNumber(u"before"_s);
+    QStringList others;
+    for (const QVariant &item : generations()) {
+        const QVariantMap entry = item.toMap();
+        if (!entry[u"state"_s].toString().isEmpty() || entry[u"chosen"_s].toBool() || entry[u"number"_s].toInt() == before)
+            --limit;
+        else
+            others << entry[u"number"_s].toString();
+    }
+    return others.mid(std::max(0, limit));
+}
+
 void Storage::write() const
 {
     QDir().mkpath(QFileInfo(kept()).path());

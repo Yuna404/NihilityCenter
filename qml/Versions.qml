@@ -11,6 +11,7 @@ Sheet {
     readonly property var numbers: Object.keys(chosen).reverse()
     readonly property bool free: store.configured && store.state === "idle" && store.pendingCount === 0
     signal backAsked(var entry)
+    signal limitAsked(int count)
 
     width: Math.min(620, parent.width - 60)
     onAboutToShow: {
@@ -37,7 +38,7 @@ Sheet {
         target: store
         property bool cleaned: false
         function onStateChanged() {
-            if (store.task === "clean" && (store.state === "done" || store.problem === "half"))
+            if (["clean", "keep"].includes(store.task) && (store.state === "done" || store.problem === "half"))
                 cleaned = true;
             if (store.state !== "idle" || !cleaned)
                 return;
@@ -62,7 +63,7 @@ Sheet {
         ListView {
             visible: !root.sure
             width: parent.width
-            height: Math.min(contentHeight, Math.max(130, (root.parent?.height ?? 800) - 330))
+            height: Math.min(contentHeight, Math.max(130, (root.parent?.height ?? 800) - 380))
             clip: true
             model: root.entries
             boundsBehavior: Flickable.StopAtBounds
@@ -91,6 +92,7 @@ Sheet {
                 }
             }
         }
+        VersionLimit { visible: !root.sure; width: parent.width; enabled: root.free; onPicked: count => { root.next = () => root.limitAsked(count); root.close(); } }
         Check { id: agree; visible: root.sure; width: parent.width; text: Tr.t("sure-generationsAgree") }
         Flow {
             width: parent.width

@@ -1169,6 +1169,8 @@ void Store::startGroup(const QString &program, const QStringList &arguments, con
 
 void Store::build()
 {
+    // Where each try starts, for src/nixerror.h.
+    appendLog("nihility-center: building\n");
     setState(u"building"_s);
     const QString flake = m_source.isEmpty() ? m_setup.flake : m_source;
     QStringList arguments { u"--extra-experimental-features"_s, u"nix-command flakes"_s, u"build"_s, u"--no-link"_s,
@@ -1426,6 +1428,11 @@ void Store::clean(const QStringList &generations)
     look(u"clean"_s, generations);
 }
 
+void Store::keep(int limit, const QStringList &generations)
+{
+    look(u"keep"_s, QStringList { u"--keep"_s, limit > 0 ? QString::number(limit) : u"all"_s } + generations);
+}
+
 void Store::optimise()
 {
     look(u"optimise"_s, { u"--optimise"_s });
@@ -1449,7 +1456,7 @@ void Store::look(const QString &task, const QStringList &arguments)
     emit logChanged();
     m_task = task;
     const QString program = qEnvironmentVariable("NIHILITY_CENTER_CLEAN", u"nihility-center-clean"_s);
-    if (task == "compression"_L1 || (task == "clean"_L1 && !arguments.isEmpty())) {
+    if (task == "compression"_L1 || task == "keep"_L1 || (task == "clean"_L1 && !arguments.isEmpty())) {
         runAsRoot(QStringList { program } + arguments);
         return;
     }
@@ -1573,7 +1580,7 @@ QProcess *Store::startHelper(const QString &program, const QStringList &argument
     connect(m_process, &QProcess::readyReadStandardOutput, this, [this] {
         const QByteArray data = m_process->readAllStandardOutput();
         m_answer += data;
-        appendLog(QByteArray(data).replace("nihility-center-activate: start\n", ""));
+        appendLog(QByteArray(data).replace("nihility-center-activate: start\n", "nihility-center: installing\n"));
         // The first line of the helper: the password was right.
         if (m_checking && m_answer.contains("nihility-center-activate: start")) {
             m_checking = false;
@@ -1714,7 +1721,8 @@ void Store::appendLog(const QByteArray &data)
     if (m_log.size() > 200000)
         m_log = m_log.last(150000);
     const QStringList lines = text.split(u'\n', Qt::SkipEmptyParts);
-    if (!lines.isEmpty())
+    // The marks between the steps are for the log, not for the window.
+    if (!lines.isEmpty() && !lines.last().startsWith("nihility-center: "_L1))
         m_lastLine = lines.last().trimmed();
     emit logChanged();
 }

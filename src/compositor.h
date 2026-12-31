@@ -60,6 +60,10 @@ public:
     Q_INVOKABLE void refreshWindows();
     Q_INVOKABLE void set(const QString &id, const QVariant &value);
     Q_INVOKABLE void setAll(const QVariantMap &values);
+    // What makes a look: the spaces, the blur, the animations, the pointer. The colors are not there, they follow the wallpaper.
+    QVariantMap look() const;
+    // Puts one on, in one step of "undo", and gives what this compositor does not have. The numbers of somebody else stay within the limits.
+    QStringList wear(const QVariantMap &look, bool foreign);
     Q_INVOKABLE void blurUs();
     Q_INVOKABLE void saveShotsIn(const QString &folder); // the address of a folder
     // The applications and the title are regular expressions.
@@ -126,6 +130,7 @@ private:
     bool niri() const { return m_name == QLatin1String("Niri"); }
     Setting effect(const QString &id) const;
     void change(int index, const Job &job);
+    QVariantList lookSettings() const;
     void change(const Job &job, const std::function<bool(const State &)> &kept = {});
     void next();
     void finish(const Result &result);

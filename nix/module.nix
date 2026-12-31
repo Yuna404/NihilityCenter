@@ -203,6 +203,45 @@ in
         services.udev.packages = lib.concatMap fromFlake hardware;
         systemd.user.targets.graphical-session = lib.mkIf (started != [ ]) { wants = started; };
 
+        # The user can choose how many generations stay: activate.sh starts it after a change, and the timer after a rebuild
+        # by hand, once the computer has started again.
+        systemd.services.nihility-center-old = {
+          description = "Remove the oldest versions of the system";
+          unitConfig.ConditionPathExists = "/var/lib/nihility-center/keep";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${lib.getExe (pkgs.callPackage ./clean.nix { })} --old";
+          };
+        };
+        systemd.timers.nihility-center-old = {
+          wantedBy = [ "timers.target" ];
+          timerConfig.OnBootSec = "2min";
+        };
+
+        # A message on the desktop when NihilityOS has an update: soon after the login, then four times a day.
+        systemd.user.services.nihility-center-news = {
+          description = "Look for an update of NihilityOS";
+          unitConfig.ConditionUser = cfg.user;
+          enableDefaultPath = false;
+          environment = {
+            # nix, git and systemd-run, like in the session.
+            PATH = "/run/wrappers/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin";
+            LANG = config.i18n.defaultLocale;
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            Nice = 19;
+            ExecStart = "${lib.getExe cfg.package} --news";
+          };
+        };
+        systemd.user.timers.nihility-center-news = {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnStartupSec = "3min";
+            OnUnitInactiveSec = "6h";
+          };
+        };
+
         environment.etc."nihility-center/services.json".source = services;
         environment.etc."nihility-center/icons.json".source = "${icons}/index.json";
         # What the user meets at the start of the computer: a change must leave at least one of each.

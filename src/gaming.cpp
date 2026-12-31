@@ -1,6 +1,8 @@
 #include "gaming.h"
 
 #include "configtext.h"
+#include "protons.h"
+#include "shaders.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -10,6 +12,9 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QUrl>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -33,6 +38,27 @@ uint number(const QString &path)
 {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? QString::fromLatin1(file.readAll()).trimmed().toUInt(nullptr, 16) : 0;
+}
+
+// The wide picture of a game: the one that the person chose in Steam, or the one that Steam keeps, sometimes one folder deeper.
+QString banner(const QString &steam, const QString &id)
+{
+    QStringList places;
+    for (const QString &person : QDir(steam + u"/userdata"_s).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+        for (const auto end : { ".png"_L1, ".jpg"_L1 })
+            places << steam + u"/userdata/"_s + person + u"/config/grid/"_s + id + end;
+    const QString cache = steam + u"/appcache/librarycache/"_s;
+    const QStringList deeper = QDir(cache + id).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const auto name : { "header.jpg"_L1, "library_header.jpg"_L1, "library_hero.jpg"_L1 }) {
+        places << cache + id + u'/' + name;
+        for (const QString &folder : deeper)
+            places << cache + id + u'/' + folder + u'/' + name;
+        places << cache + id + u'_' + name; // before 2025
+    }
+    for (const QString &place : std::as_const(places))
+        if (QFileInfo(place).isFile())
+            return QUrl::fromLocalFile(place).toString();
+    return {};
 }
 
 // The best card of this computer: a processor often has a small one of its own.
@@ -83,31 +109,34 @@ QString Gaming::file()
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/proton/config.ini"_s;
 }
 
-QVariantMap Gaming::read(const QString &text)
+QVariantMap Gaming::read(const QString &text, const QString &wanted)
 {
     QVariantMap variables;
     QString part;
     for (const QString &line : text.split(u'\n')) {
         if (const QString name = section(line); !name.isEmpty())
             part = name;
-        else if (const QString key = variable(line); part == "global"_L1 && !key.isEmpty())
+        else if (const QString key = variable(line); part == wanted && !key.isEmpty())
             variables[key] = line.mid(line.indexOf(u'=') + 1).trimmed();
     }
     return variables;
 }
 
-QString Gaming::edit(const QString &text, const QVariantMap &variables)
+QString Gaming::edit(const QString &text, const QVariantMap &variables, const QString &wanted)
 {
     QStringList lines = text.split(u'\n');
     QVariantMap left = variables;
     QString part;
-    qsizetype end = -1; // after the last line of [global] that says something
+    qsizetype end = -1; // after the last line of this part that says something
+    qsizetype title = -1;
     for (qsizetype i = 0; i < lines.size(); ++i) {
         const QString name = section(lines[i]);
         if (!name.isEmpty())
             part = name;
-        if (part != "global"_L1)
+        if (part != wanted)
             continue;
+        if (!name.isEmpty())
+            title = i;
         if (const QString key = variable(lines[i]); name.isEmpty() && variables.contains(key)) {
             const QString value = left.take(key).toString();
             if (value.isEmpty()) { // taken out, or written twice
@@ -128,27 +157,43 @@ QString Gaming::edit(const QString &text, const QVariantMap &variables)
             lines.removeLast();
         if (!lines.isEmpty())
             lines << QString();
-        lines << u"[global]"_s;
+        lines << u'[' + wanted + u']';
         end = lines.size();
         lines << QString();
     }
     for (const QString &line : std::as_const(added))
         lines.insert(end++, line);
+    // A game without settings anymore leaves nothing behind.
+    if (wanted != "global"_L1 && added.isEmpty() && title >= 0 && end == title + 1) {
+        lines.removeAt(title);
+        while (title > 0 && title <= lines.size() && lines[title - 1].isEmpty() && (title == lines.size() || lines[title].isEmpty()))
+            lines.removeAt(--title);
+    }
     return lines.join(u'\n');
+}
+
+void Gaming::reload()
+{
+    m_text = ConfigText::readText(file());
+    m_everywhere = read(m_text);
+    m_writable = ConfigText::writable(file());
 }
 
 void Gaming::refresh()
 {
-    const QVariantMap everywhere = read(ConfigText::readText(file()));
-    const bool writable = ConfigText::writable(file());
-    if (everywhere == m_everywhere && writable == m_writable)
-        return;
-    m_everywhere = everywhere;
-    m_writable = writable;
-    emit changed();
+    const QString text = m_text;
+    const bool writable = m_writable;
+    reload();
+    if (text != m_text || writable != m_writable)
+        emit changed();
 }
 
 void Gaming::set(const QVariantMap &variables)
+{
+    write(u"global"_s, variables);
+}
+
+void Gaming::write(const QString &part, const QVariantMap &variables)
 {
     // Nothing that would add a line of its own.
     static const QRegularExpression name(u"^[A-Za-z_][A-Za-z0-9_]*$"_s);
@@ -156,9 +201,87 @@ void Gaming::set(const QVariantMap &variables)
         if (!name.match(it.key()).hasMatch() || it.value().toString().contains(QRegularExpression(u"[\\r\\n]"_s)))
             return;
     const QString path = file();
-    m_failed = !ConfigText::writable(path) || !QDir().mkpath(QFileInfo(path).path()) || !ConfigText::writeText(path, edit(ConfigText::readText(path), variables));
-    m_everywhere = read(ConfigText::readText(path));
-    m_writable = ConfigText::writable(path);
+    m_failed = !ConfigText::writable(path) || !QDir().mkpath(QFileInfo(path).path()) || !ConfigText::writeText(path, edit(ConfigText::readText(path), variables, part));
+    reload();
+    emit changed();
+}
+
+// ---- One game ---- //
+
+void Gaming::setGame(const QString &id, const QVariantMap &variables)
+{
+    static const QRegularExpression number(u"^[1-9]\\d*$"_s);
+    if (number.match(id).hasMatch())
+        write(u"steam:"_s + id, variables);
+}
+
+QVariantList Gaming::games() const
+{
+    QVariantList list = m_games;
+    for (QVariant &one : list) {
+        QVariantMap game = one.toMap();
+        game[u"variables"_s] = read(m_text, u"steam:"_s + game[u"id"_s].toString());
+        one = game;
+    }
+    return list;
+}
+
+void Gaming::findGames()
+{
+    const QString steam = Protons::steamFolder();
+    // Which Proton each game uses. "0" is the one of all the others.
+    QHash<QString, QString> tools;
+    const QString settings = ConfigText::readText(steam + u"/config/config.vdf"_s);
+    static const QRegularExpression tool(u"\"(\\d+)\"\\s*\\{\\s*\"name\"\\s*\"([^\"]*)\""_s);
+    if (const qsizetype start = settings.indexOf("\"CompatToolMapping\""_L1); !steam.isEmpty() && start >= 0)
+        for (auto it = tool.globalMatch(settings, start); it.hasNext();) {
+            const QRegularExpressionMatch match = it.next();
+            tools[match.captured(1)] = match.captured(2);
+        }
+
+    QMap<QString, QVariantMap> found;
+    static const QRegularExpression manifest(u"^appmanifest_([1-9]\\d*)\\.acf$"_s);
+    static const QRegularExpression title(u"\"name\"\\s*\"([^\"]*)\""_s);
+    static const QRegularExpression notGame(u"^(Proton( |$)|Steam Linux Runtime|Steamworks Common)"_s);
+    for (const QString &library : Shaders::libraries())
+        for (const QString &file : QDir(library).entryList({ u"appmanifest_*.acf"_s }, QDir::Files)) {
+            const QString id = manifest.match(file).captured(1);
+            const QString name = title.match(ConfigText::readText(library + u'/' + file)).captured(1);
+            if (id.isEmpty() || name.isEmpty() || notGame.match(name).hasMatch())
+                continue;
+            const QString own = tools.value(id);
+            found[id] = { { u"id"_s, id }, { u"name"_s, name }, { u"banner"_s, banner(steam, id) }, { u"wineland"_s, (own.isEmpty() ? tools.value(u"0"_s) : own).contains("wineland"_L1, Qt::CaseInsensitive) } };
+        }
+    QVariantList games;
+    for (const QVariantMap &game : std::as_const(found))
+        games << game;
+    std::ranges::sort(games, [](const QVariant &one, const QVariant &other) { return one.toMap()[u"name"_s].toString().compare(other.toMap()[u"name"_s].toString(), Qt::CaseInsensitive) < 0; });
+    if (games == m_games)
+        return;
+    m_games = games;
+    emit changed();
+}
+
+// ---- Performance ---- //
+
+namespace {
+QString choice()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/nihilityos/performance"_s;
+}
+} // namespace
+
+QString Gaming::performance() const
+{
+    if (!QFile::exists(qEnvironmentVariable("NIHILITY_CENTER_PERFORMANCE", u"/etc/systemd/user/game-performance.service"_s)))
+        return {};
+    return ConfigText::readText(choice()).trimmed() == "game"_L1 ? u"game"_s : u"always"_s;
+}
+
+void Gaming::setPerformance(const QString &when)
+{
+    const QString file = choice();
+    m_failed = when == "game"_L1 ? !QDir().mkpath(QFileInfo(file).path()) || !ConfigText::writeText(file, u"game\n"_s) : QFile::exists(file) && !QFile::remove(file);
     emit changed();
 }
 

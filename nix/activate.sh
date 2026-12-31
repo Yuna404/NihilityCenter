@@ -37,6 +37,22 @@ if [ -r "$sessions" ] && [ -r "$system$sessions" ] \
   action=boot
 fi
 
+# The old versions of the last change are still leaving: the start menu cannot be written twice at once.
+for _ in {1..60}; do
+  [ "$(systemctl show -P ActiveState nihility-center-old.service)" = activating ] || break
+  sleep 1
+done
+
+# The user can have chosen how many versions stay, see clean.sh. The one of before is not lost.
+tidy() {
+  local now
+  now=$(readlink "$profile")
+  if [ -n "$before" ] && [ "$now" != "${profile##*/}-$before-link" ]; then
+    mkdir -p /var/lib/nihility-center && echo "$before" > /var/lib/nihility-center/before
+  fi
+  systemctl start nihility-center-old.service 2>/dev/null || true
+}
+
 previous=$(readlink -f "$profile")
 before=$(readlink "$profile" || true)
 if [[ $before =~ system-([0-9]+)-link$ ]]; then before=${BASH_REMATCH[1]}; else before=""; fi
@@ -50,17 +66,29 @@ else
 fi
 code=0
 run "$action" | tee "$log" || code=$?
-[ "$code" -eq 0 ] && [ "$action" = boot ] && exit 100
+if [ "$code" -eq 0 ] && [ "$action" = boot ]; then
+  tidy
+  exit 100
+fi
 
 # 4: the system is in place but a service did not start, 100: it asks for a restart.
 case $code in
-  0 | 4) exit 0 ;;
-  100) exit 100 ;;
+  0 | 4)
+    tidy
+    exit 0
+    ;;
+  100)
+    tidy
+    exit 100
+    ;;
 esac
 
 # A new kernel cannot replace the running one: the system is ready for the next start.
 if grep -qi "pre-switch check" "$log"; then
-  run boot && exit 100
+  if run boot; then
+    tidy
+    exit 100
+  fi
 fi
 
 echo "nihility-center-activate: going back to the previous system" >&2

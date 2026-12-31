@@ -98,6 +98,7 @@ public:
     bool occupied(); // by one of them
     QVariantMap progress() const { return m_progress; }
     QString flake() const { return m_setup.flake; }
+    QString host() const { return m_setup.host; }
     bool modules() const { return m_setup.modules; }
     bool home() const { return m_setup.home; }
     QString flathubProblem() const;
@@ -175,6 +176,8 @@ public:
     Q_INVOKABLE void goBack(int generation);
     // Deletes these versions of the system, then what nothing uses anymore in the Nix store. Without a number, only the second part.
     Q_INVOKABLE void clean(const QStringList &generations);
+    // From now on, only this many versions of the system stay, 0 for all. These go away now.
+    Q_INVOKABLE void keep(int limit, const QStringList &generations);
     Q_INVOKABLE void optimise();
     // Reads what the compression of the disk spares. Only root can.
     Q_INVOKABLE void readCompression();

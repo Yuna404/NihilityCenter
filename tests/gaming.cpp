@@ -264,6 +264,16 @@ private slots:
         QCOMPARE(Gaming::edit(QString(), { { u"A"_s, u"1"_s } }), u"[global]\nA = 1\n"_s);
         QCOMPARE(Gaming::edit(u"[steam:1]\nA = 2\n"_s, { { u"A"_s, u"1"_s } }), u"[steam:1]\nA = 2\n\n[global]\nA = 1\n"_s);
 
+        // One game: its own part, that goes away with its last setting.
+        const QString game = u"steam:730"_s;
+        const QString own = Gaming::edit(text, { { u"PROTON_FRAME_RATE"_s, u"-1"_s } }, game);
+        QCOMPARE(own, text + u"\n[steam:730]\nPROTON_FRAME_RATE = -1\n"_s);
+        QCOMPARE(Gaming::read(own, game), (QVariantMap { { u"PROTON_FRAME_RATE"_s, u"-1"_s } }));
+        QCOMPARE(Gaming::read(own), Gaming::read(text));
+        QCOMPARE(Gaming::edit(own, { { u"PROTON_FRAME_RATE"_s, QString() } }, game), text);
+        QCOMPARE(Gaming::edit(u"[steam:730]\nA = 1\n\n[global]\nB = 1\n"_s, { { u"A"_s, QString() } }, game), u"\n[global]\nB = 1\n"_s);
+        QCOMPARE(Gaming::edit(u"[steam:730]\n# mine\nA = 1\n"_s, { { u"A"_s, QString() } }, game), u"[steam:730]\n# mine\n"_s);
+
         // Through the link of the dotfiles.
         const QString real = m_home.filePath(u"dots/proton"_s);
         write(real + u"/config.ini"_s, text.toUtf8());
@@ -330,6 +340,48 @@ private slots:
         QCOMPARE(shaders.driver(), 0.0);
         QVERIFY(QFileInfo(cache + u"/nvidia/GLCache"_s).isDir());
         QVERIFY(QFileInfo::exists(cache + u"/other/keep"_s));
+    }
+
+    void games()
+    {
+        const QString steam = m_home.filePath(u".local/share/Steam"_s);
+        const auto install = [&](const QString &id, const QByteArray &name) { write(steam + u"/steamapps/appmanifest_%1.acf"_s.arg(id), "\"AppState\"\n{\n\"name\"\t\t\"" + name + "\"\n}\n"); };
+        install(u"100"_s, "Zed");
+        install(u"200"_s, "alpha");
+        install(u"300"_s, "Proton Experimental");
+        write(steam + u"/config/config.vdf"_s, "\"CompatToolMapping\"\n{\n\"0\"\n{\n\"name\"\t\t\"proton-wineland-latest-v3\"\n}\n\"100\"\n{\n\"name\"\t\t\"proton_experimental\"\n}\n}\n");
+        write(steam + u"/appcache/librarycache/200/0123abcd/library_header.jpg"_s, "x");
+        Gaming gaming;
+        gaming.findGames();
+        const auto game = [&](const QString &id) {
+            for (const QVariant &one : gaming.games())
+                if (one.toMap()[u"id"_s] == id)
+                    return one.toMap();
+            return QVariantMap();
+        };
+        QVERIFY(game(u"300"_s).isEmpty());
+        QCOMPARE(gaming.games().last().toMap()[u"name"_s].toString(), u"Zed"_s);
+        QVERIFY(!game(u"100"_s)[u"wineland"_s].toBool() && game(u"200"_s)[u"wineland"_s].toBool());
+        QVERIFY(game(u"200"_s)[u"banner"_s].toString().endsWith(u"/200/0123abcd/library_header.jpg"_s));
+        QCOMPARE(game(u"100"_s)[u"banner"_s].toString(), QString());
+        gaming.setGame(u"200"_s, { { u"PROTON_FRAME_RATE"_s, u"90"_s } });
+        gaming.setGame(u"2]"_s, { { u"BAD"_s, u"1"_s } });
+        QCOMPARE(game(u"200"_s)[u"variables"_s].toMap(), (QVariantMap { { u"PROTON_FRAME_RATE"_s, u"90"_s } }));
+        QVERIFY(!gaming.everywhere().contains(u"BAD"_s) && gaming.everywhere()[u"PROTON_FRAME_RATE"_s] != u"90"_s);
+    }
+
+    void performance()
+    {
+        Gaming gaming;
+        qputenv("NIHILITY_CENTER_PERFORMANCE", "/nowhere");
+        QCOMPARE(gaming.performance(), QString()); // this system has no choice
+        qputenv("NIHILITY_CENTER_PERFORMANCE", "/proc/self/exe");
+        QCOMPARE(gaming.performance(), u"always"_s);
+        gaming.setPerformance(u"game"_s);
+        QCOMPARE(gaming.performance(), u"game"_s);
+        gaming.setPerformance(u"always"_s);
+        QCOMPARE(gaming.performance(), u"always"_s);
+        QVERIFY(!gaming.failed());
     }
 
     void cards()

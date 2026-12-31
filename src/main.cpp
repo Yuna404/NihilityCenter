@@ -1,4 +1,5 @@
 #include "app.h"
+#include "news.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -33,6 +34,10 @@ static Setup readSetup(const QCommandLineParser &parser)
 
 int main(int argc, char *argv[])
 {
+    // Without a window, so without the weight of one.
+    if (argc > 1 && qstrcmp(argv[1], "--news") == 0)
+        return News::run(argc, argv);
+
     // The animations follow a real clock, so they last the same time on every screen.
     if (!qEnvironmentVariableIsSet("QSG_USE_SIMPLE_ANIMATION_DRIVER"))
         qputenv("QSG_USE_SIMPLE_ANIMATION_DRIVER", "1");
@@ -60,6 +65,7 @@ int main(int argc, char *argv[])
         { u"open"_s, u"Open the window on this page."_s, u"page"_s },
         { u"first"_s, u"With nihility-hello: do nothing when this person already saw it."_s },
         { u"hidden"_s, u"Start in the tray, without a window."_s },
+        { u"news"_s, u"Say on the desktop that NihilityOS has an update, and quit. Only as the first option."_s },
         { u"search"_s, u"Print the results of a search and quit."_s, u"text"_s },
         { u"setup"_s, u"Print the lines that the first start would add to a configuration, and quit."_s, u"folder"_s },
         { u"matches"_s, u"Print the applications found in both nixpkgs and Flathub, and quit."_s },

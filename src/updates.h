@@ -22,9 +22,11 @@ class Updates : public QObject {
 
 public:
     explicit Updates(const QString &flake, QObject *parent = nullptr);
+    QJsonObject source() const; // the input in flake.lock: locked, original
     bool available() const { return m_available; }
     QString state() const { return m_state; }
     bool fresh() const { return m_fresh; }
+    QString version() const { return m_version; } // the name of the newest one, for the program only
     qint64 installed() const { return m_installed; }
     qint64 newest() const { return m_newest; }
     QVariantList changelog() const { return m_changelog; }
@@ -44,13 +46,13 @@ signals:
     void changed();
 
 private:
-    QJsonObject source() const; // the input in flake.lock: locked, original
     void finish(const QByteArray &answer);
 
     QString m_flake;
     bool m_available = false;
     QString m_state = QStringLiteral("idle");
     bool m_fresh = false;
+    QString m_version;
     qint64 m_installed = 0;
     qint64 m_newest = 0;
     Texts m_newestTexts;

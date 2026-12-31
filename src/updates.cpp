@@ -65,6 +65,7 @@ void Updates::finish(const QByteArray &answer)
     m_state = next.isEmpty() ? u"failed"_s : u"ready"_s;
     if (!next.isEmpty()) {
         m_fresh = now["id"_L1] != next["id"_L1];
+        m_version = next["id"_L1].toString();
         m_installed = now["date"_L1].toInteger();
         m_newest = next["date"_L1].toInteger();
         m_newestTexts = { next["french"_L1].toString(), next["english"_L1].toString() };
