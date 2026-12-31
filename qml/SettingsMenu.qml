@@ -127,6 +127,15 @@ AbstractButton {
                 }
             }
 
+            Check {
+                visible: app.id === "nihility-center" && updates.available
+                width: parent.width
+                font.pixelSize: 13
+                text: Tr.t("announce")
+                checked: theme.announce
+                onToggled: { theme.announce = checked; checked = Qt.binding(() => theme.announce); }
+            }
+
             Item {
                 id: flatpak
                 readonly property string status: { store.revision; return store.status("service:flatpak", ""); }

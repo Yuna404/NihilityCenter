@@ -1,5 +1,7 @@
 #include "app.h"
 
+#include "news.h"
+
 #include "icons.h"
 
 #include <QApplication>
@@ -145,6 +147,11 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
     });
     connect(&m_store, &Store::stateChanged, this, &Application::notify);
     connect(&m_theme, &Theme::languageChanged, this, &Application::translate);
+    // Seen on its page: no message for this one.
+    connect(&m_updates, &Updates::changed, this, [this] {
+        if (m_updates.state() == "ready"_L1 && m_updates.fresh())
+            News::remember(m_updates.version());
+    });
     translate();
 
     if (!resident())

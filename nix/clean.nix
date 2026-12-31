@@ -2,6 +2,7 @@
   writeShellApplication,
   compsize,
   coreutils,
+  gnugrep,
   nix,
   systemd,
   util-linux,
@@ -12,6 +13,7 @@ writeShellApplication {
   runtimeInputs = [
     compsize
     coreutils
+    gnugrep
     nix
     systemd
     util-linux

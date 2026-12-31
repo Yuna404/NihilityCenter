@@ -8,6 +8,7 @@ Flickable {
     signal saveAsked(var action)
     signal backAsked(var entry)
     signal versionsAsked()
+    signal limitAsked(int count)
 
     property var kept: storage.generations()
     Connections { target: store; function onStateChanged() { root.kept = storage.generations(); } }
@@ -170,7 +171,7 @@ Flickable {
         Card {
             id: versions
             // As many as the place allows.
-            readonly property int most: Math.max(1, Math.floor((height - 62) / 42))
+            readonly property int most: Math.max(1, Math.floor((height - 108) / 42))
             // Faces the console, as high as it.
             width: parent.width
             y: root.half + root.gap
@@ -183,6 +184,7 @@ Flickable {
                     VersionLine { required property var modelData; width: parent.width; entry: modelData; free: root.free; onAsked: root.backAsked(modelData) }
                 }
             }
+            VersionLimit { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } enabled: root.free; onPicked: count => root.limitAsked(count) }
             PushButton { parent: versions; anchors { right: parent.right; top: parent.top; margins: 14 } kind: "soft"; implicitHeight: 28; leftPadding: 12; rightPadding: 12; font.pixelSize: 12; text: Tr.t("versionsMore"); Accessible.name: Tr.t("versionsManage"); onClicked: root.versionsAsked() }
         }
     }

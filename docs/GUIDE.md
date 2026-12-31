@@ -159,6 +159,8 @@ This page only exists on NihilityOS: a configuration whose `flake.lock` has an i
 - The percentage counts the downloads and the builds that Nix announced. Before that, Nix has no number to give and the gauge only moves.
 - The console has the colors of the terminal: `~/.config/underterm/colors` or `~/.config/ghostty/themes/dankcolors`, when matugen writes one of them and the theme is Matugen. Otherwise it takes the closest ones of the theme.
 
+- A message on the desktop tells once that a new version is there (`nihility-center --news`, started by a timer of the session: soon after the login, then every 6 hours). A click opens this page. It is turned off from the message itself, or from the gear.
+
 ## Versions Of The System
 
 The box *Versions* of that page lists the generations, and *See all* also deletes the old ones. On any other NixOS, the window opens from *Storage*.
@@ -166,6 +168,7 @@ The box *Versions* of that page lists the generations, and *See all* also delete
 - Each generation holds the `flake.lock` and the list it was built with, in `/etc/nihility-center`. Going back to one puts both back in the configuration, so the next change starts from there. The rest of the configuration does not change.
 - A generation from before this has none of them: the system goes back, but the next change brings the newer versions again. The window says it first.
 - Nothing is built and no new generation is made: the profile points to the old one again. A failure or a refused password leaves everything as it was.
+- *Keep at most* limits their number (`/var/lib/nihility-center/keep`). After each change by the application, the oldest ones beyond it leave by themselves; after a rebuild by hand, two minutes after the next start of the computer. The ones in use and the one of before always stay, and count in the number. The store itself is only cleaned when the number is chosen, or from *Storage*.
 - *Restart to finish* means that the computer still runs another version, or an older kernel.
 - The one in use, the next one and the one that the computer started with cannot be deleted. The start menu is written again before anything leaves the store. When that fails, the generations come back.
 

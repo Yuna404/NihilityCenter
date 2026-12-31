@@ -436,7 +436,7 @@ ApplicationWindow {
         Component { id: shortcutsPage; Shortcuts { } }
         Component { id: storagePage; Storage { onVersionsAsked: versions.open() } }
         Component { id: defaultsPage; DefaultApps { } }
-        Component { id: updatesPage; Updates { onSaveAsked: action => saveFirst.ask(action); onBackAsked: entry => window.goBack(entry); onVersionsAsked: versions.open() } }
+        Component { id: updatesPage; Updates { onSaveAsked: action => saveFirst.ask(action); onBackAsked: entry => window.goBack(entry); onLimitAsked: count => limit.ask(count); onVersionsAsked: versions.open() } }
         Component { id: backupPage; Backup { onSaveAsked: action => saveFirst.ask(action) } }
         Component {
             id: results
@@ -485,7 +485,8 @@ ApplicationWindow {
         Loader { anchors.fill: parent; active: wizard.needed; source: active ? "Welcome.qml" : "" }
         SaveFirst { id: saveFirst }
         RemoveFlatpak { id: removeFlatpak }
-        Versions { id: versions; onBackAsked: entry => window.goBack(entry) }
+        Versions { id: versions; onBackAsked: entry => window.goBack(entry); onLimitAsked: count => limit.ask(count) }
+        VersionLimitSheet { id: limit }
     }
     // Not in the scene: it shows the scene blurred.
     Progress { anchors.fill: parent; z: 10 }

@@ -27,6 +27,8 @@ class Theme : public QObject {
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QStringList folded READ folded NOTIFY foldedChanged)
     Q_PROPERTY(QStringList hidden READ hidden NOTIFY hiddenChanged)
+    // A message on the desktop for each update of NihilityOS, see news.cpp.
+    Q_PROPERTY(bool announce READ announce WRITE setAnnounce NOTIFY announceChanged)
     Q_PROPERTY(bool french READ french NOTIFY languageChanged)
 
 public:
@@ -58,6 +60,9 @@ public:
     void setLanguage(const QString &language);
     bool french() const;
 
+    bool announce() const { return m_announce; }
+    void setAnnounce(bool on);
+
     // The categories of the menu that are closed.
     QStringList folded() const { return m_folded; }
     Q_INVOKABLE void fold(const QString &category);
@@ -73,6 +78,7 @@ signals:
     void languageChanged();
     void foldedChanged();
     void hiddenChanged();
+    void announceChanged();
 
 private:
     void readSettings();
@@ -84,6 +90,7 @@ private:
     QString m_language;
     QStringList m_folded;
     QStringList m_hidden;
+    bool m_announce = true;
     // What a card or a popup can let through. Never more than 18 % of the wallpaper: a white one keeps the text readable.
     double shownAtMost() const { return 0.18 / std::max(m_transparency, 0.01); }
     QColor seeThrough(const QString &color, double part) const;

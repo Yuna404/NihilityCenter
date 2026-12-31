@@ -26,6 +26,10 @@ public:
     // state: "now" (the system that runs), "next" (after a restart), "booted" (the computer started with it) or "".
     // Only the last kind can be deleted.
     Q_INVOKABLE QVariantList generations() const;
+    // How many of them the user keeps: 0 for all, -1 when nothing was chosen.
+    Q_INVOKABLE int limit() const;
+    // The numbers that would go away with this limit. The ones in use and the one of before always stay, and count.
+    Q_INVOKABLE QStringList beyond(int limit) const;
     // Of the disk of the system: method ("zstd", or "" when it is off), saved (bytes, measured) and date. Empty when it is not btrfs.
     Q_INVOKABLE QVariantMap compression() const;
     // The answer of compsize.

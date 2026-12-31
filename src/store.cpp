@@ -1428,6 +1428,11 @@ void Store::clean(const QStringList &generations)
     look(u"clean"_s, generations);
 }
 
+void Store::keep(int limit, const QStringList &generations)
+{
+    look(u"keep"_s, QStringList { u"--keep"_s, limit > 0 ? QString::number(limit) : u"all"_s } + generations);
+}
+
 void Store::optimise()
 {
     look(u"optimise"_s, { u"--optimise"_s });
@@ -1451,7 +1456,7 @@ void Store::look(const QString &task, const QStringList &arguments)
     emit logChanged();
     m_task = task;
     const QString program = qEnvironmentVariable("NIHILITY_CENTER_CLEAN", u"nihility-center-clean"_s);
-    if (task == "compression"_L1 || (task == "clean"_L1 && !arguments.isEmpty())) {
+    if (task == "compression"_L1 || task == "keep"_L1 || (task == "clean"_L1 && !arguments.isEmpty())) {
         runAsRoot(QStringList { program } + arguments);
         return;
     }

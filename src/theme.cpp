@@ -72,6 +72,10 @@ void Theme::readSettings()
         m_folded = folded;
         emit foldedChanged();
     }
+    if (const bool announce = settings.value("announce", true).toBool(); announce != m_announce) {
+        m_announce = announce;
+        emit announceChanged();
+    }
     if (const QStringList hidden = settings.value("hidden").toStringList(); hidden != m_hidden) {
         m_hidden = hidden;
         emit hiddenChanged();
@@ -144,6 +148,15 @@ void Theme::setLanguage(const QString &language)
     QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("language", language);
     useLanguage();
     emit languageChanged();
+}
+
+void Theme::setAnnounce(bool on)
+{
+    if (on == m_announce)
+        return;
+    m_announce = on;
+    QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("announce", on);
+    emit announceChanged();
 }
 
 // Closes an open category, or opens a closed one.
