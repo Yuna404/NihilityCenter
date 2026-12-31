@@ -149,7 +149,7 @@ For what is neither in nixpkgs nor in Flathub. Give a file, the link of a file, 
 
 - Flatpak: `~/.var/app/<id>` and its permissions. Removing Flatpak itself offers the folders of all its applications.
 - Nix, flakes and AppImages: no package says where its data is, so the folders are found by name (package, menu entry, command) in `~/.config`, `~/.local/share`, `~/.local/state`, `~/.cache` and the hidden folders of the home. A folder that only looks alike is shown, but not ticked.
-- Left alone: links and folders written by the configuration, folders that another installed application shares, keys, and what the whole session uses.
+- Left alone: links and folders written by the configuration, folders that another installed application shares, the keys and what the whole session uses. Mail, passwords and wallets are shown, but not ticked.
 - The data only leaves once the new system runs. After a cancel or a failure, nothing is deleted. There is no trash: it is final.
 
 ## Updates Of NihilityOS

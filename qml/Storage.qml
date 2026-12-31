@@ -49,7 +49,7 @@ Flickable {
         if (Date.now() / 1000 - (sizes.date ?? 0) > 86400)
             storage.measure();
     }
-    Connections { target: storage; function onChanged() { root.refresh(); } }
+    Connections { target: storage; function onChanged() { root.refresh(); } function onTrashEmptied(gone) { root.note = gone ? "" : Tr.t("trashLeft"); } }
     Connections {
         target: store
         property bool cleaned: false
@@ -127,7 +127,7 @@ Flickable {
             else if (what === "residues")
                 leftovers.erase(root.picked.map(residue => residue.path));
             else
-                root.note = storage.emptyTrash() ? "" : Tr.t("trashLeft");
+                storage.emptyTrash();
         }
     }
 

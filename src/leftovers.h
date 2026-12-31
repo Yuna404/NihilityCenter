@@ -32,6 +32,7 @@ public:
         QSet<QString> close;
         QSet<QString> files; // of its menu entries, "org.example.App"
         QSet<QString> others; // the applications that stay
+        QStringList staying; // the packages that stay, read later: there are many
         QStringList kept; // folders that must never be touched
     };
     struct Found {

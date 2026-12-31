@@ -1,4 +1,5 @@
 #include "storage.h"
+#include "desktop.h"
 
 #include <QDateTime>
 #include <QDesktopServices>
@@ -12,6 +13,7 @@
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QUrl>
+#include <QtConcurrentRun>
 
 #include <algorithm>
 
@@ -310,15 +312,19 @@ bool Storage::trashFilled() const
 }
 
 // A link in the trash is removed, what it shows is never touched.
-bool Storage::emptyTrash()
+void Storage::emptyTrash()
 {
-    bool gone = true;
-    for (const QString &part : { u"/files"_s, u"/info"_s }) {
-        const QDir folder(trash() + part);
-        for (const QFileInfo &entry : folder.entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
-            gone = (entry.isDir() && !entry.isSymLink() ? QDir(entry.filePath()).removeRecursively() : QFile::remove(entry.filePath())) && gone;
-    }
-    QFile::remove(trash() + u"/directorysizes"_s);
-    emit changed();
-    return gone;
+    QtConcurrent::run([] {
+        bool gone = true;
+        for (const QString &part : { u"/files"_s, u"/info"_s }) {
+            const QDir folder(trash() + part);
+            for (const QFileInfo &entry : folder.entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
+                gone = (entry.isDir() && !entry.isSymLink() ? removeFolder(entry.filePath()) : QFile::remove(entry.filePath())) && gone;
+        }
+        QFile::remove(trash() + u"/directorysizes"_s);
+        return gone;
+    }).then(this, [this](bool gone) {
+        emit changed();
+        emit trashEmptied(gone);
+    });
 }

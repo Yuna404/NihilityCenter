@@ -658,7 +658,9 @@ void Catalog::loadFlathub()
         return;
     }
 
-    QNetworkReply *reply = m_network.get(QNetworkRequest(QUrl(flathubUrl + u"appstream.xml.gz"_s)));
+    QNetworkRequest request(QUrl(flathubUrl + u"appstream.xml.gz"_s));
+    request.setTransferTimeout(30000); // without an answer, the copy of another day
+    QNetworkReply *reply = m_network.get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply, path, parse, cached] {
         reply->deleteLater();
         QByteArray data = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();

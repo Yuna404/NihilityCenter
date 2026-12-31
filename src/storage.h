@@ -40,10 +40,11 @@ public:
     Q_INVOKABLE void open(const QString &path) const;
     // Files of the user, gone for good.
     Q_INVOKABLE bool trashFilled() const;
-    Q_INVOKABLE bool emptyTrash();
+    Q_INVOKABLE void emptyTrash();
 
 signals:
     void changed();
+    void trashEmptied(bool gone); // false: something stayed
 
 private:
     void next();
