@@ -62,7 +62,7 @@ install(TARGETS nihility-center RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/nihility-center.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 
 # The rest of the family is the same program under other names, see src/suite.h.
-foreach(member nihility-store nihility-customisation nihility-gaming)
+foreach(member nihility-store nihility-customisation nihility-gaming nihility-hello)
   add_custom_command(TARGET nihility-center POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink nihility-center ${member})
   install(CODE "file(CREATE_LINK nihility-center \"\$ENV{DESTDIR}${CMAKE_INSTALL_FULL_BINDIR}/${member}\" SYMBOLIC)")
   install(FILES data/${member}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)

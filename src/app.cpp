@@ -248,10 +248,22 @@ void Application::open(const QString &page)
         { u"defaults"_s, QVariant::fromValue<QObject *>(&m_defaults) },
         { u"theme"_s, QVariant::fromValue<QObject *>(&m_theme) },
     });
-    m_engine->loadFromModule("NihilityCenter", "Main");
+    m_engine->loadFromModule("NihilityCenter", m_self.id == Suite::hello ? "Hello" : "Main");
     if (m_engine->rootObjects().isEmpty())
         QMetaObject::invokeMethod(qApp, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     m_store.reload();
+}
+
+bool Application::greeted()
+{
+    return QFileInfo::exists(QStandardPaths::writableLocation(QStandardPaths::StateLocation) + u"/greeted"_s);
+}
+
+void Application::greet() const
+{
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::StateLocation);
+    if (m_self.id == Suite::hello && QDir().mkpath(folder))
+        QFile(folder + u"/greeted"_s).open(QIODevice::WriteOnly);
 }
 
 void Application::toggle()
@@ -264,6 +276,7 @@ void Application::toggle()
 
 void Application::quit()
 {
+    greet();
     // Not QCoreApplication::quit(): the window refuses to close, and that would cancel it.
     if (m_store.installing())
         QMetaObject::invokeMethod(this, &Application::release, Qt::QueuedConnection);
@@ -274,6 +287,7 @@ void Application::quit()
 // Called by the window: it waits for the end of the click that closed it.
 void Application::closeWindow()
 {
+    greet();
     // Before the first start is finished, there is nothing to keep in the tray.
     const QString state = m_store.state();
     if (m_wizard.needed() && !m_store.busy() && state != "done"_L1) {

@@ -1,6 +1,6 @@
 # Guide
 
-Every page of the four applications, and what it writes:
+Every page of the five applications, and what it writes:
 
 | Application | Pages |
 | --- | --- |
@@ -8,10 +8,11 @@ Every page of the four applications, and what it writes:
 | Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Default apps: what opens each kind of file. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
 | Nihility Customisation | Only in a session of Niri or Umbriel: look, windows, window rules, keyboard and mouse, shortcuts, startup, screens, and all the other settings |
 | Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS and the main screen. Variables: what each one does, for one game or for all |
+| Nihility Hello | The first start of the desktop: the main keys, then a tour to try them |
 
-## One Program, Four Names
+## One Program, Five Names
 
-- `nihility-store`, `nihility-customisation` and `nihility-gaming` are links to the program `nihility-center`, that looks at the name it was started with (`src/suite.h`). The code, the list, `~/.config/nihility-center` and the file of matugen are the same for all.
+- `nihility-store`, `nihility-customisation`, `nihility-gaming` and `nihility-hello` are links to the program `nihility-center`, that looks at the name it was started with (`src/suite.h`). The code, the list, `~/.config/nihility-center` and the file of matugen are the same for all.
 - Only one of them changes the system or copies the configuration at a time: `~/.local/state/nihility-center/change.lock`. The others say so and keep their waiting changes. A change made by one shows up in the others by itself.
 - Nihility Center stays in the tray and tells the news of the flakes. The others leave with their window, except when a change is running or waits to be applied: their icon is in the tray meanwhile.
 - `--open` and the name of a page opens it: `nihility-store --open services`.
@@ -229,6 +230,13 @@ It changes nothing in the system: no rebuild, no password.
 - **Presets** and the *All games* side of **Variables** write in the `[global]` part of `~/.config/proton/config.ini`, that only Proton Wineland reads. The other lines and your comments stay. The launch options of a game win over this file.
 - The limit of FPS is `PROTON_FRAME_RATE`, the main screen is `WAYLANDDRV_PRIMARY_MONITOR`.
 - To add a variable: a line in `data/variables.json`, with the Protons that know it, and its texts `gv-` and `gvText-` in `qml/Tr.qml`.
+
+## Nihility Hello
+
+- It has its own window, `qml/Hello.qml`, without a menu. *Your main keys* changes the same files as the *Shortcuts* page of Nihility Customisation.
+- The tour shows the keys of the person, not fixed ones: a step whose keys do not exist is left out. It sees by itself when a window opened or closed, and when the person left and came back.
+- `nihility-hello --first` is for the startup of the session: it does nothing once the window was closed (`~/.local/state/nihility-center/greeted`). Without `--first`, it always opens.
+- On another desktop than Niri or Umbriel, it only presents the applications.
 
 ## Matugen
 

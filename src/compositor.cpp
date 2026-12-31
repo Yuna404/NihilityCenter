@@ -43,6 +43,13 @@ QHash<QString, QJsonObject> schema()
     return found;
 }
 
+// What an application is for, when Nihility Hello speaks of it.
+QString purpose(const QString &categories)
+{
+    const QStringList list = categories.split(u';');
+    return list.contains("TerminalEmulator"_L1) ? u"terminal"_s : list.contains("FileManager"_L1) ? u"files"_s : list.contains("WebBrowser"_L1) ? u"browser"_s : QString();
+}
+
 // The applications of the menu, with the command that opens them.
 QVariantList programs()
 {
@@ -62,7 +69,7 @@ QVariantList programs()
             const QString name = entry.value(u"Name["_s + language + u']', entry.value(u"Name"_s));
             if (!command.isEmpty() && !name.isEmpty())
                 list << QVariantMap { { u"name"_s, name }, { u"command"_s, entry.value(u"Terminal"_s) == "true"_L1 ? QString() : command }, { u"id"_s, file.chopped(8) },
-                    { u"icon"_s, entry.value(u"Icon"_s, file.chopped(8)) }, { u"class"_s, entry.value(u"StartupWMClass"_s) } };
+                    { u"icon"_s, entry.value(u"Icon"_s, file.chopped(8)) }, { u"class"_s, entry.value(u"StartupWMClass"_s) }, { u"kind"_s, purpose(entry.value(u"Categories"_s)) } };
         }
     list.removeIf([](const QVariant &app) { return app.toMap()[u"command"_s].toString().isEmpty(); });
     std::sort(list.begin(), list.end(), [](const QVariant &one, const QVariant &other) {

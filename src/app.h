@@ -53,6 +53,8 @@ public:
     QVariantList others() const;
     QString page() const { return m_page; }
     static QString logo(const QString &id);
+    // Nihility Hello was already closed once: it does not come back by itself.
+    static bool greeted();
 
     // False when it already runs: its window is opened instead.
     bool start(bool hidden, const QString &page);
@@ -77,6 +79,7 @@ private:
     void follow();
     void refresh();
     void toggle();
+    void greet() const;
     void release();
     void restart();
     void launch(bool hidden, const QString &page = {});
