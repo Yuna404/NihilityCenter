@@ -360,6 +360,7 @@ QStringList Looks::wear(const QString &shell, const QJsonObject &look, const QSt
             QThread::msleep(100);
     };
     if (shell == "dms"_L1 || shell == "noctalia"_L1) {
+        bool otherLost = false;
         // The mode first: some people have a picture for the day and one for the night.
         if (look.contains("light"_L1)) {
             const QString mode = light ? u"light"_s : u"dark"_s;
@@ -369,8 +370,10 @@ QStringList Looks::wear(const QString &shell, const QJsonObject &look, const QSt
             else {
                 // DMS only changes the picture of the mode it is in.
                 const QString other = look["_otherMode"_L1].toString();
-                if (const QJsonObject session = QJsonDocument::fromJson(dms({ u"settings"_s, u"dumpSession"_s }).toUtf8()).object();
-                    QFileInfo::exists(other) && session["perModeWallpaper"_L1].toBool() && session[light ? "wallpaperPathDark"_L1 : "wallpaperPathLight"_L1].toString() != other) {
+                const QJsonObject session = QJsonDocument::fromJson(dms({ u"settings"_s, u"dumpSession"_s }).toUtf8()).object();
+                if (!other.isEmpty() && session["perMonitorWallpaper"_L1].toBool()) {
+                    otherLost = true; // one for each screen and each mode: DMS cannot be told
+                } else if (QFileInfo::exists(other) && session["perModeWallpaper"_L1].toBool() && session[light ? "wallpaperPathDark"_L1 : "wallpaperPathLight"_L1].toString() != other) {
                     turnDms(light ? u"dark"_s : u"light"_s);
                     dms({ u"wallpaper"_s, u"set"_s, other });
                 }
@@ -400,7 +403,7 @@ QStringList Looks::wear(const QString &shell, const QJsonObject &look, const QSt
             for (const QString &screen : outputs())
                 if (const QString own = walls[screen].toString(); usable(own) || (there && apart))
                     shown = show(screen, usable(own) ? own : picture) || shown;
-        if (!picture.isEmpty() && !shown)
+        if (otherLost || (!picture.isEmpty() && !shown))
             missed << u"wallpaper"_s;
 
         const bool same = look["shell"_L1].toString() == shell;

@@ -88,6 +88,13 @@ private slots:
                  u"access-tokens = github.com=a gitlab.com=PAT:hunter2"_s, u"A definition for option `services.x.password' is not of type `string'. Definition values:\n       - In `/nix/store/x/a.nix':\n           {\n             a = \"hunter2\";\n           }"_s })
             QVERIFY2(!clean(text).contains("hunter2"_L1), qPrintable(clean(text)));
         QCOMPARE(clean(u"  4| password = \"a\";\n  5| enable = maybe;"_s), u"  4| password = [secret]\n  5| enable = maybe;"_s);
+        // A file with such a name keeps its error, and a very long value hides what follows too.
+        QCOMPARE(clean(u"src/token.cpp:12:5: error: expected\n at secrets.nix:3:1:\n  3| a b"_s), u"src/token.cpp:12:5: error: expected\n at secrets.nix:3:1:\n  3| a b"_s);
+        QVERIFY(!clean(u"token="_s + QString(100000, u'x') + u"\npassword=hunter2"_s).contains("hunter2"_L1));
+        // Only the values of the secret option go.
+        QCOMPARE(clean(u"option `x.passwordFile' has values:\n  - In `a': ''\n      pw\n\n      pw\n    ''\n  Use mkForce\n  error: option `boot.foo' has values:\n  - In `b': 1"_s),
+            u"option `x.passwordFile' has values:\n  - In `a': [secret]\n  Use mkForce\n  error: option `boot.foo' has values:\n  - In `b': 1"_s);
+        QCOMPARE(clean(u"a1::b2, e2::e"_s), u"a1::b2, e2::e"_s);
         QCOMPARE(clean(u"fe80::1 and 2a01:e0a:12:3400::/64, std::bad_alloc, a::b"_s), u"[address] and [address]/64, std::bad_alloc, a::b"_s);
         QCOMPARE(clean(u"a.b@mail.org from 192.168.1.20:80 or fe80::1c2d:3e4f:5a6b:7c8d"_s), u"[mail] from [address]:80 or [address]"_s);
         // Versions, dates and places in files stay.
