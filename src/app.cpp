@@ -193,6 +193,7 @@ void Application::open()
         { u"pictures"_s, QVariant::fromValue<QObject *>(&m_pictures) },
         { u"trial"_s, QVariant::fromValue<QObject *>(&m_trial) },
         { u"services"_s, QVariant::fromValue<QObject *>(&m_services) },
+        { u"screens"_s, QVariant::fromValue<QObject *>(&m_screens) },
         { u"permissions"_s, QVariant::fromValue<QObject *>(&m_permissions) },
         { u"updates"_s, QVariant::fromValue<QObject *>(&m_updates) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
@@ -243,6 +244,7 @@ void Application::release()
     if (!m_engine)
         return;
     m_engine.reset();
+    m_screens.cancel();
     m_trial.cancel();
     m_services.cancel();
     m_catalog.unload();
@@ -294,6 +296,7 @@ bool Application::renew()
 
 void Application::launch(bool hidden)
 {
+    m_screens.cancel();
     QString program = QCoreApplication::applicationFilePath();
     if ((m_renewed || m_wizard.needed()) && QFileInfo(installed()).isExecutable()) {
         program = installed();

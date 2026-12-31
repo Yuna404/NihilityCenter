@@ -214,7 +214,7 @@ ApplicationWindow {
                     Section { name: "apps"; pages: [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["services", "power"], ["appimages", "package"], ["installed", "check"]] }
                     Section { name: "maintenance"; pages: (updates.available ? [["updates", "sync"]] : []).concat([["backup", "backup"], ["storage", "disk"]]) }
                     // Always the last one: new categories go above.
-                    Section { name: "system"; pages: [["desktops", "desktop"], ["overview", "computer"]] }
+                    Section { name: "system"; pages: [["desktops", "desktop"]].concat(screens.available ? [["screens", "screens"]] : [], [["overview", "computer"]]) }
                 }
             }
             Column {
@@ -313,8 +313,8 @@ ApplicationWindow {
                     Entrance { id: comeBack; page: pages; dx: -18 }
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
-                    active: window.ready || (["updates", "backup", "storage", "services", "desktops"].includes(window.page) && window.query === "")
-                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : installed
+                    active: window.ready || (["updates", "backup", "storage", "services", "desktops", "screens"].includes(window.page) && window.query === "")
+                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : installed
                 }
                 Details {
                     id: details
@@ -338,6 +338,7 @@ ApplicationWindow {
         Component { id: flakesPage; Flakes { onServiceAsked: id => window.openService(id); onFlatpakRemoveAsked: removeFlatpak.open(); onApplyAsked: saveFirst.ask(() => store.apply()) } }
         Component { id: servicesPage; Services { wanted: window.wantedService; onFlatpakRemoveAsked: removeFlatpak.open() } }
         Component { id: desktopsPage; Desktops { wanted: window.wantedService } }
+        Component { id: screensPage; Screens { } }
         Component { id: storagePage; Storage { } }
         Component { id: updatesPage; Updates { onSaveAsked: action => saveFirst.ask(action) } }
         Component { id: backupPage; Backup { onSaveAsked: action => saveFirst.ask(action) } }

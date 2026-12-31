@@ -28,6 +28,8 @@ qt_add_executable(nihility-center
   src/leftovers.cpp src/leftovers.h
   src/storage.cpp src/storage.h
   src/flakefile.cpp src/flakefile.h
+  src/screenfile.cpp src/screenfile.h
+  src/screens.cpp src/screens.h
   src/updates.cpp src/updates.h
   src/wizard.cpp src/wizard.h
 )
@@ -52,3 +54,13 @@ install(FILES data/nihility-center.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/
 install(FILES data/nihility-center-app.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME nihility-center.svg)
 install(FILES data/nihility-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps)
 install(FILES matugen/nihility-center.json DESTINATION ${CMAKE_INSTALL_DATADIR}/nihility-center/matugen)
+
+# The checks of the logic: cmake -DBUILD_TESTING=ON, then ctest.
+option(BUILD_TESTING "Build the checks" OFF)
+if(BUILD_TESTING)
+  enable_testing()
+  find_package(Qt6 REQUIRED COMPONENTS Test)
+  qt_add_executable(test-screens tests/screens.cpp src/screens.cpp src/screens.h src/screenfile.cpp src/screenfile.h)
+  target_link_libraries(test-screens PRIVATE Qt6::Test Qt6::Network Qt6::Concurrent)
+  add_test(NAME screens COMMAND test-screens)
+endif()

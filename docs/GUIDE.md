@@ -6,7 +6,7 @@ Every page of Nihility Center, and what it writes. The pages are sorted in categ
 | --- | --- |
 | Applications | The store: search nixpkgs and Flathub, press *Install*, done. Services: Tailscale, virtual machines, printers. AppImages, from a file or a link |
 | Maintenance | Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
-| System | Desktops: install another one, remove the old one, choose the login screen. The version, the generation and the space left, or if a restart is needed |
+| System | Desktops: install another one, remove the old one, choose the login screen. Screens: resolution, scale, places and VRR, in Niri and Umbriel. The version, the generation and the space left, or if a restart is needed |
 
 ## The Store
 
@@ -75,6 +75,16 @@ To add one: its name and boxes in `data/services.json`, what it turns on in `nix
 - Only one login screen runs. Choosing another one replaces it, and the one of your configuration always wins.
 - Removing a desktop or changing the login screen waits for the next start, so the open session never closes.
 - A desktop of your configuration or of a flake is shown, but it is not removed from here.
+
+## Screens
+
+Only shown when the session is Niri or Umbriel.
+
+- The resolution, the refresh rate, the scale, the rotation, VRR, and the place of each screen, by dragging it. HDR too, in Umbriel.
+- *Try* changes the screens without writing anything. Without an answer after 15 seconds, the old settings come back: a black screen repairs itself.
+- *Keep* writes the changed values, and only them, where the settings of this screen already are, included files too. Comments and other settings stay. A screen without settings gets its own section.
+- The file is checked by Niri or Umbriel. With an error, it goes back to what it was.
+- A file that NixOS writes itself (a link to the Nix store) cannot be changed from here: the page says so before the try.
 
 ## AppImages
 
@@ -174,6 +184,8 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/flakefile.cpp` | Adds Nihility Center to the text of a `flake.nix` |
 | `src/flakes.cpp` | The flakes: search on GitHub and reading |
 | `src/services.cpp` | The services: what runs, start and stop, Tailscale |
+| `src/screens.cpp` | The screens: talks to Niri or Umbriel, the try and the way back |
+| `src/screenfile.cpp` | Changes the settings of a screen in the files of Niri and Umbriel |
 | `src/pictures.cpp` | Searches the picture of a flake or of an application |
 | `src/leftovers.cpp` | What a removed application leaves in the home folder |
 | `src/appimages.cpp` | The AppImages: download, unpacking and menu |

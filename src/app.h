@@ -9,6 +9,7 @@
 #include "leftovers.h"
 #include "permissions.h"
 #include "pictures.h"
+#include "screens.h"
 #include "services.h"
 #include "storage.h"
 #include "store.h"
@@ -67,6 +68,7 @@ private:
     Trial m_trial;
     Permissions m_permissions;
     Services m_services;
+    Screens m_screens;
     Updates m_updates;
     Wizard m_wizard;
     Theme m_theme;
