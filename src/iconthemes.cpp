@@ -1,6 +1,7 @@
 #include "iconthemes.h"
 
 #include "configtext.h"
+#include "folderpaint.h"
 
 #include <QDir>
 #include <QFile>
@@ -8,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QPainter>
 #include <QProcess>
 #include <QRegularExpression>
@@ -33,21 +35,6 @@ QJsonObject readObject(const QString &path)
     return QJsonDocument::fromJson(ConfigText::readText(path).toUtf8()).object();
 }
 
-// The sections of an index.theme, with their values.
-QMap<QString, QMap<QString, QString>> readIndex(const QString &path)
-{
-    QMap<QString, QMap<QString, QString>> index;
-    QString section;
-    for (const QString &line : ConfigText::readText(path).split(u'\n')) {
-        const QString text = line.trimmed();
-        if (text.startsWith(u'[') && text.endsWith(u']'))
-            section = text.sliced(1, text.size() - 2);
-        else if (!text.startsWith(u'#') && text.contains(u'='))
-            index[section].insert(text.section(u'=', 0, 0).trimmed(), text.section(u'=', 1).trimmed());
-    }
-    return index;
-}
-
 QString findIn(const QStringList &folders, const QString &theme, const QString &icon, bool parents, QStringList *seen)
 {
     if (theme.isEmpty() || theme.contains(u'/') || icon.contains(u'/') || seen->contains(theme) || seen->size() > 12)
@@ -56,7 +43,7 @@ QString findIn(const QStringList &folders, const QString &theme, const QString &
     QStringList next;
     for (const QString &folder : folders) {
         const QString root = folder + u'/' + theme;
-        const auto index = readIndex(root + u"/index.theme"_s);
+        const auto index = FolderPaint::readIndex(root + u"/index.theme"_s);
         if (index.isEmpty())
             continue;
         const auto main = index[u"Icon Theme"_s];
@@ -113,8 +100,7 @@ QStringList IconThemes::folders()
 QString IconThemes::family(const QString &theme)
 {
     static const QRegularExpression end(u"[-_](dark|light)$"_s, QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression made(u"-dms-[0-9a-f]{8}$"_s);
-    return QString(theme).remove(made).remove(end);
+    return FolderPaint::base(theme).remove(end);
 }
 
 QString IconThemes::version(const QStringList &folders, const QString &family, bool dark)
@@ -140,10 +126,10 @@ QStringList IconThemes::installed(const QStringList &folders)
     for (const QString &folder : folders)
         for (const QString &theme : QDir(folder).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
             const QString name = family(theme);
-            // What DMS makes, and the versions for the panel of GNOME.
-            static const QRegularExpression aside(u"-dms-[0-9a-f]{8}$|[-_](light|dark)-?panel$"_s, QRegularExpression::CaseInsensitiveOption);
+            // The painted ones, and the versions for the panel of GNOME.
+            static const QRegularExpression aside(u"[-_](light|dark)-?panel$"_s, QRegularExpression::CaseInsensitiveOption);
             // Some packages only hold a few icons for another theme, and the pointers are in the same folders.
-            if (!aside.match(theme).hasMatch() && theme != "hicolor"_L1 && !names.contains(name) && !find({ folder }, theme, u"folder"_s, false).isEmpty())
+            if (FolderPaint::base(theme) == theme && !aside.match(theme).hasMatch() && theme != "hicolor"_L1 && !names.contains(name) && !find({ folder }, theme, u"folder"_s, false).isEmpty())
                 names << name;
         }
     names.sort(Qt::CaseInsensitive);
@@ -179,8 +165,11 @@ void IconThemes::refresh()
             if (!here.contains(one["id"_L1].toString()))
                 m_themes << QVariantMap { { u"id"_s, one["id"_L1].toString() }, { u"installed"_s, false }, { u"package"_s, one["package"_L1].toString() } };
     if (!m_busy) {
-        m_current = family(inUse());
-        m_painted = canPaint() && readObject(configFolder() + u"/dms/settings.json"_s)["iconFolderRecolor"_L1].toBool();
+        const QString theme = inUse();
+        m_current = family(theme);
+        m_painted = canPaint() && painted(m_shell);
+        // DMS knows more packs with its plugins: then the name says that it is painted.
+        m_plain = !FolderPaint::known(FolderPaint::base(theme)) && FolderPaint::base(theme) == theme && !ofDms(theme);
     }
     emit changed();
 }
@@ -204,6 +193,55 @@ void IconThemes::run(const std::function<QString()> &work, const std::function<v
     watcher->setFuture(QtConcurrent::run(work));
 }
 
+bool IconThemes::painted(const QString &shell)
+{
+    return shell == "noctalia"_L1 ? FolderPaint::on() : shell == "dms"_L1 && readObject(configFolder() + u"/dms/settings.json"_s)["iconFolderRecolor"_L1].toBool();
+}
+
+QString IconThemes::setPainted(const QString &shell, bool on)
+{
+    return shell == "dms"_L1 ? ask(u"iconFolderRecolor"_s, on ? u"true"_s : u"false"_s) : FolderPaint::turn(on);
+}
+
+// Noctalia calls again at each change of color, also while this window works on it.
+static QString lockFile()
+{
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + u"/nihility-center"_s;
+    QDir().mkpath(folder);
+    return folder + u"/folders.lock"_s;
+}
+
+QString IconThemes::place(const QString &shell, const QString &theme)
+{
+    QLockFile lock(lockFile());
+    lock.tryLock(20000);
+    return dress(shell == "noctalia"_L1 && FolderPaint::on(), theme);
+}
+
+QString IconThemes::dress(bool paint, const QString &theme)
+{
+    const QString mine = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/icons"_s;
+    const QString before = inUse(); // it changes below
+    const QString name = paint ? FolderPaint::make(folders(), theme, FolderPaint::now(), mine) : theme;
+    if (const QString problem = write(name); !problem.isEmpty())
+        return problem;
+    // An application that is slow to change still reads the one before.
+    FolderPaint::clean(mine, paint ? QStringList { name, before } : QStringList());
+    return {};
+}
+
+QString IconThemes::follow()
+{
+    QLockFile lock(lockFile());
+    lock.tryLock(20000);
+    // Read behind the lock: the last call always ends with the last colors.
+    const FolderPaint::Colors colors = FolderPaint::now();
+    if (!FolderPaint::on() || !colors.good())
+        return {};
+    const QString theme = version(folders(), family(inUse()), colors.dark);
+    return theme.isEmpty() ? u"missing"_s : dress(true, theme);
+}
+
 QString IconThemes::use(const QString &shell, const QString &id, bool dark)
 {
     const QStringList places = folders();
@@ -212,7 +250,7 @@ QString IconThemes::use(const QString &shell, const QString &id, bool dark)
     if (theme.isEmpty())
         return u"missing"_s;
     if (!dms)
-        return write(theme);
+        return place(shell, theme);
     // With one theme for the day and one for the night, both change.
     const bool two = readObject(configFolder() + u"/dms/settings.json"_s)["iconThemePerMode"_L1].toBool();
     QString problem = ask(u"iconThemeDark"_s, two && !ofDms(id) ? version(places, id, true) : theme);
@@ -226,13 +264,20 @@ void IconThemes::choose(const QString &id, bool dark)
     if (m_busy || version(folders(), id, dark).isEmpty())
         return;
     m_wish.clear();
-    run([id, dark, shell = m_shell] { return use(shell, id, dark); }, [this, id] { m_current = id; });
+    run([id, dark, shell = m_shell] { return use(shell, id, dark); }, [this, id, dark] {
+        m_current = id;
+        m_plain = !FolderPaint::known(version(folders(), id, dark));
+    });
 }
 
-void IconThemes::paint(bool on)
+void IconThemes::paint(bool on, bool dark)
 {
-    if (!m_busy && canPaint())
-        run([on] { return ask(u"iconFolderRecolor"_s, on ? u"true"_s : u"false"_s); }, [this, on] { m_painted = on; });
+    if (m_busy || !canPaint())
+        return;
+    run([on, dark, shell = m_shell] {
+        const QString problem = setPainted(shell, on);
+        return !problem.isEmpty() || shell == "dms"_L1 ? problem : use(shell, family(inUse()), dark);
+    }, [this, on] { m_painted = on; });
 }
 
 void IconThemes::wishFor(const QString &id, bool dark)

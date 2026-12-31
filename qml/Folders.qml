@@ -74,8 +74,8 @@ TunePage {
         visible: iconThemes.canPaint
         Setting {
             name: Tr.t("iconsetPaint")
-            note: Tr.t("iconsetPaintText")
-            Check { width: 24; height: 38; enabled: !iconThemes.busy; checked: iconThemes.painted; Accessible.name: Tr.t("iconsetPaint"); nextCheckState: () => checkState; onClicked: iconThemes.paint(!iconThemes.painted) }
+            note: Tr.t(iconThemes.painted && iconThemes.plain ? "iconsetPaintPlain" : "iconsetPaintText")
+            Check { width: 24; height: 38; enabled: !iconThemes.busy; checked: iconThemes.painted; Accessible.name: Tr.t("iconsetPaint"); nextCheckState: () => checkState; onClicked: iconThemes.paint(!iconThemes.painted, root.dark) }
         }
     }
     TuneCard {
