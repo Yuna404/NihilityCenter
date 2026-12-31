@@ -390,12 +390,14 @@ ApplicationWindow {
             Rectangle {
                 id: notice
                 readonly property string message: !store.configured ? Tr.t("notConfigured") : catalog.error ? Tr.t("error-" + catalog.error) : ""
-                visible: message !== ""
+                visible: message !== "" && !missing.visible
                 anchors { top: search.bottom; topMargin: visible ? 14 : 0; left: parent.left; right: parent.right; rightMargin: 12 }
                 height: visible ? 40 : 0
                 radius: 12
                 color: theme.colors.warningSoft
-                Text { anchors { fill: parent; leftMargin: 16; rightMargin: 16 } text: notice.message; color: theme.colors.warning; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+                readonly property bool again: store.configured && ["nixpkgs", "flathub"].includes(catalog.error)
+                PushButton { id: retry; visible: notice.again; anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter } kind: "soft"; implicitHeight: 30; font.pixelSize: 12; text: Tr.t("tryAgain"); onClicked: catalog.load() }
+                Text { anchors { fill: parent; leftMargin: 16; rightMargin: retry.visible ? retry.width + 20 : 16 } text: notice.message; color: theme.colors.warning; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             }
 
             Item {
@@ -414,7 +416,7 @@ ApplicationWindow {
                     Entrance { id: comeBack; page: pages; dx: -18 }
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
-                    active: window.page !== "" && (!window.inStore || window.ready || (["services", "desktops"].includes(window.page) && window.query === ""))
+                    active: window.page !== "" && (!window.inStore || window.ready || (["services", "desktops"].concat(catalog.error ? ["installed", "flakes", "appimages"] : []).includes(window.page) && window.query === ""))
                     sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "iconset" ? foldersPage : window.page === "looks" ? looksPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "games" ? gamesPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
                 }
                 Details {
@@ -428,7 +430,13 @@ ApplicationWindow {
                     onClosed: window.opened = ""
                     onServiceAsked: id => window.openService(id)
                 }
-                Message { visible: !pages.active && window.page !== ""; title: Tr.t(catalog.error ? "error-" + catalog.error : "loading"); text: catalog.error ? "" : Tr.t("loadingFirst") }
+                Message {
+                    id: missing
+                    visible: !pages.active && window.page !== ""
+                    title: Tr.t(catalog.error ? "error-" + catalog.error : "loading")
+                    text: !catalog.error ? Tr.t("loadingFirst") : notice.again ? Tr.t("errorAgain") : ""
+                    PushButton { visible: notice.again; anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t("tryAgain"); onClicked: catalog.load() }
+                }
                 Message { visible: window.page === ""; icon: "screens"; title: Tr.t("noCompositor"); text: Tr.t("noCompositorText") }
             }
         }
@@ -472,7 +480,7 @@ ApplicationWindow {
                     Repeater { id: found; model: window.servicesFor(window.query); ServiceHint { required property var modelData; width: hints.width; service: modelData.id; onAsked: id => window.openService(id) } }
                 }
                 AppGrid { id: grid; anchors { top: hints.bottom; left: parent.left; right: parent.right; bottom: parent.bottom } apps: catalog.count > 0 ? catalog.search(window.query) : []; onOpened: key => window.opened = key }
-                Message { visible: grid.count === 0 && found.count === 0; icon: "search"; title: Tr.t("nothing"); text: store.flathubProblem ? Tr.t("flathubHidden") + "\n" + Tr.t(store.flathubProblem) : "" }
+                Message { visible: grid.count === 0 && found.count === 0; icon: "search"; title: Tr.t("nothing"); text: store.flathubProblem ? Tr.t("flathubHidden") + "\n" + Tr.t(store.flathubProblem) : Tr.t("nothingText") }
             }
         }
         Component { id: installed; Installed { onOpened: key => window.opened = key } }

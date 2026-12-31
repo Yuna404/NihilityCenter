@@ -19,6 +19,7 @@
 #include <QtConcurrent>
 
 #include <algorithm>
+#include <utility>
 #include <malloc.h>
 #include <zlib.h>
 
@@ -477,6 +478,7 @@ void Catalog::load()
         loadNixpkgs();
     if (!m_flathubReady)
         loadFlathub();
+    emit changed();
 }
 
 // Frees the memory while the window is hidden. Everything comes back from the disk.
@@ -597,8 +599,13 @@ void Catalog::loadNixpkgs()
         return;
     }
 
+    if (m_searched == hash)
+        return;
+    m_searched = hash;
     auto *process = new QProcess(this);
     connect(process, &QProcess::finished, this, [this, process, path, parse, hash](int code) {
+        if (m_searched == hash)
+            m_searched.clear();
         const QByteArray json = process->readAllStandardOutput();
         process->deleteLater();
         // The channel changed during the search, another one is already running.
@@ -621,6 +628,7 @@ void Catalog::loadNixpkgs()
     connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             process->deleteLater();
+            m_searched.clear();
             fail(u"nixpkgs"_s);
         }
     });
@@ -658,10 +666,13 @@ void Catalog::loadFlathub()
         return;
     }
 
+    if (std::exchange(m_fetching, true))
+        return;
     QNetworkRequest request(QUrl(flathubUrl + u"appstream.xml.gz"_s));
     request.setTransferTimeout(30000); // without an answer, the copy of another day
     QNetworkReply *reply = m_network.get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply, path, parse, cached] {
+        m_fetching = false;
         reply->deleteLater();
         QByteArray data = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
         if (data.startsWith("\x1f\x8b")) {

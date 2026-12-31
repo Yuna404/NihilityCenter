@@ -1682,6 +1682,7 @@ QtObject {
         "loading": ["Preparing the list of applications...", "Préparation de la liste des applis..."],
         "loadingFirst": ["The first time can take a minute.", "La première fois peut prendre une minute."],
         "nothing": ["No application found", "Aucune appli trouvée"],
+        "nothingText": ["Try the exact name, or a single word in English: many descriptions only exist in English.", "Essaie le nom exact, ou un seul mot en anglais : beaucoup de descriptions n'existent qu'en anglais."],
         "nothingInstalled": ["The applications you install here will appear on this page.",
                              "Les applis que tu installes ici apparaîtront sur cette page."],
         "apply": ["Apply", "Appliquer"],
@@ -1866,7 +1867,9 @@ QtObject {
         "theme-light": ["Acheron light", "Acheron clair"],
         "theme-matugen": ["Matugen", "Matugen"],
         "themeMissing": ["The template is not set up", "Le template n'est pas installé"],
-        "error-nixpkgs": ["The nixpkgs list could not be read.", "La liste nixpkgs n'a pas pu être lue."],
+        "error-nixpkgs": ["The list of Nix applications could not be downloaded.", "La liste des applis Nix n'a pas pu être téléchargée."],
+        "errorAgain": ["Check the internet, then try again. Your installed applications still work, and you can see them in Installed.", "Vérifie internet, puis réessaie. Tes applis installées marchent toujours, et tu peux les voir dans Installées."],
+        "tryAgain": ["Try again", "Réessayer"],
         "error-no-nixpkgs": ["No nixpkgs found in the flake.lock of your configuration.",
                              "Aucun nixpkgs trouvé dans le flake.lock de ta config."],
         "error-flathub": ["Flathub cannot be reached.", "Flathub est injoignable."]

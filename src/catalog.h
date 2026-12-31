@@ -70,7 +70,7 @@ public:
     QString channel() const { return m_channel.name; }
     int count() const { return m_count; }
 
-    void load();
+    Q_INVOKABLE void load(); // also to try again what failed
     void unload();
     void translate();
     Q_INVOKABLE QVariantList search(const QString &text, int limit = 80) const;
@@ -107,6 +107,8 @@ private:
     QList<App> m_nix;
     QList<App> m_flathub;
     Index m_index;
+    QString m_searched; // the version that Nix is listing now
+    bool m_fetching = false; // Flathub
     bool m_loaded = false;
     bool m_translating = false;
     bool m_nixReady = false;
