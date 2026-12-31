@@ -1,0 +1,14 @@
+"UserLocalConfigStore"
+{
+	"friends" { "apps" { "9" { "Playtime" "999" } } "name" "a \"{\" b" }
+	"Software" { "Valve" { "Steam" {
+		"apps"
+		{
+			"620" { "LastPlayed" "100" "Playtime2wks" "5" "Playtime" "60" "cloud" { "Playtime" "7" } }
+			"730" { "LastPlayed" "200" "Playtime" "600" }
+			"1" { "LastPlayed" "300" }
+			"228980" { "Playtime" "4000" }
+		}
+		"other" { "3" { "Playtime" "50" } }
+	} } }
+}

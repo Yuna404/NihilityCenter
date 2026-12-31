@@ -59,6 +59,10 @@ Give a GitHub, GitLab or Codeberg link, or search GitHub by name. Nihility Store
 - A setting that a new version dropped is skipped with a warning. A project that was deleted can still stop a rebuild on a new computer: remove its lines from `nihility-center.json`.
 - When a flake offers a binary cache, a window asks before it is used. Accepted caches are written in `nihility-center.json`, trusted by the whole system, and leave with the flake. Without one, the application is compiled.
 
+## The Year Of A Player
+
+*My year* (*Ma rétro*) of Nihility Gaming draws one picture from what Steam keeps on the computer (`userdata/*/config/localconfig.vdf` and the banners). Nothing is watched or sent. Steam only keeps the whole time of each game: the hours are the ones since the beginning, and only the number of games played since January is about the year. It is about the year before until the end of February.
+
 ## Services
 
 For what a package cannot do alone: a part that runs in the background, a group, a port, a kernel module.

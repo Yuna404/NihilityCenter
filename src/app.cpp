@@ -259,6 +259,7 @@ void Application::open(const QString &page)
         { u"report"_s, QVariant::fromValue<QObject *>(&m_report) },
         { u"protons"_s, QVariant::fromValue<QObject *>(&m_protons) },
         { u"gaming"_s, QVariant::fromValue<QObject *>(&m_gaming) },
+        { u"recap"_s, QVariant::fromValue<QObject *>(&m_recap) },
         { u"shaders"_s, QVariant::fromValue<QObject *>(&m_shaders) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
         { u"computer"_s, QVariant::fromValue<QObject *>(&m_computer) },
