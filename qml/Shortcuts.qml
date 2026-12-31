@@ -63,23 +63,7 @@ TunePage {
             border.color: theme.colors.accent
             Behavior on color { ColorAnimation { duration: Motion.quick } }
         }
-        contentItem: Row {
-            spacing: 4
-            Repeater {
-                model: { const names = Tr.keys(combination.keys); return combination.last ? names.slice(0, -1).concat([names[names.length - 1] + " … " + Tr.keys(combination.last).pop()]) : names; }
-                Rectangle {
-                    required property string modelData
-                    anchors.verticalCenter: parent?.verticalCenter
-                    width: Math.max(28, key.implicitWidth + 16)
-                    height: 26
-                    radius: 7
-                    color: theme.colors.surfaceAlt
-                    border.width: 1
-                    border.color: theme.colors.border
-                    Text { id: key; anchors.centerIn: parent; text: parent.modelData; color: theme.colors.text; font.pixelSize: 12; font.weight: Font.DemiBold; textFormat: Text.PlainText }
-                }
-            }
-        }
+        contentItem: KeyCaps { keys: combination.keys; last: combination.last }
     }
     component Line: Item {
         id: line

@@ -125,7 +125,7 @@ Item {
                     width: ListView.view.width - 12
                     height: about.implicitHeight + 24
                     radius: 14
-                    color: theme.colors.surface
+                    color: theme.card
                     border.width: 1
                     border.color: theme.colors.border
                     Column {
@@ -215,7 +215,7 @@ Item {
         visible: old.length > 0
         height: visible ? 58 : 0
         radius: 14
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: theme.colors.border
         Text {

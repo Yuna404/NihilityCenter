@@ -65,7 +65,7 @@ Flickable {
                     width: (grid.width + grid.spacing) / grid.columns - grid.spacing
                     height: 82
                     radius: 14
-                    color: theme.colors.surface
+                    color: theme.card
                     border.width: 1
                     border.color: theme.colors.border
                     Column {

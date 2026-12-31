@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options(-Wall -Wextra)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2 Network Concurrent Widgets Svg)
+find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2 Network Concurrent Widgets Svg ShaderTools)
 find_package(ZLIB REQUIRED)
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -39,6 +39,8 @@ qt_add_executable(nihility-center
   src/updates.cpp src/updates.h
   src/protons.cpp src/protons.h
   src/gaming.cpp src/gaming.h
+  src/defaults.cpp src/defaults.h
+  src/shaders.cpp src/shaders.h
   src/wizard.cpp src/wizard.h
 )
 target_compile_definitions(nihility-center PRIVATE NIHILITY_CENTER_VERSION="${PROJECT_VERSION}" NIHILITY_CENTER_ADDRESS="${NIHILITY_CENTER_ADDRESS}")
@@ -53,7 +55,8 @@ endforeach()
 
 set_source_files_properties(qml/Tr.qml qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
-qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/matches.json data/services.json data/templates.json data/protons.json data/variables.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS})
+qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/filetypes.json data/matches.json data/services.json data/templates.json data/protons.json data/variables.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS})
+qt_add_shaders(nihility-center shaders PREFIX /qt/qml/NihilityCenter FILES qml/glass.frag OUTPUTS glass.frag.qsb)
 target_link_libraries(nihility-center PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
 
 include(GNUInstallDirs)
@@ -61,7 +64,7 @@ install(TARGETS nihility-center RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/nihility-center.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 
 # The rest of the family is the same program under other names, see src/suite.h.
-foreach(member nihility-store nihility-customisation nihility-gaming)
+foreach(member nihility-store nihility-customisation nihility-gaming nihility-hello)
   add_custom_command(TARGET nihility-center POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink nihility-center ${member})
   install(CODE "file(CREATE_LINK nihility-center \"\$ENV{DESTDIR}${CMAKE_INSTALL_FULL_BINDIR}/${member}\" SYMBOLIC)")
   install(FILES data/${member}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
@@ -92,7 +95,11 @@ if(BUILD_TESTING)
   qt_add_executable(test-ansitext tests/ansitext.cpp src/ansitext.cpp src/ansitext.h)
   target_link_libraries(test-ansitext PRIVATE Qt6::Test Qt6::Gui)
   add_test(NAME ansitext COMMAND test-ansitext)
-  qt_add_executable(test-gaming tests/gaming.cpp src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/configtext.cpp src/configtext.h)
+  qt_add_executable(test-gaming tests/gaming.cpp src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/shaders.cpp src/shaders.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-gaming PRIVATE Qt6::Test Qt6::Gui Qt6::Network)
   add_test(NAME gaming COMMAND test-gaming)
+  qt_add_executable(test-defaults tests/defaults.cpp src/defaults.cpp src/defaults.h src/desktop.h src/configtext.cpp src/configtext.h)
+  qt_add_resources(test-defaults groups PREFIX /qt/qml/NihilityCenter FILES data/filetypes.json)
+  target_link_libraries(test-defaults PRIVATE Qt6::Test)
+  add_test(NAME defaults COMMAND test-defaults)
 endif()

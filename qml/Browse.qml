@@ -34,7 +34,7 @@ Item {
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: Rectangle {
                     radius: height / 2
-                    color: chip.active ? theme.colors.accent : chip.hovered ? theme.colors.surfaceHover : theme.colors.surface
+                    color: chip.active ? theme.colors.accent : chip.hovered ? theme.cardHover : theme.card
                     border.width: chip.active ? 0 : 1
                     border.color: chip.visualFocus ? theme.colors.accent : theme.colors.border
                     Behavior on color { ColorAnimation { duration: Motion.quick } }

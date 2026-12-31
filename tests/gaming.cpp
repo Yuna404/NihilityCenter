@@ -1,5 +1,6 @@
 #include "../src/gaming.h"
 #include "../src/protons.h"
+#include "../src/shaders.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -277,6 +278,58 @@ private slots:
         QVERIFY(QFileInfo(m_home.filePath(u".config/proton"_s)).isSymLink());
         QFile file(real + u"/config.ini"_s);
         QVERIFY(file.open(QIODevice::ReadOnly) && file.readAll().contains("PROTON_FRAME_RATE = 60"));
+    }
+
+    // Two disks, the videos stay, and nothing goes while a game runs.
+    void shaders()
+    {
+        const QByteArray data(100000, 'x');
+        const QString cache = m_home.filePath(u".cache"_s);
+        const QString other = m_home.filePath(u"disk"_s);
+        const QString steam = m_home.filePath(u".local/share/Steam/steamapps"_s);
+        write(cache + u"/mesa_shader_cache/ab/cd"_s, data);
+        write(cache + u"/nvidia/GLCache/hash/x.bin"_s, data);
+        write(cache + u"/other/keep"_s, data);
+        write(steam + u"/libraryfolders.vdf"_s, "\"libraryfolders\"\n{\n\"0\"\n{\n\"path\"\t\t\"" + m_home.path().toUtf8() + "/.local/share/Steam\"\n}\n\"1\"\n{\n\"path\"\t\t\"" + other.toUtf8() + "\"\n}\n}\n");
+        write(steam + u"/shadercache/10/fozpipelinesv6/a"_s, data + data);
+        write(steam + u"/shadercache/10/fozmediav1/video"_s, data);
+        write(other + u"/steamapps/shadercache/20/a"_s, data);
+        write(other + u"/steamapps/appmanifest_20.acf"_s, "\"AppState\"\n{\n\"appid\" \"20\"\n\"name\"\t\t\"A Game\"\n}\n");
+
+        Shaders shaders;
+        shaders.measure();
+        QTRY_COMPARE(shaders.state(), u"ready"_s);
+        QCOMPARE(shaders.folders().size(), 2);
+        QVERIFY(shaders.driver() >= 200000);
+        QCOMPARE(shaders.games().size(), 2);
+        QCOMPARE(shaders.games()[0].toMap()[u"id"_s].toString(), u"10"_s);
+        QCOMPARE(shaders.games()[1].toMap()[u"name"_s].toString(), u"A Game"_s);
+
+        // A program with the name of the one that every Windows game has.
+        const QString wine = m_home.filePath(u"wineserver"_s);
+        QVERIFY(QFile::copy(QStandardPaths::findExecutable(u"bash"_s), wine));
+        QProcess game;
+        game.start(wine, { u"-c"_s, u"read x; true"_s });
+        QVERIFY(game.waitForStarted());
+        shaders.clear(u"driver"_s);
+        QVERIFY(shaders.playing());
+        QCOMPARE(shaders.state(), u"ready"_s);
+        game.closeWriteChannel();
+        QVERIFY(game.waitForFinished());
+
+        shaders.clear(u"20"_s);
+        QTRY_COMPARE(shaders.state(), u"ready"_s);
+        QCOMPARE(shaders.games().size(), 1);
+        QVERIFY(shaders.freed() >= 100000 && shaders.driver() >= 200000);
+        shaders.clear(u"steam"_s);
+        QTRY_COMPARE(shaders.state(), u"ready"_s);
+        QCOMPARE(shaders.games().size(), 0);
+        QVERIFY(QFileInfo::exists(steam + u"/shadercache/10/fozmediav1/video"_s));
+        shaders.clear(u"driver"_s);
+        QTRY_COMPARE(shaders.state(), u"ready"_s);
+        QCOMPARE(shaders.driver(), 0.0);
+        QVERIFY(QFileInfo(cache + u"/nvidia/GLCache"_s).isDir());
+        QVERIFY(QFileInfo::exists(cache + u"/other/keep"_s));
     }
 
     void cards()

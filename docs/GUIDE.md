@@ -1,17 +1,18 @@
 # Guide
 
-Every page of the four applications, and what it writes:
+Every page of the five applications, and what it writes:
 
 | Application | Pages |
 | --- | --- |
 | Nihility Store | Search nixpkgs and Flathub, press *Install*, done. Flakes. AppImages, from a file or a link. Services: Tailscale, virtual machines, printers. Desktops: install another one, remove the old one, choose the login screen |
-| Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
+| Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Default apps: what opens each kind of file. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
 | Nihility Customisation | Only in a session of Niri or Umbriel: look, windows, window rules, keyboard and mouse, shortcuts, startup, screens, and all the other settings |
-| Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS and the main screen. Variables: what each one does, for one game or for all |
+| Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS and the main screen. Variables: what each one does, for one game or for all. Graphics cache: its size, and how to empty it |
+| Nihility Hello | The first start of the desktop: the main keys, then a tour to try them |
 
-## One Program, Four Names
+## One Program, Five Names
 
-- `nihility-store`, `nihility-customisation` and `nihility-gaming` are links to the program `nihility-center`, that looks at the name it was started with (`src/suite.h`). The code, the list, `~/.config/nihility-center` and the file of matugen are the same for all.
+- `nihility-store`, `nihility-customisation`, `nihility-gaming` and `nihility-hello` are links to the program `nihility-center`, that looks at the name it was started with (`src/suite.h`). The code, the list, `~/.config/nihility-center` and the file of matugen are the same for all.
 - Only one of them changes the system or copies the configuration at a time: `~/.local/state/nihility-center/change.lock`. The others say so and keep their waiting changes. A change made by one shows up in the others by itself.
 - Nihility Center stays in the tray and tells the news of the flakes. The others leave with their window, except when a change is running or waits to be applied: their icon is in the tray meanwhile.
 - `--open` and the name of a page opens it: `nihility-store --open services`.
@@ -96,6 +97,7 @@ This category has the name of the compositor that is running, and shows only wha
 - *Shortcuts* are sorted by subject. The commands of DankMaterialShell, Noctalia and the usual tools are said in words, from the `commands` of `data/compositor.json`. *Startup* has the applications that open with the session, and the environment variables, read at the next login.
 - A change is written at once, only this value, where it already is, included files too. Comments and other settings stay. A file made by a theme is not touched: the value goes in the main file, which wins.
 - Niri or Umbriel checks the files after each change. With an error, they go back to what they were. *Undo the change* takes back the last ones, until the window is closed.
+- With NihilityOS, the switch under the name goes from DMS to Noctalia and back. The command `nihilityos-shell` brings the settings that are missing in `config/` and changes `shell` in `vars.nix`, then the system is built. The settings of both shells stay. A failure puts `vars.nix` back.
 - *Look* offers a blur behind the Nihility applications when no rule gives it.
 - A file that NixOS writes itself (a link to the Nix store) cannot be changed from here.
 
@@ -161,6 +163,15 @@ The box *Versions* of that page lists the generations, and *See all* also delete
 - *Restart to finish* means that the computer still runs another version, or an older kernel.
 - The one in use, the next one and the one that the computer started with cannot be deleted. The start menu is written again before anything leaves the store. When that fails, the generations come back.
 
+## Default Apps
+
+- A card for each kind of file (`data/filetypes.json`): one application for all of it, then each extension. The search finds any other extension that the computer knows.
+- Extensions that are the same type, like `.jpg` and `.jpeg`, always change together.
+- For a whole kind, only the types that the application says it opens change. The others stay as they are.
+- A choice is written at once in `~/.config/mimeapps.list`, through its link when it is one, and only on its own lines. A `<desktop>-mimeapps.list` next to it wins over that file, so its line follows. *Undo the change* takes back the last one.
+- A grey name is automatic: nobody chose, and this is the first application that knows the type.
+- A file that NixOS writes itself (`xdg.mimeApps`, a link to the Nix store) cannot be changed from here: the page says so.
+
 ## Backup And Restore
 
 A backup is a copy of the whole folder of the configuration, with its versions (`flake.lock`) and its list of applications. Personal files are not in it.
@@ -205,6 +216,7 @@ To start it in the tray with your session, run `nihility-center --hidden`. Closi
 
 The gear at the bottom of the window sets the theme, the transparency of the background and the language, and adds or removes Flatpak.
 The blur behind it comes from your compositor.
+Cards, popups and menus follow this transparency too, but let at most 18 % of the wallpaper through, so that the text stays readable.
 
 ## Nihility Gaming
 
@@ -218,7 +230,15 @@ It changes nothing in the system: no rebuild, no password.
 - A Proton that another application installed there shows up as well. Before one is deleted, the window tells how many games of Steam are set on it.
 - **Presets** and the *All games* side of **Variables** write in the `[global]` part of `~/.config/proton/config.ini`, that only Proton Wineland reads. The other lines and your comments stay. The launch options of a game win over this file.
 - The limit of FPS is `PROTON_FRAME_RATE`, the main screen is `WAYLANDDRV_PRIMARY_MONITOR`.
+- **Graphics cache** shows the cache of the driver (`mesa_shader_cache*`, `nvidia/GLCache`) and the one of Steam for each game (`steamapps/shadercache`, on every disk of Steam). Emptying keeps the folders themselves, and the videos that Steam puts beside the shaders. Nothing is deleted while a game runs.
 - To add a variable: a line in `data/variables.json`, with the Protons that know it, and its texts `gv-` and `gvText-` in `qml/Tr.qml`.
+
+## Nihility Hello
+
+- It has its own window, `qml/Hello.qml`, without a menu. *Your main keys* changes the same files as the *Shortcuts* page of Nihility Customisation.
+- The tour shows the keys of the person, not fixed ones: a step whose keys do not exist is left out. It sees by itself when a window opened or closed, and when the person left and came back.
+- `nihility-hello --first` is for the startup of the session: it does nothing once the window was closed (`~/.local/state/nihility-center/greeted`). Without `--first`, it always opens.
+- On another desktop than Niri or Umbriel, it only presents the applications.
 
 ## Matugen
 
@@ -249,12 +269,14 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/templatefile.cpp` | Reads a template of Noctalia and writes it for matugen |
 | `src/protons.cpp` | The Protons: versions, download, check and deletion |
 | `src/gaming.cpp` | The graphics card, and the variables for every game |
+| `src/shaders.cpp` | The shader caches: size and deletion |
 | `src/screenfile.cpp` | Changes the settings of a screen in the files of Niri and Umbriel |
 | `src/pictures.cpp` | Searches the picture of a flake or of an application |
 | `src/leftovers.cpp` | What a removed application leaves in the home folder |
 | `src/appimages.cpp` | The AppImages: download, unpacking and menu |
 | `src/backups.cpp` | The backups: list, pins, comparison |
 | `src/storage.cpp` | The disks, the sizes, the generations, the trash |
+| `src/defaults.cpp` | The default apps: reads and writes `mimeapps.list` |
 | `src/computer.cpp` | What the system page shows |
 | `src/ansitext.cpp` | The colors of the console, from the files of the terminals |
 | `src/theme.cpp` | The colors, the language and the folded categories |

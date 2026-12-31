@@ -6,6 +6,8 @@ Sheet {
     id: sheet
 
     required property var told // a shortcut in words
+    property string subject: "" // with a name: only the keys, and the application when it opens one
+    property string family: "" // then, the only kind of application to propose
     property string old: ""
     property var held: [] // Mod, Ctrl, Alt, Shift
     property string key: ""
@@ -55,7 +57,7 @@ Sheet {
     width: Math.min(600, parent.width - 60)
     contentItem: Column {
         spacing: 16
-        Text { width: parent.width; text: Tr.t(sheet.old ? "keyEdit" : "keyNew"); color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold }
+        Text { width: parent.width; text: sheet.subject || Tr.t(sheet.old ? "keyEdit" : "keyNew"); color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold }
 
         Row {
             spacing: 8
@@ -79,20 +81,20 @@ Sheet {
 
         Column {
             width: parent.width
-            Setting { name: Tr.t("keySpecial"); Choice { width: 280; Accessible.name: Tr.t("keySpecial"); values: sheet.special; current: sheet.special.includes(sheet.key) ? sheet.key : undefined; label: value => value ? Tr.keys(value)[0] : Tr.t("ruleChoose"); onPicked: value => sheet.key = value } }
-            Setting { name: Tr.t("keyDoes"); Segments { name: Tr.t("keyDoes"); values: ["app", "action", "other"]; current: sheet.kind; label: value => Tr.t("keyKind-" + value); onPicked: value => sheet.kind = value } }
+            Setting { visible: sheet.subject === ""; name: Tr.t("keySpecial"); Choice { width: 280; Accessible.name: Tr.t("keySpecial"); values: sheet.special; current: sheet.special.includes(sheet.key) ? sheet.key : undefined; label: value => value ? Tr.keys(value)[0] : Tr.t("ruleChoose"); onPicked: value => sheet.key = value } }
+            Setting { visible: sheet.subject === ""; name: Tr.t("keyDoes"); Segments { name: Tr.t("keyDoes"); values: ["app", "action", "other"]; current: sheet.kind; label: value => Tr.t("keyKind-" + value); onPicked: value => sheet.kind = value } }
             Setting {
-                visible: sheet.kind === "app"
+                visible: sheet.kind === "app" && (sheet.subject === "" || sheet.family !== "")
                 name: Tr.t("keyApp")
                 Row {
                     id: chosen
                     readonly property var app: compositor.apps.find(app => app.command === command.text)
                     spacing: 10
                     MenuIcon { visible: chosen.app !== undefined; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; source: chosen.app?.icon ?? ""; name: chosen.app?.name ?? "" }
-                    AppPicker { text: chosen.app?.name ?? Tr.t("ruleChoose"); onPicked: app => command.text = app.command }
+                    AppPicker { text: chosen.app?.name ?? Tr.t(sheet.family && command.text ? "helloUsual" : "ruleChoose"); without: app => sheet.family !== "" && app.kind !== sheet.family; onPicked: app => command.text = app.command }
                 }
             }
-            Setting { visible: sheet.kind === "app"; name: Tr.t("startCommand"); Field { id: command; width: 280; Accessible.name: Tr.t("startCommand") } }
+            Setting { visible: sheet.kind === "app" && sheet.subject === ""; name: Tr.t("startCommand"); Field { id: command; width: 280; Accessible.name: Tr.t("startCommand") } }
             Setting { visible: sheet.kind === "action"; name: Tr.t("keyAction"); Choice { width: 280; Accessible.name: Tr.t("keyAction"); values: compositor.actions; current: sheet.action; label: action => action ? Tr.action(action) : Tr.t("ruleChoose"); onPicked: action => sheet.action = action } }
             Setting { visible: sheet.kind === "other"; name: Tr.t("keyRaw").arg(compositor.name); Field { id: raw; width: 280; Accessible.name: Tr.t("keyRaw").arg(compositor.name) } }
         }
@@ -103,7 +105,7 @@ Sheet {
             layoutDirection: Qt.RightToLeft
             spacing: 10
             PushButton { enabled: sheet.key !== "" && sheet.wanted !== ""; text: Tr.t(sheet.old ? "cmpSave" : "keyAdd"); onClicked: { compositor.setShortcut(sheet.old, sheet.keys, sheet.wanted, sheet.kind === "app"); sheet.close(); } }
-            PushButton { visible: sheet.old !== ""; kind: "danger"; text: Tr.t("remove"); onClicked: { compositor.removeShortcut(sheet.old); sheet.close(); } }
+            PushButton { visible: sheet.old !== "" && sheet.subject === ""; kind: "danger"; text: Tr.t("remove"); onClicked: { compositor.removeShortcut(sheet.old); sheet.close(); } }
             PushButton { kind: "soft"; text: Tr.t("cancel"); onClicked: sheet.close() }
         }
     }

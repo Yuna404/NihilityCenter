@@ -54,7 +54,7 @@ TunePage {
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: Rectangle {
                     radius: 16
-                    color: card.hovered ? theme.colors.surfaceHover : theme.colors.surface
+                    color: card.hovered ? theme.cardHover : theme.card
                     border.width: card.visualFocus ? 2 : 1
                     border.color: card.visualFocus ? theme.colors.accent : theme.colors.border
                     Behavior on color { ColorAnimation { duration: Motion.quick } }
@@ -125,7 +125,7 @@ TunePage {
         width: parent.width
         height: 150
         radius: 16
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: theme.colors.border
         Column {

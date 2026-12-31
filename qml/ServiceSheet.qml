@@ -62,7 +62,7 @@ Sheet {
                     width: parent.width
                     height: note.implicitHeight + 24
                     radius: 14
-                    color: theme.colors.surface
+                    color: theme.card
                     border.width: 1
                     border.color: theme.colors.border
                     Text { id: note; anchors { left: parent.left; right: parent.right; margins: 14; verticalCenter: parent.verticalCenter } text: Tr.t("svNote-" + sheet.item.id); color: theme.colors.text; font.pixelSize: 13; lineHeight: 1.2; wrapMode: Text.WordWrap }

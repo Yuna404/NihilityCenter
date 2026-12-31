@@ -13,7 +13,7 @@ Rectangle {
     width: parent?.width ?? 0
     height: all.implicitHeight + 28
     radius: 16
-    color: theme.colors.surface
+    color: theme.card
     border.width: 1
     border.color: theme.colors.border
     Column {

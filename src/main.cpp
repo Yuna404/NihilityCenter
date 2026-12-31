@@ -58,6 +58,7 @@ int main(int argc, char *argv[])
         { u"host"_s, u"Name of the configuration in the flake."_s, u"name"_s },
         { u"file"_s, u"List of applications to edit."_s, u"file"_s },
         { u"open"_s, u"Open the window on this page."_s, u"page"_s },
+        { u"first"_s, u"With nihility-hello: do nothing when this person already saw it."_s },
         { u"hidden"_s, u"Start in the tray, without a window."_s },
         { u"search"_s, u"Print the results of a search and quit."_s, u"text"_s },
         { u"setup"_s, u"Print the lines that the first start would add to a configuration, and quit."_s, u"folder"_s },
@@ -126,6 +127,8 @@ int main(int argc, char *argv[])
     QQuickStyle::setStyle(u"Basic"_s);
     // The first start is in Nihility Center, whatever was opened.
     const Member self = Suite::find(setup.valid() || !setup.flake.isEmpty() ? QFileInfo(QString::fromLocal8Bit(argv[0])).fileName() : Suite::center);
+    if (parser.isSet(u"first"_s) && (self.id != Suite::hello || Application::greeted()))
+        return 0;
     app.setApplicationDisplayName(self.name);
     app.setDesktopFileName(self.id);
     app.setWindowIcon(QIcon(Application::logo(self.id)));

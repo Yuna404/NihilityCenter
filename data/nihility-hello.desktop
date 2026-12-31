@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nihility Hello
+Comment=The keys to know, and a short tour
+Comment[fr]=Les touches à connaître, et une petite visite
+Exec=nihility-hello
+Icon=nihility-hello
+Categories=Settings;
+Keywords=nihility;welcome;tutorial;shortcuts;help;bienvenue;tutoriel;raccourcis;aide;
+StartupNotify=true

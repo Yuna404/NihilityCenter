@@ -116,7 +116,7 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
     connect(&m_store, &Store::stateChanged, this, [this] {
         if (m_store.state() == "done"_L1 && m_store.task() == "compression"_L1)
             m_storage.keepCompression(m_store.log());
-        if (m_store.state() == "done"_L1 && (m_store.updating() || m_store.rebuilding()))
+        if (m_store.state() == "done"_L1 && (m_store.updating() || m_store.rebuilding() || m_store.switching()))
             m_renewed = true;
     });
     connect(&m_leftovers, &Leftovers::changed, this, [this] {
@@ -243,14 +243,28 @@ void Application::open(const QString &page)
         { u"updates"_s, QVariant::fromValue<QObject *>(&m_updates) },
         { u"protons"_s, QVariant::fromValue<QObject *>(&m_protons) },
         { u"gaming"_s, QVariant::fromValue<QObject *>(&m_gaming) },
+        { u"shaders"_s, QVariant::fromValue<QObject *>(&m_shaders) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
         { u"computer"_s, QVariant::fromValue<QObject *>(&m_computer) },
+        { u"defaults"_s, QVariant::fromValue<QObject *>(&m_defaults) },
         { u"theme"_s, QVariant::fromValue<QObject *>(&m_theme) },
     });
-    m_engine->loadFromModule("NihilityCenter", "Main");
+    m_engine->loadFromModule("NihilityCenter", m_self.id == Suite::hello ? "Hello" : "Main");
     if (m_engine->rootObjects().isEmpty())
         QMetaObject::invokeMethod(qApp, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     m_store.reload();
+}
+
+bool Application::greeted()
+{
+    return QFileInfo::exists(QStandardPaths::writableLocation(QStandardPaths::StateLocation) + u"/greeted"_s);
+}
+
+void Application::greet() const
+{
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::StateLocation);
+    if (m_self.id == Suite::hello && QDir().mkpath(folder))
+        QFile(folder + u"/greeted"_s).open(QIODevice::WriteOnly);
 }
 
 void Application::toggle()
@@ -263,6 +277,7 @@ void Application::toggle()
 
 void Application::quit()
 {
+    greet();
     // Not QCoreApplication::quit(): the window refuses to close, and that would cancel it.
     if (m_store.installing())
         QMetaObject::invokeMethod(this, &Application::release, Qt::QueuedConnection);
@@ -273,6 +288,7 @@ void Application::quit()
 // Called by the window: it waits for the end of the click that closed it.
 void Application::closeWindow()
 {
+    greet();
     // Before the first start is finished, there is nothing to keep in the tray.
     const QString state = m_store.state();
     if (m_wizard.needed() && !m_store.busy() && state != "done"_L1) {
@@ -316,7 +332,7 @@ void Application::restart()
 
 bool Application::working() const
 {
-    return m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_appImages.unsaved() || m_protons.busy() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring();
+    return m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_appImages.unsaved() || m_protons.busy() || m_shaders.busy() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring();
 }
 
 // ---- Family ---- //
@@ -501,9 +517,11 @@ void Application::notify()
         m_tray.showMessage(m_self.name, text("NihilityOS changed its version.", "NihilityOS a changé de version."));
     else if (state == "done"_L1 && m_store.rebuilding())
         m_tray.showMessage(m_self.name, text("Your system is rebuilt.", "Ton système est reconstruit."));
+    else if (state == "done"_L1 && m_store.switching())
+        m_tray.showMessage(m_self.name, text("Your new bar is ready.", "Ta nouvelle barre est prête."));
     else if (state == "done"_L1 && !m_store.task().isEmpty())
         m_tray.showMessage(m_self.name, text("The Nix store is clean.", "Le ménage du store Nix est terminé."));
-    else if (state == "failed"_L1 && !m_store.task().isEmpty() && !m_store.updating() && !m_store.rebuilding())
+    else if (state == "failed"_L1 && !m_store.task().isEmpty() && !m_store.updating() && !m_store.rebuilding() && !m_store.switching())
         m_tray.showMessage(m_self.name, text("The clean-up stopped. Open %1 to know more.", "Le nettoyage s'est arrêté. Ouvre %1 pour en savoir plus.").arg(m_self.name),
             QSystemTrayIcon::Warning);
     else if (state == "done"_L1 && !m_store.skipped().isEmpty())

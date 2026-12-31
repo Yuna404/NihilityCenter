@@ -13,9 +13,9 @@ ApplicationWindow {
     // The pages of the menu, with their picture. The first one opens with the window.
     readonly property var pagesHere: ({
         "nihility-store": [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["appimages", "package"], ["installed", "check"]],
-        "nihility-center": [["overview", "computer"]].concat(updates.available ? [["updates", "sync"]] : [], [["backup", "backup"], ["storage", "disk"]]),
+        "nihility-center": [["overview", "computer"]].concat(updates.available ? [["updates", "sync"]] : [], [["defaults", "open"], ["backup", "backup"], ["storage", "disk"]]),
         "nihility-customisation": !compositor.available ? [] : [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["motion", "motion"]], templates.shell ? [["matugen", "palette"]] : []),
-        "nihility-gaming": [["protons", "package"], ["presets", "rocket"], ["variables", "settings"]]
+        "nihility-gaming": [["protons", "package"], ["presets", "rocket"], ["variables", "settings"], ["shaders", "chip"]]
     })[app.id]
     readonly property var systemPages: inStore ? [["services", "power"], ["desktops", "desktop"]] : []
     function has(name) { return pagesHere.concat(systemPages).some(entry => entry[0] === name); }
@@ -233,7 +233,7 @@ ApplicationWindow {
         anchors.fill: parent
         color: "transparent"
 
-        // Only these two backgrounds are transparent.
+        // These two backgrounds are the most transparent. The cards are a little, see Theme::card.
         Rectangle {
             visible: !wizard.needed
             anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: parent.bottom }
@@ -262,8 +262,22 @@ ApplicationWindow {
                     Text { visible: !window.inStore && text !== ""; text: window.inCustomisation ? compositor.name : window.inGaming ? Tr.t("gamingSubtitle") : Tr.t("centerSubtitle"); color: theme.quiet; font.pixelSize: 12 }
                 }
             }
+            // DMS or Noctalia, only with NihilityOS. The other one needs a new system, so it asks first.
+            Segments {
+                id: shells
+                anchors { left: parent.left; right: parent.right; top: brand.bottom; topMargin: 16; leftMargin: 12; rightMargin: 12 }
+                visible: window.inCustomisation && store.shell !== ""
+                height: visible ? implicitHeight : 0
+                wide: true
+                enabled: store.state === "idle"
+                name: Tr.t("shellSwitch")
+                values: ["dms", "noctalia"]
+                current: store.shell
+                label: value => value === "dms" ? "DMS" : "Noctalia"
+                onPicked: value => saveFirst.ask(() => store.changeShell(value), { title: Tr.t("shellSure").arg(label(value)), text: Tr.t("shellSureText-" + value) })
+            }
             Flickable {
-                anchors { left: parent.left; right: parent.right; top: brand.bottom; bottom: about.top; topMargin: 20; bottomMargin: 8; leftMargin: 12; rightMargin: 12 }
+                anchors { left: parent.left; right: parent.right; top: shells.visible ? shells.bottom : brand.bottom; bottom: about.top; topMargin: 20; bottomMargin: 8; leftMargin: 12; rightMargin: 12 }
                 contentHeight: menu.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -318,7 +332,7 @@ ApplicationWindow {
                 onTextChanged: window.opened = ""
                 background: Rectangle {
                     radius: height / 2
-                    color: theme.colors.surface
+                    color: theme.card
                     border.width: 1
                     border.color: search.activeFocus ? theme.colors.accent : theme.colors.border
                     Behavior on border.color { ColorAnimation { duration: Motion.quick } }
@@ -384,7 +398,7 @@ ApplicationWindow {
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
                     active: window.page !== "" && (!window.inStore || window.ready || (["services", "desktops"].includes(window.page) && window.query === ""))
-                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "variables" ? variablesPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
+                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
                 }
                 Details {
                     id: details
@@ -417,9 +431,11 @@ ApplicationWindow {
         Component { id: protonsPage; Protons { } }
         Component { id: presetsPage; Presets { onProtonsAsked: window.go("protons") } }
         Component { id: variablesPage; Variables { } }
+        Component { id: shadersPage; Shaders { } }
         Component { id: startupPage; Startup { } }
         Component { id: shortcutsPage; Shortcuts { } }
         Component { id: storagePage; Storage { onVersionsAsked: versions.open() } }
+        Component { id: defaultsPage; DefaultApps { } }
         Component { id: updatesPage; Updates { onSaveAsked: action => saveFirst.ask(action); onBackAsked: entry => window.goBack(entry); onVersionsAsked: versions.open() } }
         Component { id: backupPage; Backup { onSaveAsked: action => saveFirst.ask(action) } }
         Component {
@@ -444,7 +460,7 @@ ApplicationWindow {
             height: store.pendingCount > 0 ? 66 : 0
             visible: height > 0
             clip: true
-            color: theme.colors.surface
+            color: theme.card
             Behavior on height { NumberAnimation { duration: Motion.slow; easing { type: Easing.BezierSpline; bezierCurve: Motion.arrive } } }
 
             Text {

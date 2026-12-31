@@ -6,9 +6,12 @@ PushButton {
     id: root
     property bool windows: false
     property var without: app => false // the ones that are not proposed
+    property var source: null // a function that gives other applications: "name", "icon", "group"
     signal picked(var app) // "name", "icon", "command" and "names", what its windows are called
 
     readonly property var items: {
+        if (source)
+            return menu.opened ? source().filter(app => app.name.toLowerCase().includes(search.text.trim().toLowerCase())) : [];
         const open = !windows ? [] : [...new Set(compositor.windows.map(window => window.app))].map(id => {
             const app = compositor.who(compositor.expression([id]));
             return { name: app.name, icon: app.icon, command: "", names: [id], group: Tr.t("pickOpen") };

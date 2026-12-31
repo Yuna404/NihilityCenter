@@ -28,7 +28,7 @@ TunePage {
         width: parent.width
         height: more.height + (root.others ? inside.implicitHeight + 28 : 0)
         radius: 16
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: theme.colors.border
         clip: true

@@ -13,7 +13,7 @@ Item {
     property bool ready: compositor.ready
     property bool compositing: true // false for a page that is not about the compositor
 
-    Component.onCompleted: compositor.refresh()
+    Component.onCompleted: if (compositing) compositor.refresh()
     onTitleChanged: page.contentY = 0
 
     Flickable {

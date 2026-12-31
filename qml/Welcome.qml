@@ -18,7 +18,7 @@ Rectangle {
         width: parent.width
         height: inside.implicitHeight + 32
         radius: 14
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: theme.colors.border
         Column { id: inside; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 } spacing: 10 }
@@ -228,7 +228,7 @@ Rectangle {
         id: bar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 66
-        color: theme.colors.surface
+        color: theme.card
         SettingsMenu { x: 16; anchors.verticalCenter: parent.verticalCenter }
         PushButton {
             anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }

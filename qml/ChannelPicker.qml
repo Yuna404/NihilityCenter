@@ -11,7 +11,7 @@ Rectangle {
     implicitWidth: options.implicitWidth + 4
     implicitHeight: 26
     radius: height / 2
-    color: theme.colors.surface
+    color: theme.card
     border.width: 1
     border.color: theme.colors.border
 

@@ -2,7 +2,7 @@
 
 # Nihility Center
 
-Four applications to manage NixOS without a terminal. They come together, share their settings and colors, and open each other.
+Five applications to manage NixOS without a terminal. They come together, share their settings and colors, and open each other.
 They were made for NihilityOS, and work on any NixOS configuration that uses flakes. In English and French.
 
 | Application | What it does |
@@ -11,6 +11,7 @@ They were made for NihilityOS, and work on any NixOS configuration that uses fla
 | **Nihility Center** | The health of the system: updates of NihilityOS, backups, disk space |
 | **Nihility Customisation** | The settings of the compositor, in a session of Niri or Umbriel |
 | **Nihility Gaming** | The Protons, ready-made settings for your graphics card, and the variables of games in plain words |
+| **Nihility Hello** | The first start: your main keys, and a short tour to try them |
 
 - **Applications**: search nixpkgs and Flathub, press *Install*. From NixOS stable or unstable, chosen for each one. *Try* opens one without installing it.
 - **Flakes**: paste a GitHub, GitLab or Codeberg link. The options of a module become boxes to tick.
@@ -22,6 +23,7 @@ They were made for NihilityOS, and work on any NixOS configuration that uses fla
 - **Games**: a limit of FPS and a main screen for all of them.
 - **Backups**: a copy of the configuration before a change, and the way back.
 - **Storage**: what fills the disk, old generations, clean-up.
+- **Default apps**: what opens each kind of file, down to each extension.
 
 After the first start, your `.nix` files are never edited. Everything you choose is in one file, `nihility-center.json`, next to your `flake.nix`.
 Each change is built first: when the build fails, nothing has changed.
@@ -39,7 +41,7 @@ The [guide](docs/GUIDE.md) explains every page.
 nix --extra-experimental-features "nix-command flakes" run github:Yuna404/NihilityCenter
 ```
 
-It is compiled on your computer, there is no binary cache. Nihility Center opens, finds your configuration, shows the lines it wants to add, then builds and installs the four applications.
+It is compiled on your computer, there is no binary cache. Nihility Center opens, finds your configuration, shows the lines it wants to add, then builds and installs the five applications.
 A copy of your files stays in `~/.local/state/nihility-center/before-setup`, and a failure puts everything back.
 When it does not understand your `flake.nix`, it changes nothing and gives you the lines to copy.
 

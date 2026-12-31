@@ -52,8 +52,9 @@ private slots:
     {
         QVERIFY(QDir(m_folder.path()).mkpath(u"flake"_s) && QDir(m_folder.path()).mkpath(u"bin"_s));
         // A build lasts as long as the file "wait" is there.
-        write(u"bin/nix"_s, "#!/bin/sh\ntouch \"$TEST_FOLDER/building\"\nwhile [ -e \"$TEST_FOLDER/wait\" ]; do sleep 0.05; done\necho /nix/store/fake\n", true);
+        write(u"bin/nix"_s, "#!/bin/sh\ntouch \"$TEST_FOLDER/building\"\nwhile [ -e \"$TEST_FOLDER/wait\" ]; do sleep 0.05; done\n[ ! -e \"$TEST_FOLDER/broken\" ] || exit 1\necho /nix/store/fake\n", true);
         write(u"bin/pkexec"_s, "#!/bin/sh\necho 'nihility-center-activate: start'\n", true);
+        write(u"bin/nihilityos-shell"_s, "#!/bin/sh\nsed -i \"s/shell = .*/shell = \\\"$1\\\";/\" \"$2/vars.nix\"\n", true);
         qputenv("TEST_FOLDER", m_folder.path().toLocal8Bit());
         qputenv("TEST_FLAKE", path(u"flake"_s).toLocal8Bit());
         qputenv("XDG_STATE_HOME", path(u"state"_s).toLocal8Bit());
@@ -113,6 +114,51 @@ private slots:
         QCOMPARE(list(), QStringList({ u"gimp"_s, u"vlc"_s }));
     }
 
+    // From DMS to Noctalia: a system that cannot be built puts the choice back.
+    void shell()
+    {
+        QFile::remove(path(u"wait"_s));
+        Store store(setup());
+        store.recover();
+        QCOMPARE(store.shell(), QString()); // not NihilityOS
+        store.changeShell(u"noctalia"_s);
+        QCOMPARE(store.state(), u"idle"_s);
+
+        write(u"flake/vars.nix"_s, "{\n  # shell = \"none\";\n  shell = \"dms\";\n}\n");
+        QCOMPARE(store.shell(), u"dms"_s);
+        store.changeShell(u"none"_s);
+        QCOMPARE(store.state(), u"idle"_s);
+
+        write(u"broken"_s, {});
+        store.changeShell(u"noctalia"_s);
+        QTRY_COMPARE(store.state(), u"failed"_s);
+        QCOMPARE(store.problem(), u"build"_s);
+        QCOMPARE(store.shell(), u"dms"_s);
+        QFile::remove(path(u"broken"_s));
+        store.acknowledge();
+
+        store.changeShell(u"noctalia"_s);
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QCOMPARE(store.task(), u"shell"_s);
+        QCOMPARE(store.shell(), u"noctalia"_s);
+        store.acknowledge();
+
+        // Cut during the build: the next start puts the choice back.
+        write(u"wait"_s, {});
+        QProcess other;
+        other.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+        QFile::remove(path(u"building"_s));
+        other.start(QCoreApplication::applicationFilePath(), { u"shell"_s, u"dms"_s });
+        QTRY_VERIFY(QFile::exists(path(u"building"_s)));
+        QCOMPARE(store.shell(), u"dms"_s);
+        ::kill(other.processId(), SIGKILL);
+        other.waitForFinished();
+        QFile::remove(path(u"wait"_s));
+        Store next(setup());
+        next.recover();
+        QCOMPARE(next.shell(), u"noctalia"_s);
+    }
+
     // A backup copies the configuration: nobody changes it meanwhile, not even its own application.
     void copy()
     {
@@ -134,6 +180,12 @@ int main(int argc, char *argv[])
 {
     QCoreApplication app(argc, argv);
     app.setApplicationName(u"nihility-center"_s);
+    if (argc == 3 && qstrcmp(argv[1], "shell") == 0) {
+        Store store(setup());
+        store.recover();
+        store.changeShell(QString::fromLocal8Bit(argv[2]));
+        return app.exec();
+    }
     if (argc == 3 && qstrcmp(argv[1], "add") == 0) {
         Store store(setup());
         store.recover();

@@ -80,7 +80,7 @@ Flickable {
         readonly property string note: status === "system" ? Tr.t("dkElsewhere") : status === "installed" && kept ? Tr.t("dkLast") : status === "adding" && kept && root.leaving ? Tr.t("dkReplaces") : ""
 
         radius: 16
-        color: present ? Qt.tint(theme.colors.surface, Qt.alpha(theme.colors.accent, 0.05)) : theme.colors.surface
+        color: present ? Qt.tint(theme.card, Qt.alpha(theme.colors.accent, 0.05)) : theme.card
         border.width: 1
         border.color: present || status === "adding" ? Qt.alpha(theme.colors.accent, 0.45) : theme.colors.border
         implicitHeight: box.implicitHeight + 32
@@ -151,7 +151,7 @@ Flickable {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         background: Rectangle {
             radius: 14
-            color: choice.chosen ? Qt.tint(theme.colors.surface, theme.colors.accentSoft) : choice.hovered ? theme.colors.surfaceHover : "transparent"
+            color: choice.chosen ? Qt.tint(theme.card, theme.colors.accentSoft) : choice.hovered ? theme.colors.surfaceHover : "transparent"
             border.width: choice.visualFocus ? 2 : 0
             border.color: theme.colors.accent
             Behavior on color { ColorAnimation { duration: Motion.normal } }
@@ -254,7 +254,7 @@ Flickable {
                 width: parent.width
                 height: choices.implicitHeight + 16
                 radius: 18
-                color: theme.colors.surface
+                color: theme.card
                 border.width: 1
                 border.color: theme.colors.border
                 Column {

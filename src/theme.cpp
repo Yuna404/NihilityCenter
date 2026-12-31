@@ -122,6 +122,14 @@ QColor Theme::quiet() const
     return QColor(mix(muted.red(), strong.red()), mix(muted.green(), strong.green()), mix(muted.blue(), strong.blue()));
 }
 
+// Opaque without transparency, then quickly see-through.
+QColor Theme::seeThrough(const QString &color, double part) const
+{
+    QColor result(m_colors[color].toString());
+    result.setAlphaF(float(1 - std::min({ part, m_transparency * 2, shownAtMost() })));
+    return result;
+}
+
 // Called when the slider is released, not at each step.
 void Theme::save() const
 {

@@ -71,7 +71,7 @@ Sheet {
     component Effects: TuneCard {
         id: block
         property string group
-        color: theme.colors.surface
+        color: theme.card
         Repeater {
             model: compositor.effects.filter(effect => effect.group === block.group)
             Setting {

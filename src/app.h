@@ -6,8 +6,10 @@
 #include "channels.h"
 #include "compositor.h"
 #include "computer.h"
+#include "defaults.h"
 #include "flakes.h"
 #include "gaming.h"
+#include "shaders.h"
 #include "leftovers.h"
 #include "permissions.h"
 #include "pictures.h"
@@ -52,6 +54,8 @@ public:
     QVariantList others() const;
     QString page() const { return m_page; }
     static QString logo(const QString &id);
+    // Nihility Hello was already closed once: it does not come back by itself.
+    static bool greeted();
 
     // False when it already runs: its window is opened instead.
     bool start(bool hidden, const QString &page);
@@ -76,6 +80,7 @@ private:
     void follow();
     void refresh();
     void toggle();
+    void greet() const;
     void release();
     void restart();
     void launch(bool hidden, const QString &page = {});
@@ -105,9 +110,11 @@ private:
     Updates m_updates;
     Protons m_protons;
     Gaming m_gaming;
+    Shaders m_shaders;
     Wizard m_wizard;
     Theme m_theme;
     Computer m_computer;
+    Defaults m_defaults;
     Storage m_storage;
     QLocalServer m_server;
     QSystemTrayIcon m_tray;

@@ -6,6 +6,8 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include <algorithm>
+
 // The colors of the interface: Acheron dark, Acheron light, or the file written by matugen in
 // ~/.config/nihility-center/theme.json. That file is read again when it changes.
 class Theme : public QObject {
@@ -18,6 +20,9 @@ class Theme : public QObject {
     Q_PROPERTY(QVariantList choices READ choices NOTIFY changed)
     Q_PROPERTY(double transparency READ transparency WRITE setTransparency NOTIFY transparencyChanged)
     Q_PROPERTY(QColor quiet READ quiet NOTIFY quietChanged)
+    Q_PROPERTY(QColor card READ card NOTIFY quietChanged)
+    Q_PROPERTY(QColor cardHover READ cardHover NOTIFY quietChanged)
+    Q_PROPERTY(double glass READ glass NOTIFY quietChanged)
     Q_PROPERTY(double maxTransparency READ maxTransparency CONSTANT)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(QStringList folded READ folded NOTIFY foldedChanged)
@@ -41,6 +46,11 @@ public:
     void setTransparency(double value);
     // The muted text written on the background. It gets stronger with the transparency, to stay readable.
     QColor quiet() const;
+    // The background of the cards: a little of the blurred wallpaper shows through, when the window is transparent.
+    QColor card() const { return seeThrough(QStringLiteral("surface"), 0.45); }
+    QColor cardHover() const { return seeThrough(QStringLiteral("surfaceHover"), 0.45); }
+    // How opaque the color of the popups is, see Glass.qml.
+    double glass() const { return 1 - std::min(0.45, shownAtMost()); }
     Q_INVOKABLE void save() const;
 
     // "fr", "en", or "" for the language of the system.
@@ -74,6 +84,10 @@ private:
     QString m_language;
     QStringList m_folded;
     QStringList m_hidden;
+    // What a card or a popup can let through. Never more than 18 % of the wallpaper: a white one keeps the text readable.
+    double shownAtMost() const { return 0.18 / std::max(m_transparency, 0.01); }
+    QColor seeThrough(const QString &color, double part) const;
+
     double m_transparency = 0;
     QFileSystemWatcher m_watcher;
     QTimer m_settle;
