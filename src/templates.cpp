@@ -131,6 +131,31 @@ bool accepted(const QByteArray &table, const QMap<QString, QByteArray> &files, c
     return process.waitForFinished(20000) && process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
 }
 
+// Where Noctalia keeps its list and the templates that are on.
+QString nativeFolder()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + u"/noctalia/community-templates"_s;
+}
+
+bool tell(const QStringList &arguments, QString *answer)
+{
+    QProcess process;
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start(u"noctalia"_s, QStringList { u"msg"_s } + arguments);
+    const bool good = process.waitForFinished(5000) && process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+    *answer = QString::fromUtf8(process.readAll()).trimmed();
+    return good;
+}
+
+// A setting of the templates of Noctalia: empty when it was never written, nothing when Noctalia does not answer.
+std::optional<QVariant> setting(const QString &name)
+{
+    QString answer;
+    if (tell({ u"config-get"_s, u"theme.templates."_s + name }, &answer))
+        return ConfigText::Toml::read(answer);
+    return answer.contains("path not found"_L1) ? std::optional(QVariant()) : std::nullopt;
+}
+
 } // namespace
 
 QString Templates::Place::file(const QString &key) const
@@ -163,11 +188,11 @@ Templates::Templates(QObject *parent)
     QFile file(u":/qt/qml/NihilityCenter/data/templates.json"_s);
     if (file.open(QIODevice::ReadOnly))
         for (const QJsonValue &value : QJsonDocument::fromJson(file.readAll()).array()) {
-            const bool here = value["shells"_L1].toArray().isEmpty() || value["shells"_L1].toArray().contains(m_shell);
-            if (here)
-                m_sources << Source { value["id"_L1].toString(), value["project"_L1].toString(), value["commit"_L1].toString() };
-            else if (m_shell == "noctalia"_L1)
-                m_elsewhere = true;
+            Source source { value["id"_L1].toString(), value["project"_L1].toString(), value["commit"_L1].toString(), !m_shell.isEmpty() && value["native"_L1].toString() == m_shell };
+            const QJsonObject looks = value["looks"_L1].toObject();
+            for (auto it = looks.begin(); it != looks.end(); ++it)
+                source.looks[it.key()] = it->toString();
+            m_sources << source;
         }
     m_network.setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
     // Several clicks, one new set of colors.
@@ -284,6 +309,8 @@ void Templates::read()
         m_known = known.apps;
         m_apps = known.list;
         m_state = m_offline ? u"offline"_s : u"ready"_s;
+        if (known.closed && m_problem.isEmpty())
+            m_problem = u"closed"_s;
         emit changed();
     });
     watcher->setFuture(QtConcurrent::run(&Templates::look, m_sources, m_place));
@@ -305,11 +332,30 @@ Templates::Known Templates::look(const QList<Source> &sources, const Place &plac
     if (dms)
         files << place.folder + u"/config.toml"_s;
     for (const QString &file : std::as_const(files))
-        for (const QString &output : TemplateFile::outputs(ConfigText::readText(file), place.folder))
+    {
+        const QString text = ConfigText::readText(file);
+        for (const QString &output : TemplateFile::outputs(text, place.folder))
             taken << output;
+        // One can also copy its file further by a command: its name tells.
+        static const QRegularExpression user(u"^\\s*\\[theme\\.templates\\.user\\.\"?([A-Za-z0-9_-]+)\"?\\]"_s, QRegularExpression::MultilineOption);
+        for (auto it = user.globalMatch(text); it.hasNext();)
+            taken << u"name:"_s + it.next().captured(1);
+    }
 
     // DankMaterialShell colors these ones by itself.
     static const QSet<QString> own { u"discord"_s, u"neovim"_s, u"vscode"_s, u"antigravity"_s, u"zed"_s, u"zen-browser"_s, u"pywalfox"_s, u"fcitx5"_s };
+
+    // What Noctalia turned on, and what it can turn on.
+    QStringList chosenOnes;
+    QSet<QString> offered;
+    if (std::ranges::any_of(sources, &Source::native)) {
+        const std::optional<QStringList> answer = chosen();
+        known.closed = !answer;
+        chosenOnes = answer.value_or(QStringList());
+        const QJsonDocument catalog = QJsonDocument::fromJson(content(nativeFolder() + u"/catalog.json"_s));
+        for (const QJsonValue &one : catalog.isArray() ? catalog.array() : catalog["templates"_L1].toArray())
+            offered << one["name"_L1].toString(one["id"_L1].toString());
+    }
 
     QSet<QString> seen;
     for (const Source &source : sources)
@@ -318,20 +364,25 @@ Templates::Known Templates::look(const QList<Source> &sources, const Place &plac
             if (!app.valid())
                 continue;
             const QString key = source.id + u'-' + app.id;
-            const bool on = QFileInfo::exists(place.file(key));
+            const bool on = source.native ? chosenOnes.contains(app.id) : QFileInfo::exists(place.file(key));
+            if (source.native && !on && !offered.isEmpty() && !offered.contains(app.id))
+                continue;
             seen << key;
             QStringList unknown;
             TemplateFile::build(app, key, place.target(key), dms, &unknown);
 
-            bool mine = false;
+            bool mine = taken.contains(u"name:"_s + app.id);
             for (const TemplateFile::Entry &entry : app.entries)
                 for (const QString &output : entry.outputs)
                     mine = mine || taken.contains(QDir::cleanPath(TemplateFile::resolve(output, place.target(key))));
-            const QString status = dms && own.contains(app.id) && !unknown.isEmpty() ? u"shell"_s : !unknown.isEmpty() ? u"cannot"_s : mine ? u"mine"_s : dms && own.contains(app.id) ? u"also"_s : QString();
+            const QString status = dms && own.contains(app.id) && !unknown.isEmpty() ? u"shell"_s : !unknown.isEmpty() ? u"cannot"_s : mine && !(source.native && on) ? u"mine"_s : dms && own.contains(app.id) ? u"also"_s : QString();
 
             QString icon;
             bool present = false;
-            for (const QString &one : names(app)) {
+            const QStringList spelled = names(app);
+            const QString look = source.looks.value(app.id);
+            const bool site = look.startsWith("https://"_L1);
+            for (const QString &one : spelled) {
                 present = present || here.contains(simple(one)) || !QStandardPaths::findExecutable(one).isEmpty();
                 if (icon.isEmpty())
                     icon = here.value(simple(one));
@@ -354,10 +405,16 @@ Templates::Known Templates::look(const QList<Source> &sources, const Place &plac
             known.apps.insert(key, app);
             known.list << QVariantMap { { u"key"_s, key }, { u"name"_s, app.name }, { u"icon"_s, icon }, { u"category"_s, app.category }, { u"on"_s, on }, { u"here"_s, present || on },
                 { u"status"_s, status }, { u"scripts"_s, !commands.isEmpty() }, { u"undo"_s, undo }, { u"missing"_s, missing.join(u", "_s) },
-                { u"stale"_s, on && content(place.target(key) + u"/nihility/version"_s) != mark(app) } };
+                { u"native"_s, source.native },
+                { u"names"_s, look.isEmpty() || site ? spelled : QStringList { look } + spelled }, { u"site"_s, site ? look : QString() },
+                { u"stale"_s, on && !source.native && content(place.target(key) + u"/nihility/version"_s) != mark(app) } };
         }
 
     // One that left its project still has to be turned off.
+    for (const Source &source : sources)
+        for (const QString &id : source.native ? chosenOnes : QStringList())
+            if (const QString key = source.id + u'-' + id; !seen.contains(key))
+                known.list << QVariantMap { { u"key"_s, key }, { u"name"_s, id }, { u"on"_s, true }, { u"here"_s, true }, { u"undo"_s, true }, { u"native"_s, true } };
     for (const QString &file : configs.entryList({ u"nihility-*.toml"_s }, QDir::Files))
         if (const QString key = file.mid(9).chopped(5); !seen.contains(key) && QFileInfo(place.target(key)).isDir())
             known.list << QVariantMap { { u"key"_s, key }, { u"name"_s, key.section(u'-', 1) }, { u"on"_s, true }, { u"here"_s, true }, { u"undo"_s, true } };
@@ -370,7 +427,11 @@ Templates::Known Templates::look(const QList<Source> &sources, const Place &plac
 
 QString Templates::scripts(const QString &key) const
 {
-    const TemplateFile::App app = m_known.value(key);
+    TemplateFile::App app = m_known.value(key);
+    // Noctalia follows the newest version: what it really runs is in its own folder.
+    if (isNative(key))
+        if (const TemplateFile::App real = TemplateFile::read(nativeFolder() + u'/' + app.id); real.valid())
+            app = real;
     const QString commands = app.commands().join(u'\n');
     QStringList parts { commands };
     static const QRegularExpression script(u"\\{\\{\\s*config_dir\\s*\\}\\}/([A-Za-z0-9._/-]+)"_s);
@@ -404,7 +465,7 @@ QString Templates::page(const QString &key) const
 {
     for (const Source &source : m_sources)
         if (m_known.contains(key) && key.startsWith(source.id + u'-'))
-            return u"https://github.com/"_s + source.project + u"/tree/"_s + (source.commit.isEmpty() ? u"HEAD"_s : source.commit) + u'/' + m_known.value(key).id;
+            return u"https://github.com/"_s + source.project + u"/tree/"_s + (source.commit.isEmpty() || source.native ? u"HEAD"_s : source.commit) + u'/' + m_known.value(key).id;
     return {};
 }
 
@@ -416,14 +477,59 @@ void Templates::openShellSettings() const
 
 // ---- Changes ---- //
 
+bool Templates::isNative(const QString &key) const
+{
+    return std::ranges::any_of(m_sources, [&key](const Source &source) { return source.native && key.startsWith(source.id + u'-'); });
+}
+
+std::optional<QStringList> Templates::chosen()
+{
+    const std::optional<QVariant> on = setting(u"enable_community_templates"_s);
+    const std::optional<QVariant> ids = on ? setting(u"community_ids"_s) : std::nullopt;
+    if (!ids)
+        return std::nullopt;
+    return on->isValid() && !on->toBool() ? QStringList() : ids->toStringList();
+}
+
+QString Templates::choose(const QString &id, bool on)
+{
+    // Asked again: it can have changed since the page was opened.
+    std::optional<QStringList> ids = chosen();
+    if (!ids)
+        return u"closed"_s;
+    ids->removeAll(id);
+    if (on)
+        *ids << id;
+    QStringList quoted;
+    for (const QString &one : std::as_const(*ids))
+        quoted << ConfigText::quoted(one);
+    // The list first: when they were all off, the ones of before do not come back by surprise.
+    for (const auto &[name, value] : { std::pair { u"community_ids"_s, u'[' + quoted.join(u", "_s) + u']' }, std::pair { u"enable_community_templates"_s, u"true"_s } }) {
+        if (!on && name.startsWith(u'e'))
+            break;
+        QString answer;
+        if (!tell({ u"config-set"_s, u"theme.templates."_s + name, value }, &answer))
+            return u"write"_s;
+    }
+    return {};
+}
+
 void Templates::turnOn(const QString &key)
 {
+    if (isNative(key)) {
+        change(key, [id = m_known.value(key).id] { return id.isEmpty() ? u"refused"_s : choose(id, true); });
+        return;
+    }
     if (const TemplateFile::App app = m_known.value(key); app.valid())
         change(key, [place = m_place, key, app] { return put(place, key, app); });
 }
 
 void Templates::turnOff(const QString &key)
 {
+    if (isNative(key)) {
+        change(key, [id = key.section(u'-', 1)] { return choose(id, false); });
+        return;
+    }
     change(key, [place = m_place, key] { return remove(place, key); });
 }
 
@@ -435,11 +541,12 @@ void Templates::change(const QString &key, const std::function<QString()> &job)
     m_problem.clear();
     emit changed();
     auto *watcher = new QFutureWatcher<QString>(this);
-    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher] {
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, key] {
         watcher->deleteLater();
         m_busy.clear();
         m_problem = watcher->result();
-        if (m_problem.isEmpty() || m_problem == "undo"_L1)
+        // Noctalia writes the colors by itself when its own list changes.
+        if (!isNative(key) && (m_problem.isEmpty() || m_problem == "undo"_L1))
             m_settle.start();
         read();
     });

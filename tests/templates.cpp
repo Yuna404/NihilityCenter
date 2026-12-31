@@ -116,6 +116,37 @@ private slots:
         QCOMPARE(Templates::remove(place, u"../../one"_s), u"write"_s);
         QVERIFY(QFileInfo::exists(home.filePath(u".config/one/themes/a.css"_s)));
     }
+    // The list of Noctalia is asked to the shell, and only one name of it changes.
+    void native()
+    {
+        QTemporaryDir home;
+        const QByteArray path = qgetenv("PATH");
+        qputenv("STORE", home.path().toUtf8());
+        qputenv("PATH", home.path().toUtf8() + ':' + path);
+        QVERIFY(!Templates::chosen()); // not there
+        QFile fake(home.filePath(u"noctalia"_s));
+        QVERIFY(fake.open(QIODevice::WriteOnly));
+        fake.write("#!/usr/bin/env bash\n[ ! -e \"$STORE/closed\" ] || { echo 'error: noctalia is not running' >&2; exit 1; }\nf=\"$STORE/$3\"\ncase $2 in\n"
+                   "config-get) [ -e \"$f\" ] || { echo \"error: path not found: $3\"; exit 1; }; cat \"$f\";;\nconfig-set) echo \"$4\" > \"$f\"; echo ok;;\nesac\n");
+        fake.close();
+        fake.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        QCOMPARE(Templates::chosen(), QStringList());
+        QCOMPARE(Templates::choose(u"gimp"_s, true), QString());
+        QCOMPARE(Templates::choose(u"steam"_s, true), QString());
+        QCOMPARE(Templates::choose(u"steam"_s, true), QString());
+        QCOMPARE(Templates::chosen(), QStringList({ u"gimp"_s, u"steam"_s }));
+        QCOMPARE(Templates::choose(u"gimp"_s, false), QString());
+        QCOMPARE(Templates::chosen(), QStringList { u"steam"_s });
+        // All turned off in its settings: only the new one starts.
+        QProcess::execute(u"noctalia"_s, { u"msg"_s, u"config-set"_s, u"theme.templates.enable_community_templates"_s, u"false"_s });
+        QCOMPARE(Templates::chosen(), QStringList());
+        QCOMPARE(Templates::choose(u"gimp"_s, true), QString());
+        QCOMPARE(Templates::chosen(), QStringList { u"gimp"_s });
+        QFile closed(home.filePath(u"closed"_s));
+        QVERIFY(closed.open(QIODevice::WriteOnly));
+        QCOMPARE(Templates::choose(u"steam"_s, true), u"closed"_s);
+        qputenv("PATH", path);
+    }
     // Every template of a folder, for real: HOME=/an/empty/one TEMPLATES=folder TEMPLATES_FOR=dms test-templates all
     void all()
     {

@@ -12,7 +12,7 @@
 
 class Store;
 
-// The pictures of the flakes and of the applications of nixpkgs that bring none: the logo of their README, two collections of icons,
+// The pictures of the flakes, of the templates and of the applications of nixpkgs that bring none: the logo of their README, two collections of icons,
 // the icon of their site, then the picture of their author. Each one is found once and kept.
 class Pictures : public QObject {
     Q_OBJECT
@@ -26,6 +26,8 @@ public:
     Q_INVOKABLE QString find(const QString &project, const QString &label, const QString &version, const QString &name, const QString &homepage);
     // The same for "nix:...". An installed one shows its own icon. Without "search", only what is already known.
     Q_INVOKABLE QString application(const QString &key, const QString &packageName, bool search);
+    // The same for an application that is only known by its names and its site.
+    Q_INVOKABLE QString product(const QString &key, const QStringList &names, const QString &homepage);
     // The homepages that "homepagesWanted" asked for.
     void answer(const QStringList &keys, const QVariantMap &details);
 
@@ -48,7 +50,7 @@ private:
     bool save(const QString &id, const QString &file, const QByteArray &data);
     void collections(const Task &task, const QStringList &names);
     void author(const Task &task, const QString &project);
-    void homepage(const Task &task, const QString &address, const QString &project);
+    void homepage(const Task &task, const QString &address, const QString &project, const QString &owner = {});
     void ask();
     void next(const Task &task);
     void get(const Task &task, const QUrl &url, const std::function<void(const QByteArray &, const QUrl &)> &done);

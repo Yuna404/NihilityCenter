@@ -9,6 +9,8 @@ TunePage {
     compositing: false
     ready: true
     Component.onCompleted: templates.load()
+    // It can have changed in the settings of the shell meanwhile.
+    Connections { target: Qt.application; enabled: templates.native; function onStateChanged() { if (Qt.application.state === Qt.ApplicationActive && templates.state === "ready") templates.load(); } }
 
     property string show: "here"
     readonly property string wanted: search.text.trim().toLowerCase()
@@ -23,6 +25,8 @@ TunePage {
         return [...new Set(names)].sort((one, other) => (one === "misc") - (other === "misc") || Tr.t("tplCat-" + one).localeCompare(Tr.t("tplCat-" + other)))
             .map(name => [name, rest.filter(app => (Tr.words["tplCat-" + app.category] ? app.category : "misc") === name)]);
     }
+    // Searched online only for the ones that come on screen without an icon.
+    function picture(app) { pictures.revision; return app.key ? pictures.product(app.key, app.names ?? [], app.site ?? "") : ""; }
     function look(key) { sheet.key = key; sheet.reading = false; sheet.open(); }
 
     component Note: Rectangle {
@@ -50,6 +54,10 @@ TunePage {
         required property var modelData
         readonly property bool possible: !["shell", "mine", "cannot"].includes(modelData.status)
         readonly property bool busy: templates.busy === modelData.key
+        readonly property bool near: { root.view.contentHeight; const y = mapToItem(root.view.contentItem, 0, 0).y - root.view.contentY; return y > -height && y < root.view.height + 200; }
+        property bool seen: false
+        onNearChanged: seen = seen || near
+        Component.onCompleted: seen = near
         width: parent.width
         height: 58
         text: modelData.name
@@ -57,7 +65,7 @@ TunePage {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         background: Rectangle { x: -10; width: parent.width + 20; radius: 11; color: line.hovered ? theme.colors.surfaceHover : "transparent"; border.width: line.visualFocus ? 2 : 0; border.color: theme.colors.accent; Behavior on color { ColorAnimation { duration: Motion.quick } } }
         contentItem: Item {
-            MenuIcon { id: picture; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; source: line.modelData.icon ?? ""; name: line.text; opacity: line.possible ? 1 : 0.5 }
+            MenuIcon { id: picture; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; source: line.modelData.icon ?? ""; name: line.text; other: line.seen && lacking ? root.picture(line.modelData) : ""; opacity: line.possible ? 1 : 0.5 }
             Column {
                 anchors { left: picture.right; leftMargin: 14; right: side.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                 spacing: 3
@@ -86,7 +94,6 @@ TunePage {
     Note { visible: templates.problem !== ""; text: templates.problem ? Tr.t("tplProblem-" + templates.problem) : "" }
     Note { visible: templates.waits; good: true; text: Tr.t("tplWaits") }
     Note { visible: templates.state === "offline"; text: Tr.t("tplOffline"); PushButton { kind: "soft"; text: Tr.t("tplAgain"); onClicked: templates.load() } }
-    Note { visible: templates.elsewhere; good: true; title: Tr.t("tplElsewhere"); text: Tr.t("tplElsewhereText"); PushButton { text: Tr.t("tplElsewhereOpen"); onClicked: templates.openShellSettings() } }
 
     Row {
         visible: templates.apps.length > 0
@@ -110,6 +117,7 @@ TunePage {
         }
     }
     Text { visible: templates.apps.length > 0 && root.ones.length === 0 && root.groups.every(group => group[1].length === 0); text: Tr.t(root.wanted ? "tplNothing" : "tplNone"); color: theme.quiet; font.pixelSize: 14 }
+    Note { visible: templates.native && templates.apps.length > 0; good: true; title: Tr.t("tplNative"); text: Tr.t("tplNativeText"); PushButton { kind: "soft"; text: Tr.t("tplNativeOpen"); onClicked: templates.openShellSettings() } }
 
     // One template: what it does before it is turned on, then what is left to do.
     Sheet {
@@ -136,7 +144,7 @@ TunePage {
                     Row {
                         width: parent.width
                         spacing: 14
-                        MenuIcon { width: 44; height: 44; source: sheet.one.icon ?? ""; name: sheet.one.name ?? "" }
+                        MenuIcon { width: 44; height: 44; source: sheet.one.icon ?? ""; name: sheet.one.name ?? ""; other: lacking ? root.picture(sheet.one) : "" }
                         Column {
                             width: parent.width - 58
                             anchors.verticalCenter: parent.verticalCenter
@@ -152,7 +160,7 @@ TunePage {
                         title: Tr.t("tplRuns")
                         text: Tr.t("tplRunsText") + (sheet.one.undo ? "" : " " + Tr.t("tplNoUndo"))
                     }
-                    Text { visible: sheet.possible && !sheet.one.on; width: parent.width; text: (sheet.one.scripts ? "" : Tr.t("tplSafe") + " ") + Tr.t("tplKept"); color: theme.colors.textMuted; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                    Text { visible: sheet.possible && !sheet.one.on; width: parent.width; text: (sheet.one.scripts ? "" : Tr.t("tplSafe") + " ") + Tr.t(sheet.one.native ? "tplReplaced" : "tplKept"); color: theme.colors.textMuted; font.pixelSize: 13; wrapMode: Text.WordWrap }
                     Text { visible: sheet.possible && !!sheet.one.missing; width: parent.width; text: Tr.t("tplMissing").arg(sheet.one.missing ?? ""); color: theme.colors.warning; font.pixelSize: 13; wrapMode: Text.WordWrap }
                     PushButton { visible: sheet.one.scripts === true; kind: "soft"; text: Tr.t(sheet.reading ? "tplHideScript" : "tplReadScript"); onClicked: sheet.reading = !sheet.reading }
                     Rectangle {

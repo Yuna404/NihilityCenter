@@ -199,6 +199,34 @@ QString Pictures::application(const QString &key, const QString &packageName, bo
     return {};
 }
 
+QString Pictures::product(const QString &key, const QStringList &names, const QString &homepage)
+{
+    // With the site: another one can have a better picture.
+    const QString id = u"product:"_s + key + u'#' + homepage;
+    const QString file = m_folder + QString::fromLatin1(QCryptographicHash::hash(id.toUtf8(), QCryptographicHash::Sha1).toHex());
+    if (const QString found = kept(id, file); !found.isNull())
+        return found;
+    m_known[id] = u""_s;
+    QStringList plain;
+    for (const QString &name : names)
+        plain << spellings(name);
+    plain.removeDuplicates();
+    auto task = std::make_shared<Search>();
+    task->id = id;
+    task->file = file;
+    task->steps << [this, task = std::weak_ptr(task), plain] { collections(task.lock(), plain); } << [this, task = std::weak_ptr(task), names] {
+        // The names of Flathub are written with their capitals there.
+        static const QRegularExpression safe(u"^[A-Za-z0-9][A-Za-z0-9._-]*$"_s);
+        for (const QString &name : names)
+            if (name.contains(safe))
+                task.lock()->links << QUrl(u"https://raw.githubusercontent.com/PapirusDevelopmentTeam/papirus-icon-theme/master/Papirus/64x64/apps/"_s + name + u".svg"_s);
+        next(task.lock());
+    };
+    this->homepage(task, homepage, {}, key.section(u'-', 1));
+    QMetaObject::invokeMethod(this, [this, task] { next(task); }, Qt::QueuedConnection);
+    return {};
+}
+
 // The icon of its menu entry, in its own folder of the Nix store.
 QString Pictures::installed(const QString &packageName) const
 {
@@ -281,13 +309,16 @@ void Pictures::author(const Task &task, const QString &project)
 }
 
 // A site that is a project: another README and another author, when "project" only packages it.
-void Pictures::homepage(const Task &task, const QString &homepage, const QString &project)
+// With "owner", the picture of the author only counts for an account that has this name: the others show a person.
+void Pictures::homepage(const Task &task, const QString &homepage, const QString &project, const QString &owner)
 {
     const QUrl address(homepage);
     const QString other = Forge::project(Flakes::address(homepage).section(u'?', 0, 0).section(u'/', 0, 1));
     if (!other.isEmpty()) {
         if (other.compare(project, Qt::CaseInsensitive) != 0)
-            task->steps << [this, task = std::weak_ptr(task), other] { readme(task.lock(), other, u"HEAD"_s); } << [this, task = std::weak_ptr(task), other] { author(task.lock(), other); };
+            task->steps << [this, task = std::weak_ptr(task), other] { readme(task.lock(), other, u"HEAD"_s); };
+        if (other.compare(project, Qt::CaseInsensitive) != 0 && Forge::path(other).section(u'/', 0, 0).contains(owner, Qt::CaseInsensitive))
+            task->steps << [this, task = std::weak_ptr(task), other] { author(task.lock(), other); };
     } else if (allowed(address)) {
         task->steps << [this, task = std::weak_ptr(task), address] { site(task.lock(), address); };
     }

@@ -5,6 +5,8 @@ Item {
     id: root
     property string source // a name of the icon theme, or a file
     property string name
+    property string other // the address of a picture, when the icon theme has none
+    readonly property bool lacking: picture.status === Image.Null || picture.status === Image.Error
     implicitWidth: 32
     implicitHeight: 32
     Image {
@@ -15,8 +17,18 @@ Item {
         fillMode: Image.PreserveAspectFit
         mipmap: true
     }
-    Rectangle {
+    Image {
+        id: spare
         visible: picture.status !== Image.Ready
+        anchors.fill: parent
+        source: visible ? root.other : ""
+        sourceSize: Qt.size(128, 128)
+        fillMode: Image.PreserveAspectFit
+        asynchronous: true
+        mipmap: true
+    }
+    Rectangle {
+        visible: picture.status !== Image.Ready && spare.status !== Image.Ready
         anchors.fill: parent
         radius: width * 0.28
         color: theme.colors.accentSoft

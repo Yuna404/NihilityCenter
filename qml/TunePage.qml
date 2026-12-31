@@ -9,6 +9,7 @@ Item {
     property string text
     property alias actions: buttons.data // on the right of the title
     default property alias content: content.data
+    property alias view: page
     property bool ready: compositor.ready
     property bool compositing: true // false for a page that is not about the compositor
 

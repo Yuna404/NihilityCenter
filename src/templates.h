@@ -7,7 +7,9 @@
 #include <QTimer>
 #include <QVariant>
 
+#include <algorithm>
 #include <functional>
+#include <optional>
 
 // The applications that can follow the colors of the wallpaper. The list comes from the projects of data/templates.json.
 // A template that is on has its own folder and its own file beside the ones of the person, that are never changed:
@@ -16,14 +18,24 @@ class Templates : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString shell READ shell CONSTANT) // "dms", "noctalia" or nothing
     Q_PROPERTY(QString state READ state NOTIFY changed) // "", "loading", "ready" or "offline"
-    // "key", "name", "icon", "category", "on", "here", "status", "scripts", "stale", "missing"
+    // "key", "name", "icon", "category", "on", "here", "status", "scripts", "stale", "missing", "native", "names", "site"
     Q_PROPERTY(QVariantList apps READ apps NOTIFY changed)
     Q_PROPERTY(QString busy READ busy NOTIFY changed) // the key of the one that changes
-    // "", "locked", "refused", "write" or "undo"
+    // "", "locked", "refused", "write", "undo" or "closed"
     Q_PROPERTY(QString problem READ problem NOTIFY changed)
     Q_PROPERTY(bool waits READ waits NOTIFY changed) // the colors only come with the next wallpaper
-    // The list of Noctalia already has these templates.
-    Q_PROPERTY(bool elsewhere READ elsewhere CONSTANT)
+    // This shell has some of these templates itself: they are turned on in its own settings, so both always say the same.
+    Q_PROPERTY(bool native READ native CONSTANT)
+
+    struct Source {
+        QString id;
+        QString project;
+        QString commit;
+        bool native = false;
+        QHash<QString, QString> looks = {}; // where the picture of an application is: a name of icon, or a site
+        QString folder() const;
+        bool ready() const;
+    };
 
 public:
     explicit Templates(QObject *parent = nullptr);
@@ -34,7 +46,7 @@ public:
     QString busy() const { return m_busy; }
     QString problem() const { return m_problem; }
     bool waits() const { return m_waits; }
-    bool elsewhere() const { return m_elsewhere; }
+    bool native() const { return std::ranges::any_of(m_sources, &Source::native); }
 
     Q_INVOKABLE void load(); // when the page opens
     Q_INVOKABLE void turnOn(const QString &key);
@@ -56,24 +68,22 @@ public:
     static Place place(const QString &shell);
     static QString put(const Place &place, const QString &key, const TemplateFile::App &app);
     static QString remove(const Place &place, const QString &key);
+    // The community templates that are on in Noctalia, asked to the shell itself. Nothing when it does not answer.
+    static std::optional<QStringList> chosen();
+    static QString choose(const QString &id, bool on);
 
 signals:
     void changed();
 
 private:
-    struct Source {
-        QString id;
-        QString project;
-        QString commit;
-        QString folder() const;
-        bool ready() const;
-    };
     struct Known {
         QHash<QString, TemplateFile::App> apps;
         QVariantList list;
+        bool closed = false; // the shell did not answer
     };
 
     static QString running();
+    bool isNative(const QString &key) const;
     static Known look(const QList<Source> &sources, const Place &place);
     void fetch();
     void unpack(const Source &source, const QByteArray &archive);
@@ -85,7 +95,6 @@ private:
     Place m_place;
     QList<Source> m_sources;
     QList<Source> m_missing;
-    bool m_elsewhere = false;
     bool m_offline = false;
     QString m_state;
     QString m_busy;

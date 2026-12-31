@@ -102,8 +102,8 @@ This category has the name of the compositor that is running, and shows only wha
 
 The *Matugen* page of Nihility Customisation, shown with DankMaterialShell or Noctalia. A template gives an application the colors of the wallpaper.
 
-- The templates come from the repositories in `data/templates.json`, downloaded when the page is opened. Nothing of them is in this repository. To add one, add an entry: `id`, `project` (GitHub), `commit` (without it, the newest is used) and `shells` (without it, both). They have the format of Noctalia: a folder for each application, with a `template.toml`.
-- With DankMaterialShell, templates are converted for matugen and get their own file in `~/.config/matugen/dms/configs/`. With Noctalia, the file is `~/.config/noctalia/nihility-*.toml`. Your own `config.toml` is never touched. Noctalia has the community templates in its own settings, so they are not repeated: a button opens them.
+- The templates come from the repositories in `data/templates.json`, downloaded when the page is opened. Nothing of them is in this repository. To add one, add an entry: `id`, `project` (GitHub), `commit` (without it, the newest is used) `native` (a shell that already has these templates itself) and `looks` (for an application without an icon: a name of icon, or its site). They have the format of Noctalia: a folder for each application, with a `template.toml`.
+- With DankMaterialShell, templates are converted for matugen and get their own file in `~/.config/matugen/dms/configs/`. With Noctalia, the file is `~/.config/noctalia/nihility-*.toml`. Your own `config.toml` is never touched. Noctalia has the community templates itself: the page changes `theme.templates.community_ids` with `noctalia msg config-set`, the same list as in its settings, so nothing is applied twice.
 - matugen tries a template alone before it is turned on: one with an error would stop all the others.
 - Some templates run a script of their author at each change of colors. The page says so first, and shows the script.
 - A replaced file is kept, and comes back when the template is turned off. What a script changed in an application stays.
