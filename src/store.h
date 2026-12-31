@@ -1,7 +1,9 @@
 #pragma once
 
+#include "changelock.h"
 #include "nixlog.h"
 
+#include <QFileSystemWatcher>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
@@ -27,6 +29,7 @@ struct Setup {
     QString sessions; // the file with the login screen and the desktops of the system: "login sddm", "desktop niri"
     QStringList missing; // the ones of data/services.json that this NixOS does not have
     QStringList options; // the packages that NixOS turns on by itself, always with its own version
+    QString config; // the file all this comes from
     bool flathubReady() const { return flathub == QLatin1String("ready"); }
     bool valid() const { return !flake.isEmpty() && !host.isEmpty() && !file.isEmpty(); }
 };
@@ -84,6 +87,10 @@ public:
     bool updating() const { return m_task == QLatin1String("update") || m_task == QLatin1String("goback"); }
     // The configuration as it is, with what was edited by hand.
     bool rebuilding() const { return m_task == QLatin1String("rebuild"); }
+    // For a copy of the configuration: the other applications wait meanwhile. False when one of them is changing it.
+    bool hold();
+    void letGo();
+    bool occupied(); // by one of them
     QVariantMap progress() const { return m_progress; }
     bool canGoBack() const;
     QString flake() const { return m_setup.flake; }
@@ -190,6 +197,8 @@ public:
     static QString copiesFolder();
 
 signals:
+    // Another application of the family changed the list or the system.
+    void elsewhere();
     void changed();
     void stateChanged();
     void logChanged();
@@ -240,8 +249,15 @@ private:
     void finish(const QString &state, const QString &problem = {});
     void setState(const QString &state, const QString &problem = {});
 
+    bool begin();
+    void repair();
+    void announce() const;
+
     Setup m_setup;
     const Channels *m_channels;
+    ChangeLock m_lock;
+    ChangeLock m_copyLock;
+    QFileSystemWatcher m_watcher;
     QSet<QString> m_installed;
     QSet<QString> m_add;
     QSet<QString> m_remove;

@@ -43,6 +43,7 @@ public:
     QString subject() const { return m_subject; }
     // From 0 to 1, negative when the size is unknown.
     double progress() const { return m_progress; }
+    bool unsaved() const { return m_unsaved; }
     bool busy() const { return m_state == QLatin1String("downloading") || m_state == QLatin1String("installing"); }
 
     // Deletes what an interrupted installation left, and reads the installed applications.

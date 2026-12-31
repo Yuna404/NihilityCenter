@@ -1,13 +1,25 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
+// The window of every application of the family: app.id says which one, and so its pages.
 ApplicationWindow {
     id: window
+
+    readonly property bool inStore: app.id === "nihility-store"
+    readonly property bool inCustomisation: app.id === "nihility-customisation"
+    // The pages of the menu, with their picture. The first one opens with the window.
+    readonly property var pagesHere: ({
+        "nihility-store": [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["appimages", "package"], ["installed", "check"]],
+        "nihility-center": [["overview", "computer"]].concat(updates.available ? [["updates", "sync"]] : [], [["backup", "backup"], ["storage", "disk"]]),
+        "nihility-customisation": !compositor.available ? [] : [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["more", "settings"]])
+    })[app.id]
+    readonly property var systemPages: inStore ? [["services", "power"], ["desktops", "desktop"]] : []
+    function has(name) { return pagesHere.concat(systemPages).some(entry => entry[0] === name); }
 
     // NihilityOS changes its version: the menu waits, and the window opens again on that page.
     readonly property bool updating: store.task === "update" || store.task === "goback"
     readonly property bool held: updating && ["building", "activating", "password", "cancelling"].includes(store.state)
-    property string page: store.task === "update" || store.task === "goback" ? "updates" : "discover"
+    property string page: updating && has("updates") ? "updates" : has(app.page) ? app.page : pagesHere[0]?.[0] ?? ""
     property string opened: ""
     property string wantedService: ""
     readonly property string query: search.text.trim()
@@ -19,10 +31,11 @@ ApplicationWindow {
     minimumWidth: 760
     minimumHeight: 520
     visible: true
-    title: "Nihility Center"
+    title: app.name
     color: "transparent"
     onClosing: close => { close.accepted = false; app.closeWindow(); }
-    Component.onCompleted: appimages.restoreAll()
+    Component.onCompleted: if (inStore) appimages.restoreAll()
+    Connections { target: app; function onPageAsked(page) { if (window.has(page) && !window.held) window.go(page); } }
 
     // The second argument only makes the answer follow the changes of the list.
     function statusOf(item, revision) {
@@ -60,7 +73,7 @@ ApplicationWindow {
         page = name;
     }
 
-    Shortcut { sequences: [StandardKey.Find]; enabled: !wizard.needed; onActivated: search.forceActiveFocus() }
+    Shortcut { sequences: [StandardKey.Find]; enabled: window.inStore && !wizard.needed; onActivated: search.forceActiveFocus() }
     Shortcut { sequence: "Escape"; enabled: store.state === "idle"; onActivated: window.opened ? window.opened = "" : search.clear() }
     Shortcut { sequences: [StandardKey.Close]; onActivated: app.closeWindow() }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: app.quit() }
@@ -71,6 +84,7 @@ ApplicationWindow {
         property string name
         property string label: Tr.t("section-" + name)
         property var pages: []
+        property var links: [] // to the other applications
         readonly property bool folded: theme.folded.includes(name)
         readonly property bool current: window.query === "" && pages.some(entry => entry[0] === window.page)
 
@@ -131,6 +145,30 @@ ApplicationWindow {
                 Repeater {
                     model: section.pages
                     NavItem { required property var modelData; page: modelData[0]; symbol: modelData[1] }
+                }
+                Repeater {
+                    model: section.links
+                    AbstractButton {
+                        id: link
+                        required property var modelData
+                        width: parent.width
+                        height: 42
+                        text: modelData.name
+                        onClicked: app.openOther(modelData.id)
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        background: Rectangle {
+                            radius: 11
+                            color: link.hovered ? theme.colors.surface : "transparent"
+                            border.width: link.visualFocus ? 2 : 0
+                            border.color: theme.colors.accent
+                            Behavior on color { ColorAnimation { duration: Motion.quick } }
+                            Ripple { control: link; radius: parent.radius }
+                        }
+                        contentItem: Item {
+                            Image { x: 9; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; source: link.modelData.logo; sourceSize: Qt.size(52, 52) }
+                            Text { x: 44; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: link.text; color: theme.quiet; font.pixelSize: 14; font.weight: Font.Medium }
+                        }
+                    }
                 }
             }
         }
@@ -196,12 +234,13 @@ ApplicationWindow {
                 x: 18
                 y: 22
                 spacing: 12
-                Image { width: 36; height: 36; source: "data/nihility-center.svg"; sourceSize: Qt.size(72, 72) }
+                Image { width: 36; height: 36; source: app.logo; sourceSize: Qt.size(72, 72) }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    Text { text: "Nihility Center"; color: theme.colors.text; font.pixelSize: 16; font.weight: Font.Bold }
-                    ChannelPicker { current: channels.active; onPicked: channel => channels.choose(channel) }
+                    Text { width: Math.min(implicitWidth, sidebar.width - 78); text: app.name; color: theme.colors.text; font.pixelSize: 16; font.weight: Font.Bold; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12 }
+                    ChannelPicker { visible: window.inStore; current: channels.active; onPicked: channel => channels.choose(channel) }
+                    Text { visible: !window.inStore && text !== ""; text: window.inCustomisation ? compositor.name : Tr.t("centerSubtitle"); color: theme.quiet; font.pixelSize: 12 }
                 }
             }
             Flickable {
@@ -213,16 +252,17 @@ ApplicationWindow {
                     id: menu
                     width: parent.width
                     spacing: 14
-                    Section { name: "apps"; pages: [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["services", "power"], ["appimages", "package"], ["installed", "check"]] }
-                    Section { name: "maintenance"; pages: (updates.available ? [["updates", "sync"]] : []).concat([["backup", "backup"], ["storage", "disk"]]) }
-                    Section {
-                        visible: compositor.available
-                        name: "compositor"
-                        label: compositor.name
-                        pages: [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["more", "settings"]])
+                    Column {
+                        width: parent.width
+                        spacing: 4
+                        Repeater { model: window.pagesHere; NavItem { required property var modelData; page: modelData[0]; symbol: modelData[1] } }
                     }
-                    // Always the last one: new categories go above.
-                    Section { name: "system"; pages: [["desktops", "desktop"], ["overview", "computer"]] }
+                    Section { visible: window.inStore; name: "system"; pages: window.systemPages }
+                    // Always the last one.
+                    Section {
+                        name: "others"
+                        links: app.others.filter(other => other.id !== "nihility-customisation" || compositor.available)
+                    }
                 }
             }
             Column {
@@ -243,7 +283,9 @@ ApplicationWindow {
             TextField {
                 id: search
                 width: Math.min(520, rebuild.x - 14)
-                height: 42
+                // The line keeps its height in Nihility Center, for the button on the right.
+                height: window.inCustomisation ? 0 : 42
+                visible: window.inStore
                 enabled: !window.held
                 leftPadding: 44
                 rightPadding: 40
@@ -278,6 +320,7 @@ ApplicationWindow {
                 id: rebuild
                 readonly property bool small: main.width < 620
                 anchors { right: parent.right; rightMargin: 12; verticalCenter: search.verticalCenter }
+                visible: !window.inCustomisation
                 kind: "soft"
                 implicitHeight: 42
                 enabled: store.configured && store.state === "idle"
@@ -307,7 +350,7 @@ ApplicationWindow {
 
             Item {
                 id: body
-                anchors { top: notice.bottom; topMargin: 20; left: parent.left; right: parent.right; bottom: parent.bottom }
+                anchors { top: notice.bottom; topMargin: window.inCustomisation ? 0 : 20; left: parent.left; right: parent.right; bottom: parent.bottom }
 
                 Loader {
                     id: pages
@@ -321,7 +364,7 @@ ApplicationWindow {
                     Entrance { id: comeBack; page: pages; dx: -18 }
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
-                    active: window.ready || (["updates", "backup", "storage", "services", "desktops", "screens", "rules", "startup", "shortcuts"].concat(window.tuned).includes(window.page) && window.query === "")
+                    active: window.page !== "" && (!window.inStore || window.ready || (["services", "desktops"].includes(window.page) && window.query === ""))
                     sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
                 }
                 Details {
@@ -335,7 +378,8 @@ ApplicationWindow {
                     onClosed: window.opened = ""
                     onServiceAsked: id => window.openService(id)
                 }
-                Message { visible: !pages.active; title: Tr.t(catalog.error ? "error-" + catalog.error : "loading"); text: catalog.error ? "" : Tr.t("loadingFirst") }
+                Message { visible: !pages.active && window.page !== ""; title: Tr.t(catalog.error ? "error-" + catalog.error : "loading"); text: catalog.error ? "" : Tr.t("loadingFirst") }
+                Message { visible: window.page === ""; icon: "screens"; title: Tr.t("noCompositor"); text: Tr.t("noCompositorText") }
             }
         }
 

@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Nihility Center
-Comment=Manage NihilityOS and its applications
-Comment[fr]=Gérer NihilityOS et ses applications
+Comment=Updates, backups and disk space of the system
+Comment[fr]=Mises à jour, sauvegardes et stockage du système
 Exec=nihility-center
 Icon=nihility-center
-Categories=System;Settings;PackageManager;
-Keywords=store;settings;package;software;flatpak;flathub;nixpkgs;
+Categories=System;Settings;
+Keywords=nihility;update;backup;storage;settings;
 StartupNotify=true

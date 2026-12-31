@@ -11,6 +11,7 @@
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QSysInfo>
+#include <QTimer>
 
 using namespace Qt::StringLiterals;
 
@@ -164,10 +165,16 @@ void AppImages::reload()
     emit changed();
 }
 
-// During a rebuild the list must not move, so it is written just after.
+// During a rebuild, of this application or another one, the list must not move: it is written just after.
 void AppImages::record()
 {
-    m_unsaved = m_store->busy();
+    const bool occupied = m_store->occupied();
+    m_unsaved = m_store->busy() || occupied;
+    if (occupied)
+        QTimer::singleShot(3000, this, [this] {
+            if (m_unsaved)
+                record();
+        });
     if (m_unsaved)
         return;
     QJsonArray list;

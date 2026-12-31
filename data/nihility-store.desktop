@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nihility Store
+Comment=Install applications, flakes, services and desktops
+Comment[fr]=Installer des applis, des flakes, des services et des bureaux
+Exec=nihility-store
+Icon=nihility-store
+Categories=System;PackageManager;
+Keywords=nihility;store;package;software;flatpak;flathub;nixpkgs;flake;appimage;
+StartupNotify=true

@@ -70,7 +70,7 @@ Rectangle {
 
             Text {
                 width: parent.width
-                text: root.problem === "half" ? Tr.t(root.kind + "half") : root.task ? Tr.pick(root.kind, root.step) : Tr.t(root.step)
+                text: root.problem === "elsewhere" ? Tr.t("elsewhere") : root.problem === "half" ? Tr.t(root.kind + "half") : root.task ? Tr.pick(root.kind, root.step) : Tr.t(root.step)
                 color: root.step === "failed" ? theme.colors.danger : theme.colors.text
                 font.pixelSize: 21
                 font.weight: Font.Bold

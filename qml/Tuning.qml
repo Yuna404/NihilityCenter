@@ -39,7 +39,7 @@ TunePage {
             PushButton {
                 text: Tr.t("cmpYes")
                 onClicked: {
-                    compositor.addRule("nihility-center", "", { blur: true });
+                    compositor.blurUs();
                     // Nothing can be seen behind a solid window.
                     if (theme.transparency < 0.05) {
                         theme.transparency = 0.25;

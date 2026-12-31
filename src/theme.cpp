@@ -45,15 +45,7 @@ Theme::Theme(QObject *parent)
     : QObject(parent)
     , m_folder(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/nihility-center"_s)
 {
-    const QSettings settings(m_folder + u"/settings.ini"_s, QSettings::IniFormat);
-    m_choice = settings.value("theme").toString();
-    m_language = settings.value("language").toString();
-    if (m_language != "fr"_L1 && m_language != "en"_L1)
-        m_language.clear();
-    m_folded = settings.value("folded").toStringList();
-    m_hidden = settings.value("hidden").toStringList();
-    m_transparency = std::clamp(settings.value("transparency").toDouble(), 0.0, maxTransparency());
-    useLanguage();
+    readSettings();
 
     QDir().mkpath(m_folder);
     m_watcher.addPath(m_folder);
@@ -61,9 +53,40 @@ Theme::Theme(QObject *parent)
     m_settle.setInterval(150);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_settle, qOverload<>(&QTimer::start));
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_settle, qOverload<>(&QTimer::start));
-    connect(&m_settle, &QTimer::timeout, this, &Theme::load);
+    connect(&m_settle, &QTimer::timeout, this, [this] {
+        readSettings();
+        load();
+    });
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Theme::load);
     load();
+}
+
+// Again when the file changes: another application of the family can write it.
+void Theme::readSettings()
+{
+    const QSettings settings(m_folder + u"/settings.ini"_s, QSettings::IniFormat);
+    m_choice = settings.value("theme").toString();
+    if (const QStringList folded = settings.value("folded").toStringList(); folded != m_folded) {
+        m_folded = folded;
+        emit foldedChanged();
+    }
+    if (const QStringList hidden = settings.value("hidden").toStringList(); hidden != m_hidden) {
+        m_hidden = hidden;
+        emit hiddenChanged();
+    }
+    if (const double transparency = std::clamp(settings.value("transparency").toDouble(), 0.0, maxTransparency()); transparency != m_transparency) {
+        m_transparency = transparency;
+        emit transparencyChanged();
+        emit quietChanged();
+    }
+    QString language = settings.value("language").toString();
+    if (language != "fr"_L1 && language != "en"_L1)
+        language.clear();
+    if (language != m_language) {
+        m_language = language;
+        useLanguage();
+        emit languageChanged();
+    }
 }
 
 // Without a choice, matugen is used as soon as it writes its file.

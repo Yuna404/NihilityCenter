@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nihility Customisation
+Comment=Settings of Niri and Umbriel
+Comment[fr]=Réglages de Niri et Umbriel
+Exec=nihility-customisation
+Icon=nihility-customisation
+Categories=Settings;DesktopSettings;
+Keywords=nihility;niri;umbriel;compositor;shortcuts;screens;blur;
+StartupNotify=true

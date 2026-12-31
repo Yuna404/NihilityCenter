@@ -1,5 +1,5 @@
 {
-  description = "Nihility Center, manages NihilityOS and any NixOS from one window";
+  description = "Nihility Store, Center and Customisation, manage NihilityOS and any NixOS without a terminal";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

@@ -53,8 +53,16 @@ stdenv.mkDerivation {
     "--suffix PATH : ${lib.makeBinPath [ desktop-file-utils ]}"
   ];
 
+  # The rest of the family is the same program, started under another name: after the wrapper, not around it.
+  postFixup = ''
+    for name in "$out"/share/applications/nihility-*.desktop; do
+      name=$(basename "$name" .desktop)
+      [ "$name" = nihility-center ] || ln -sf nihility-center "$out/bin/$name"
+    done
+  '';
+
   meta = {
-    description = "Manages NihilityOS and any NixOS from one window";
+    description = "Manages NihilityOS and any NixOS without a terminal";
     mainProgram = "nihility-center";
     license = lib.licenses.gpl3Plus;
     platforms = lib.platforms.linux;

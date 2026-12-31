@@ -1,0 +1,152 @@
+#include "../src/store.h"
+
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <csignal>
+
+using namespace Qt::StringLiterals;
+
+// Two applications of the family are two processes. The other one is this program, started with the name of a package to add.
+static Setup setup()
+{
+    const QString folder = qEnvironmentVariable("TEST_FLAKE");
+    Setup setup;
+    setup.flake = folder;
+    setup.host = u"pc"_s;
+    setup.file = folder + u"/nihility-center.json"_s;
+    return setup;
+}
+
+class LockTest : public QObject {
+    Q_OBJECT
+
+    QTemporaryDir m_folder;
+
+    QString path(const QString &name) const { return m_folder.filePath(name); }
+    void write(const QString &name, const QByteArray &text, bool program = false)
+    {
+        QFile file(path(name));
+        QVERIFY(file.open(QIODevice::WriteOnly) && file.write(text) == text.size());
+        if (program)
+            file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    }
+    QStringList list() const
+    {
+        QFile file(path(u"flake/nihility-center.json"_s));
+        return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll())["nixpkgs"_L1].toVariant().toStringList() : QStringList();
+    }
+    // Waits until the other one builds, its list is written then.
+    void startOther(QProcess &other)
+    {
+        other.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+        other.start(QCoreApplication::applicationFilePath(), { u"add"_s, u"htop"_s });
+        QTRY_VERIFY(list().contains(u"htop"_s));
+        QTRY_VERIFY(QFile::exists(path(u"building"_s)));
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(QDir(m_folder.path()).mkpath(u"flake"_s) && QDir(m_folder.path()).mkpath(u"bin"_s));
+        // A build lasts as long as the file "wait" is there.
+        write(u"bin/nix"_s, "#!/bin/sh\ntouch \"$TEST_FOLDER/building\"\nwhile [ -e \"$TEST_FOLDER/wait\" ]; do sleep 0.05; done\necho /nix/store/fake\n", true);
+        write(u"bin/pkexec"_s, "#!/bin/sh\necho 'nihility-center-activate: start'\n", true);
+        qputenv("TEST_FOLDER", m_folder.path().toLocal8Bit());
+        qputenv("TEST_FLAKE", path(u"flake"_s).toLocal8Bit());
+        qputenv("XDG_STATE_HOME", path(u"state"_s).toLocal8Bit());
+        qputenv("PATH", path(u"bin"_s).toLocal8Bit() + ':' + qgetenv("PATH"));
+    }
+    void init()
+    {
+        write(u"flake/nihility-center.json"_s, R"({ "nixpkgs": ["vlc"], "flathub": [] })");
+        write(u"wait"_s, {});
+        QFile::remove(path(u"building"_s));
+    }
+
+    // The second one starts and tries a change during the build of the first: nothing moves, and nothing is lost after.
+    void waits()
+    {
+        QProcess other;
+        startOther(other);
+        Store store(setup());
+        QSignalSpy elsewhere(&store, &Store::elsewhere);
+        store.recover();
+        QVERIFY(list().contains(u"htop"_s)); // not taken for a crash
+        store.toggle(u"nix:gimp"_s);
+        store.apply();
+        QCOMPARE(store.problem(), u"elsewhere"_s);
+        QCOMPARE(store.pendingCount(), 1);
+        QVERIFY(store.occupied());
+        QVERIFY(!store.hold());
+        QVERIFY(!store.setExtra(u"appimages"_s, { u"x"_s }));
+        store.acknowledge();
+        store.rebuild();
+        QCOMPARE(store.state(), u"idle"_s); // a change waits: refused as always
+        QCOMPARE(list(), QStringList({ u"htop"_s, u"vlc"_s }));
+
+        QFile::remove(path(u"wait"_s));
+        QVERIFY(other.waitForFinished());
+        QCOMPARE(other.exitCode(), 0);
+        QTRY_VERIFY(!elsewhere.isEmpty());
+        store.apply();
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QCOMPARE(list(), QStringList({ u"gimp"_s, u"htop"_s, u"vlc"_s }));
+    }
+
+    // The first one is killed during its build: its half change goes away before the next one.
+    void crash()
+    {
+        Store store(setup());
+        store.recover();
+        QProcess other;
+        startOther(other);
+        ::kill(other.processId(), SIGKILL);
+        other.waitForFinished();
+        QFile::remove(path(u"wait"_s));
+        QVERIFY(list().contains(u"htop"_s));
+        store.toggle(u"nix:gimp"_s);
+        store.apply();
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QCOMPARE(list(), QStringList({ u"gimp"_s, u"vlc"_s }));
+    }
+
+    // A backup copies the configuration: nobody changes it meanwhile, not even its own application.
+    void copy()
+    {
+        QFile::remove(path(u"wait"_s));
+        Store store(setup());
+        store.recover();
+        QVERIFY(store.hold());
+        store.toggle(u"nix:gimp"_s);
+        store.apply();
+        QCOMPARE(store.problem(), u"elsewhere"_s);
+        store.letGo();
+        store.acknowledge();
+        store.apply();
+        QTRY_COMPARE(store.state(), u"done"_s);
+    }
+};
+
+int main(int argc, char *argv[])
+{
+    QCoreApplication app(argc, argv);
+    app.setApplicationName(u"nihility-center"_s);
+    if (argc == 3 && qstrcmp(argv[1], "add") == 0) {
+        Store store(setup());
+        store.recover();
+        store.toggle(u"nix:"_s + QString::fromLocal8Bit(argv[2]));
+        QObject::connect(&store, &Store::stateChanged, &app, [&] {
+            if (!store.busy())
+                QMetaObject::invokeMethod(&app, [&] { app.exit(store.state() == "done"_L1 ? 0 : 1); }, Qt::QueuedConnection);
+        });
+        store.apply();
+        return app.exec();
+    }
+    LockTest test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "lock.moc"

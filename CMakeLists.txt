@@ -14,7 +14,7 @@ qt_add_executable(nihility-center
   src/app.cpp src/app.h
   src/catalog.cpp src/catalog.h
   src/channels.cpp src/channels.h
-  src/store.cpp src/store.h
+  src/store.cpp src/store.h src/changelock.h src/suite.h
   src/nixlog.cpp src/nixlog.h
   src/backups.cpp src/backups.h
   src/appimages.cpp src/appimages.h
@@ -39,6 +39,7 @@ qt_add_executable(nihility-center
 target_compile_definitions(nihility-center PRIVATE NIHILITY_CENTER_VERSION="${PROJECT_VERSION}" NIHILITY_CENTER_ADDRESS="${NIHILITY_CENTER_ADDRESS}")
 
 file(GLOB QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} qml/*.qml)
+file(GLOB APP_ICONS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} data/nihility-*-app.svg)
 file(GLOB LOGOS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} data/desktops/*.svg)
 foreach(file ${QML_FILES})
   get_filename_component(name ${file} NAME)
@@ -47,12 +48,20 @@ endforeach()
 
 set_source_files_properties(qml/Tr.qml qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
-qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/matches.json data/services.json data/options.nix data/nihility-center.svg data/acheron.png ${LOGOS})
+qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/matches.json data/services.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS})
 target_link_libraries(nihility-center PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
 
 include(GNUInstallDirs)
 install(TARGETS nihility-center RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/nihility-center.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
+# The rest of the family is the same program under other names, see src/suite.h.
+foreach(member nihility-store nihility-customisation)
+  add_custom_command(TARGET nihility-center POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink nihility-center ${member})
+  install(CODE "file(CREATE_LINK nihility-center \"\$ENV{DESTDIR}${CMAKE_INSTALL_FULL_BINDIR}/${member}\" SYMBOLIC)")
+  install(FILES data/${member}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+  install(FILES data/${member}-app.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME ${member}.svg)
+endforeach()
 # The launcher icon has its own tile. The app and the tray keep data/nihility-center.svg.
 install(FILES data/nihility-center-app.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME nihility-center.svg)
 install(FILES data/nihility-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps)
@@ -69,4 +78,7 @@ if(BUILD_TESTING)
   qt_add_executable(test-compositor tests/compositor.cpp src/compositorfile.cpp src/compositorfile.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-compositor PRIVATE Qt6::Test)
   add_test(NAME compositor COMMAND test-compositor)
+  qt_add_executable(test-lock tests/lock.cpp src/store.cpp src/store.h src/channels.cpp src/channels.h src/services.cpp src/services.h src/nixlog.cpp src/nixlog.h src/catalog.cpp src/catalog.h src/trial.cpp src/trial.h)
+  target_link_libraries(test-lock PRIVATE Qt6::Test Qt6::Gui Qt6::Network Qt6::Concurrent ZLIB::ZLIB)
+  add_test(NAME lock COMMAND test-lock)
 endif()

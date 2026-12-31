@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// The gear: the theme, the transparency of the background, the language and Flatpak.
+// The gear: the theme, the transparency of the background, the language, and Flatpak in Nihility Store.
 AbstractButton {
     id: root
 
@@ -130,7 +130,7 @@ AbstractButton {
             Item {
                 id: flatpak
                 readonly property string status: { store.revision; return store.status("service:flatpak", ""); }
-                visible: services.items.some(item => item.id === "flatpak")
+                visible: app.id === "nihility-store" && services.items.some(item => item.id === "flatpak")
                 width: parent.width
                 height: 44
                 Column {

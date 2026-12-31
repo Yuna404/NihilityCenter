@@ -3,6 +3,7 @@
 #include "forge.h"
 #include "services.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -11,6 +12,7 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QVariantList>
 
@@ -32,6 +34,12 @@ QString stateFolder()
 QString journal()
 {
     return stateFolder() + u"/unfinished.json"_s;
+}
+
+// Written after each change: the other applications of the family watch it.
+QString lastChange()
+{
+    return stateFolder() + u"/last-change"_s;
 }
 
 bool writeFile(const QString &path, const QByteArray &content)
@@ -151,6 +159,8 @@ Store::Store(const Setup &setup, const Channels *channels, QObject *parent)
     : QObject(parent)
     , m_setup(setup)
     , m_channels(channels)
+    , m_lock(stateFolder() + u"/change.lock"_s)
+    , m_copyLock(stateFolder() + u"/change.lock"_s)
 {
     // Another choice, or a newer version to offer.
     if (channels)
@@ -173,8 +183,67 @@ Store::~Store()
         restoreFiles();
 }
 
-// After a power cut or a crash, the files go back to the ones of the running system.
+// The first thing of every change. With another application at work, nothing is touched and the changes keep waiting.
+bool Store::begin()
+{
+    if (!m_lock.take()) {
+        setState(u"failed"_s, u"elsewhere"_s);
+        return false;
+    }
+    repair();
+    if (QSet<QString> keys; readList(keys))
+        m_installed = keys;
+    return true;
+}
+
+bool Store::hold()
+{
+    return m_copyLock.take();
+}
+
+void Store::letGo()
+{
+    m_copyLock.release();
+    announce();
+}
+
+bool Store::occupied()
+{
+    if (m_lock.held())
+        return false;
+    const bool taken = !m_lock.take();
+    m_lock.release();
+    return taken;
+}
+
+// Written in place: the watchers would lose a file that is replaced.
+void Store::announce() const
+{
+    if (QFile file(lastChange()); file.open(QIODevice::WriteOnly))
+        file.write(QByteArray::number(QCoreApplication::applicationPid()) + ' ' + QByteArray::number(QDateTime::currentMSecsSinceEpoch()));
+}
+
 void Store::recover()
+{
+    if (!QFile::exists(lastChange()))
+        announce();
+    m_watcher.addPath(lastChange());
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] {
+        const QByteArray author = content(lastChange()).split(' ').first();
+        if (author.isEmpty() || author.toLongLong() == QCoreApplication::applicationPid())
+            return;
+        emit elsewhere();
+    });
+    // The journal of a change that still runs in another application is not a crash.
+    if (m_lock.take()) {
+        repair();
+        m_lock.release();
+    }
+    reload();
+}
+
+// After a power cut or a crash, the files go back to the ones of the running system.
+void Store::repair()
 {
     QFile file(journal());
     if (file.open(QIODevice::ReadOnly)) {
@@ -199,7 +268,6 @@ void Store::recover()
             restoreFiles();
         }
     }
-    reload();
 }
 
 void Store::reload()
@@ -310,6 +378,9 @@ bool Store::setExtra(const QString &part, const QJsonArray &content)
 {
     if (!m_setup.valid() || busy())
         return false;
+    if (!m_lock.take())
+        return false;
+    const auto done = qScopeGuard([this] { m_lock.release(); });
     QJsonObject list;
     QFile file(m_setup.file);
     if (file.exists()) {
@@ -329,6 +400,7 @@ bool Store::setExtra(const QString &part, const QJsonArray &content)
     if (!writeFile(m_setup.file, QJsonDocument(list).toJson()))
         return false;
     declare(m_setup.file);
+    announce();
     return true;
 }
 
@@ -457,7 +529,7 @@ QVariantMap Store::compare(const QString &backup) const
 // The configuration only changes at the end, once the system of the backup runs. A failure has nothing to put back.
 void Store::restoreBackup(const QString &backup, const QString &backups)
 {
-    if (!m_setup.valid() || m_process || busy() || pendingCount() > 0)
+    if (!m_setup.valid() || m_process || busy() || pendingCount() > 0 || !begin())
         return;
     m_log.clear();
     m_lastLine.clear();
@@ -993,6 +1065,8 @@ void Store::apply()
     m_lastLine.clear();
     m_skipped.clear();
     emit logChanged();
+    if (!begin())
+        return;
 
     // Read again: someone may have edited the file since.
     QSet<QString> keys;
@@ -1012,7 +1086,7 @@ void Store::apply()
 
 void Store::rebuild()
 {
-    if (!m_setup.valid() || m_process || m_state != "idle"_L1 || pendingCount() > 0)
+    if (!m_setup.valid() || m_process || m_state != "idle"_L1 || pendingCount() > 0 || !begin())
         return;
     m_log.clear();
     m_lastLine.clear();
@@ -1027,7 +1101,7 @@ void Store::rebuild()
 
 void Store::install(const Setup &setup, const QList<std::pair<QString, QByteArray>> &files)
 {
-    if (m_process || busy() || m_setup.valid())
+    if (m_process || busy() || m_setup.valid() || !begin())
         return;
     m_log.clear();
     m_lastLine.clear();
@@ -1230,6 +1304,8 @@ bool Store::startUpdate(const QString &task)
     m_task = task;
     setProgress(m_nix.progress());
     emit logChanged();
+    if (!begin())
+        return false;
     if (saveFiles({ lockFile() }))
         return true;
     finish(u"failed"_s, u"write"_s);
@@ -1329,7 +1405,7 @@ void Store::readCompression()
 // The rest works without a password and can be cancelled. Deleting a version of the system cannot.
 void Store::look(const QString &task, const QStringList &arguments)
 {
-    if (m_process || m_state != "idle"_L1 || pendingCount() > 0)
+    if (m_process || m_state != "idle"_L1 || pendingCount() > 0 || !begin())
         return;
     m_log.clear();
     m_lastLine.clear();
@@ -1585,6 +1661,10 @@ void Store::setState(const QString &state, const QString &problem)
 {
     m_state = state;
     m_problem = problem;
+    if (m_lock.held() && !busy()) {
+        m_lock.release();
+        announce();
+    }
     emit stateChanged();
 }
 

@@ -7,6 +7,7 @@
 #include <QLocale>
 #include <QNetworkAccessManager>
 #include <QNetworkDiskCache>
+#include <QProcess>
 #include <QQmlContext>
 #include <QQmlNetworkAccessManagerFactory>
 #include <QSettings>
@@ -20,9 +21,10 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
+// One for each application of the family: they delete it when they close.
 QString imageFolder()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/images"_s;
+    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/images-"_s + QGuiApplication::desktopFileName();
 }
 
 // The pictures of the applications on screen. They are deleted when the window closes.
@@ -48,8 +50,9 @@ QString text(const char *english, const char *french)
 
 } // namespace
 
-Application::Application(const Setup &setup, QObject *parent)
+Application::Application(const Setup &setup, const Member &self, QObject *parent)
     : QObject(parent)
+    , m_self(self)
     , m_channels(setup.flake)
     , m_catalog(setup.flake, setup.flathubReady(), &m_channels)
     , m_store(setup, &m_channels)
@@ -61,9 +64,17 @@ Application::Application(const Setup &setup, QObject *parent)
     , m_compositor(m_screens.compositor(), m_screens.socket())
     , m_updates(setup.flake)
     , m_wizard(&m_store, !setup.valid() && setup.flake.isEmpty())
+    , m_config(setup.config)
+    , m_known(configuration())
+    , m_program(QFileInfo(installed(self.id)).canonicalPath())
 {
+    connect(&m_store, &Store::elsewhere, this, &Application::follow);
+    connect(&m_store, &Store::stateChanged, this, &Application::refresh, Qt::QueuedConnection);
+    connect(&m_store, &Store::changed, this, &Application::refresh, Qt::QueuedConnection);
+    connect(&m_backups, &Backups::saved, this, [this] { QTimer::singleShot(1000, this, &Application::restart); });
+
     m_open = m_menu.addAction(QString());
-    connect(m_open, &QAction::triggered, this, &Application::open);
+    connect(m_open, &QAction::triggered, this, [this] { open(); });
     m_menu.addSeparator();
     m_quit = m_menu.addAction(QString());
     connect(m_quit, &QAction::triggered, this, &Application::quit);
@@ -101,22 +112,29 @@ Application::Application(const Setup &setup, QObject *parent)
     });
 
     // The picture itself, not its name: the bar cannot find the name of a program that is not installed.
-    const QIcon drawing(u":/qt/qml/NihilityCenter/data/nihility-center.svg"_s);
+    const QIcon drawing(logo(m_self.id));
     QIcon icon;
     for (const int size : { 22, 32 })
         icon.addPixmap(drawing.pixmap(QSize(size, size), 1.0));
     m_tray.setIcon(icon);
-    m_tray.setToolTip(u"Nihility Center"_s);
+    m_tray.setToolTip(m_self.name);
     m_tray.setContextMenu(&m_menu);
     connect(&m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger)
             toggle();
     });
-    connect(&m_tray, &QSystemTrayIcon::messageClicked, this, &Application::open);
+    connect(&m_tray, &QSystemTrayIcon::messageClicked, this, [this] {
+        if (const QString page = std::exchange(m_news, {}); page.isEmpty())
+            open();
+        else
+            openOther(Suite::store, page);
+    });
     connect(&m_store, &Store::stateChanged, this, &Application::notify);
     connect(&m_theme, &Theme::languageChanged, this, &Application::translate);
     translate();
 
+    if (!resident())
+        return;
     // The installed flakes: soon after the start, then four times a day.
     connect(&m_flakes, &Flakes::watched, this, &Application::tell);
     auto *timer = new QTimer(this);
@@ -133,13 +151,13 @@ Application::~Application()
     QDir(imageFolder()).removeRecursively();
 }
 
-bool Application::start(bool hidden)
+bool Application::start(bool hidden, const QString &page)
 {
-    const QString name = u"nihility-center-"_s + qEnvironmentVariable("USER");
+    const QString name = m_self.id + u'-' + qEnvironmentVariable("USER");
     QLocalSocket other;
     other.connectToServer(name);
     if (other.waitForConnected(300)) {
-        other.write("open");
+        other.write("open " + page.toUtf8());
         other.waitForBytesWritten(300);
         return false;
     }
@@ -147,21 +165,25 @@ bool Application::start(bool hidden)
     m_server.setSocketOptions(QLocalServer::UserAccessOption);
     m_server.listen(name);
     connect(&m_server, &QLocalServer::newConnection, this, [this] {
-        m_server.nextPendingConnection()->deleteLater();
-        open();
+        QLocalSocket *client = m_server.nextPendingConnection();
+        client->waitForReadyRead(200);
+        const QString page = QString::fromUtf8(client->read(200)).section(u' ', 1);
+        client->deleteLater();
+        open(page);
     });
 
     m_store.recover();
     m_appImages.start();
-    m_tray.show();
-    if (!hidden || !QSystemTrayIcon::isSystemTrayAvailable())
-        open();
+    if (resident())
+        m_tray.show();
+    if (!hidden || !resident() || !QSystemTrayIcon::isSystemTrayAvailable())
+        open(page);
     return true;
 }
 
 // ---- Window ---- //
 
-void Application::open()
+void Application::open(const QString &page)
 {
     if (m_engine) {
         for (QObject *object : m_engine->rootObjects())
@@ -170,12 +192,17 @@ void Application::open()
                 window->raise();
                 window->requestActivate();
             }
+        if (!page.isEmpty())
+            emit pageAsked(page);
         return;
     }
+    m_page = page;
+    if (!resident())
+        m_tray.hide();
     QDir(imageFolder()).removeRecursively();
     if (m_wizard.needed())
         m_wizard.scan();
-    else {
+    else if (m_self.id == Suite::store) {
         m_channels.check();
         m_catalog.load();
     }
@@ -252,6 +279,8 @@ void Application::release()
     m_catalog.unload();
     QDir(imageFolder()).removeRecursively();
     m_released = true;
+    if (!resident() && working())
+        m_tray.show();
     restart();
 }
 
@@ -259,9 +288,87 @@ void Application::release()
 // Waits for the end of a rebuild, and keeps the changes that are not applied yet.
 void Application::restart()
 {
-    if (!m_released || m_engine || m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring())
+    if ((!m_released && !m_stale) || m_engine || working())
         return;
-    launch(true);
+    if (resident())
+        launch(true);
+    else
+        QCoreApplication::exit(0);
+}
+
+bool Application::working() const
+{
+    return m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_appImages.unsaved() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring();
+}
+
+// ---- Family ---- //
+
+QString Application::logo(const QString &id)
+{
+    return u":/qt/qml/NihilityCenter/data/"_s + id + (id == Suite::center ? u".svg"_s : u"-app.svg"_s);
+}
+
+QVariantList Application::others() const
+{
+    QVariantList others;
+    for (const Member &member : Suite::members)
+        if (member.id != m_self.id)
+            others << QVariantMap { { u"id"_s, member.id }, { u"name"_s, member.name }, { u"logo"_s, u"qrc:/qt/qml/NihilityCenter/data/"_s + member.id + u"-app.svg"_s } };
+    return others;
+}
+
+// They are all in the folder of this one. After an update, the installed ones are newer.
+void Application::openOther(const QString &id, const QString &page)
+{
+    QProcess process;
+    process.setProgram(QCoreApplication::applicationDirPath() + u'/' + id);
+    if (m_renewed && QFileInfo(installed(id)).isExecutable()) {
+        process.setProgram(installed(id));
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        for (const QString &name : { u"NIHILITY_CENTER_ACTIVATE"_s, u"NIHILITY_CENTER_BACKUP"_s, u"NIHILITY_CENTER_CLEAN"_s })
+            environment.remove(name);
+        process.setProcessEnvironment(environment);
+    }
+    if (!page.isEmpty())
+        process.setArguments({ u"--open"_s, page });
+    process.startDetached();
+}
+
+QByteArray Application::configuration() const
+{
+    QFile file(m_config);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// Another application of the family changed something: the list is read again. With another version of
+// the system, this application starts again as soon as nothing would be lost.
+void Application::follow()
+{
+    if (!m_store.busy())
+        m_store.reload();
+    const QString program = QFileInfo(installed(m_self.id)).canonicalPath();
+    if (!program.isEmpty() && program != m_program)
+        m_stale = m_renewed = true;
+    if (configuration() != m_known)
+        m_stale = true;
+    refresh();
+}
+
+void Application::refresh()
+{
+    if (!m_stale || m_wizard.needed() || m_store.state() != "idle"_L1 || working())
+        return;
+    if (!m_engine) {
+        restart();
+        return;
+    }
+    const QList<QObject *> windows = m_engine->rootObjects();
+    const QString page = windows.isEmpty() ? QString() : windows.first()->property("page").toString();
+    m_stale = false;
+    m_trial.cancel();
+    m_services.cancel();
+    m_engine.reset();
+    launch(false, page);
 }
 
 // Queued: the button that calls it belongs to the window that disappears.
@@ -275,39 +382,43 @@ void Application::finishSetup()
 
 void Application::startAgain()
 {
-    if (m_store.busy() || m_store.pendingCount() > 0 || m_appImages.busy() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring())
+    if (working())
         return;
     m_trial.cancel();
     m_services.cancel();
     finishSetup();
 }
 
-QString Application::installed() const
+QString Application::installed(const QString &id) const
 {
-    return u"/etc/profiles/per-user/"_s + (m_wizard.needed() ? m_wizard.user() : qEnvironmentVariable("USER")) + u"/bin/nihility-center"_s;
+    return u"/etc/profiles/per-user/"_s + (m_wizard.needed() ? m_wizard.user() : qEnvironmentVariable("USER")) + u"/bin/"_s + id;
 }
 
 bool Application::renew()
 {
-    const QString other = QFileInfo(installed()).canonicalPath();
+    const QString other = QFileInfo(installed(m_self.id)).canonicalPath();
     if (other.isEmpty() || other == QFileInfo(QCoreApplication::applicationFilePath()).canonicalPath())
         return false;
     startAgain();
     return true;
 }
 
-void Application::launch(bool hidden)
+void Application::launch(bool hidden, const QString &page)
 {
     m_screens.cancel();
     QString program = QCoreApplication::applicationFilePath();
-    if ((m_renewed || m_wizard.needed()) && QFileInfo(installed()).isExecutable()) {
-        program = installed();
+    if ((m_renewed || m_wizard.needed()) && QFileInfo(installed(m_self.id)).isExecutable()) {
+        program = installed(m_self.id);
         // The new one comes with its own.
         for (const char *name : { "NIHILITY_CENTER_ACTIVATE", "NIHILITY_CENTER_BACKUP", "NIHILITY_CENTER_CLEAN" })
             qunsetenv(name);
     }
     QStringList arguments = QCoreApplication::arguments();
     arguments.removeAll(u"--hidden"_s);
+    if (const qsizetype old = arguments.indexOf(u"--open"_s); old > 0)
+        arguments.remove(old, std::min<qsizetype>(2, arguments.size() - old));
+    if (!page.isEmpty())
+        arguments << u"--open"_s << page;
     if (hidden)
         arguments << u"--hidden"_s;
     QList<QByteArray> texts;
@@ -341,16 +452,17 @@ void Application::tell()
     if (fresh.isEmpty())
         return;
     file.setValue(u"news"_s, news);
+    m_news = u"flakes"_s;
     if (!fresh.filter(u"gone "_s).isEmpty())
-        m_tray.showMessage(u"Nihility Center"_s, text("A flake cannot be found anymore. Open Flakes, then Installed.", "Un flake est introuvable. Ouvre Flakes, puis Installés."),
+        m_tray.showMessage(m_self.name, text("A flake cannot be found anymore. In Nihility Store, open Flakes, then Installed.", "Un flake est introuvable. Dans Nihility Store, ouvre Flakes, puis Installés."),
             QSystemTrayIcon::Warning);
     else
-        m_tray.showMessage(u"Nihility Center"_s, text("Some of your flakes have something new.", "Il y a du nouveau pour tes flakes."));
+        m_tray.showMessage(m_self.name, text("Some of your flakes have something new.", "Il y a du nouveau pour tes flakes."));
 }
 
 void Application::translate()
 {
-    m_open->setText(text("Open Nihility Center", "Ouvrir Nihility Center"));
+    m_open->setText(text("Open %1", "Ouvrir %1").arg(m_self.name));
     m_quit->setText(text("Quit", "Quitter"));
     m_catalog.translate();
     m_updates.translate();
@@ -363,32 +475,33 @@ void Application::notify()
     m_quit->setEnabled(!m_store.installing());
     if (m_engine)
         return;
+    m_news.clear();
     if (m_store.task() == "compression"_L1) {
         if (state == "done"_L1)
-            m_tray.showMessage(u"Nihility Center"_s, text("The compression is measured.", "La compression est mesurée."));
+            m_tray.showMessage(m_self.name, text("The compression is measured.", "La compression est mesurée."));
     } else if (state == "done"_L1 && m_store.updating())
-        m_tray.showMessage(u"Nihility Center"_s, text("NihilityOS changed its version.", "NihilityOS a changé de version."));
+        m_tray.showMessage(m_self.name, text("NihilityOS changed its version.", "NihilityOS a changé de version."));
     else if (state == "done"_L1 && m_store.rebuilding())
-        m_tray.showMessage(u"Nihility Center"_s, text("Your system is rebuilt.", "Ton système est reconstruit."));
+        m_tray.showMessage(m_self.name, text("Your system is rebuilt.", "Ton système est reconstruit."));
     else if (state == "done"_L1 && !m_store.task().isEmpty())
-        m_tray.showMessage(u"Nihility Center"_s, text("The Nix store is clean.", "Le ménage du store Nix est terminé."));
+        m_tray.showMessage(m_self.name, text("The Nix store is clean.", "Le ménage du store Nix est terminé."));
     else if (state == "failed"_L1 && !m_store.task().isEmpty() && !m_store.updating() && !m_store.rebuilding())
-        m_tray.showMessage(u"Nihility Center"_s, text("The clean-up stopped. Open Nihility Center to know more.", "Le nettoyage s'est arrêté. Ouvre Nihility Center pour en savoir plus."),
+        m_tray.showMessage(m_self.name, text("The clean-up stopped. Open %1 to know more.", "Le nettoyage s'est arrêté. Ouvre %1 pour en savoir plus.").arg(m_self.name),
             QSystemTrayIcon::Warning);
     else if (state == "done"_L1 && !m_store.skipped().isEmpty())
-        m_tray.showMessage(u"Nihility Center"_s, text("Done, but some updates were left out.", "Terminé, mais des mises à jour ont été laissées de côté."),
+        m_tray.showMessage(m_self.name, text("Done, but some updates were left out.", "Terminé, mais des mises à jour ont été laissées de côté."),
             QSystemTrayIcon::Warning);
     else if (state == "done"_L1)
-        m_tray.showMessage(u"Nihility Center"_s, m_store.restoring() ? text("Your configuration is back.", "Ta config est restaurée.") : text("Your applications are ready.", "Tes applications sont prêtes."));
+        m_tray.showMessage(m_self.name, m_store.restoring() ? text("Your configuration is back.", "Ta config est restaurée.") : text("Your applications are ready.", "Tes applications sont prêtes."));
     else if (state == "reboot"_L1)
-        m_tray.showMessage(u"Nihility Center"_s, text("Restart the computer to finish.", "Redémarre l'ordinateur pour terminer."));
+        m_tray.showMessage(m_self.name, text("Restart the computer to finish.", "Redémarre l'ordinateur pour terminer."));
     else if (state == "password"_L1 && !m_store.checking())
-        m_tray.showMessage(u"Nihility Center"_s, text("Open Nihility Center to enter your password.", "Ouvre Nihility Center pour entrer ton mot de passe."));
+        m_tray.showMessage(m_self.name, text("Open %1 to enter your password.", "Ouvre %1 pour entrer ton mot de passe.").arg(m_self.name));
     else if (state == "failed"_L1 && m_store.problem() == "half"_L1)
-        m_tray.showMessage(u"Nihility Center"_s, text("The backup runs, but its files could not be copied.", "La sauvegarde tourne, mais ses fichiers n'ont pas pu être copiés."),
+        m_tray.showMessage(m_self.name, text("The backup runs, but its files could not be copied.", "La sauvegarde tourne, mais ses fichiers n'ont pas pu être copiés."),
             QSystemTrayIcon::Warning);
     else if (state == "failed"_L1)
-        m_tray.showMessage(u"Nihility Center"_s, text("The change failed, nothing was modified.", "Le changement a échoué, rien n'a été modifié."),
+        m_tray.showMessage(m_self.name, text("The change failed, nothing was modified.", "Le changement a échoué, rien n'a été modifié."),
             QSystemTrayIcon::Warning);
     // Leaves the time to read the message.
     if (!m_store.busy())

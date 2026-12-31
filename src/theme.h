@@ -60,6 +60,7 @@ signals:
     void hiddenChanged();
 
 private:
+    void readSettings();
     void load();
     void useLanguage() const;
     QString m_folder;

@@ -28,7 +28,7 @@ static Setup readSetup(const QCommandLineParser &parser)
         data[u"modules"_s].toBool(), data[u"home"_s].toBool(), data[u"caches"_s].toVariant().toStringList(),
         QFileInfo(file).dir().filePath(u"services.json"_s), QFileInfo(file).dir().filePath(u"icons.json"_s),
         QFileInfo(file).dir().filePath(u"sessions"_s), data[u"missing"_s].toVariant().toStringList(),
-        data[u"options"_s].toVariant().toStringList() };
+        data[u"options"_s].toVariant().toStringList(), file.fileName() };
 }
 
 int main(int argc, char *argv[])
@@ -46,11 +46,9 @@ int main(int argc, char *argv[])
     if (!themed)
         qunsetenv("QT_QPA_PLATFORMTHEME");
     app.setQuitOnLastWindowClosed(false);
-    app.setApplicationName(u"nihility-center"_s);
-    app.setApplicationDisplayName(u"Nihility Center"_s);
+    // The same for the whole family: it is the name of the shared folders.
+    app.setApplicationName(Suite::center);
     app.setApplicationVersion(QStringLiteral(NIHILITY_CENTER_VERSION));
-    app.setDesktopFileName(u"nihility-center"_s);
-    app.setWindowIcon(QIcon(u":/qt/qml/NihilityCenter/data/nihility-center.svg"_s));
 
     QCommandLineParser parser;
     parser.addHelpOption();
@@ -59,6 +57,7 @@ int main(int argc, char *argv[])
         { u"flake"_s, u"Folder of the NixOS configuration."_s, u"folder"_s },
         { u"host"_s, u"Name of the configuration in the flake."_s, u"name"_s },
         { u"file"_s, u"List of applications to edit."_s, u"file"_s },
+        { u"open"_s, u"Open the window on this page."_s, u"page"_s },
         { u"hidden"_s, u"Start in the tray, without a window."_s },
         { u"search"_s, u"Print the results of a search and quit."_s, u"text"_s },
         { u"setup"_s, u"Print the lines that the first start would add to a configuration, and quit."_s, u"folder"_s },
@@ -125,8 +124,13 @@ int main(int argc, char *argv[])
     }
 
     QQuickStyle::setStyle(u"Basic"_s);
-    Application application(setup);
-    if (!application.start(parser.isSet(u"hidden"_s)))
+    // The first start is in Nihility Center, whatever was opened.
+    const Member self = Suite::find(setup.valid() || !setup.flake.isEmpty() ? QFileInfo(QString::fromLocal8Bit(argv[0])).fileName() : Suite::center);
+    app.setApplicationDisplayName(self.name);
+    app.setDesktopFileName(self.id);
+    app.setWindowIcon(QIcon(Application::logo(self.id)));
+    Application application(setup, self);
+    if (!application.start(parser.isSet(u"hidden"_s), parser.value(u"open"_s)))
         return 0;
     return app.exec();
 }

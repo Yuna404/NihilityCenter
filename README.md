@@ -2,8 +2,14 @@
 
 # Nihility Center
 
-One window to manage NixOS: applications, flakes, services, desktops, backups and disk space.
-It was made for NihilityOS, and it works on any NixOS configuration that uses flakes. In English and French.
+Three applications to manage NixOS without a terminal. They come together, share their settings and colors, and open each other.
+They were made for NihilityOS, and work on any NixOS configuration that uses flakes. In English and French.
+
+| Application | What it does |
+| --- | --- |
+| **Nihility Store** | Finds and installs: applications, flakes, AppImages, services, desktops |
+| **Nihility Center** | The health of the system: updates of NihilityOS, backups, disk space |
+| **Nihility Customisation** | The settings of the compositor, in a session of Niri or Umbriel |
 
 - **Applications**: search nixpkgs and Flathub, press *Install*. From NixOS stable or unstable, chosen for each one. *Try* opens one without installing it.
 - **Flakes**: paste a GitHub, GitLab or Codeberg link. The options of a module become boxes to tick.
@@ -30,7 +36,7 @@ The [guide](docs/GUIDE.md) explains every page.
 nix --extra-experimental-features "nix-command flakes" run github:Yuna404/NihilityCenter
 ```
 
-It is compiled on your computer, there is no binary cache. The window finds your configuration, shows the lines it wants to add, then builds and installs.
+It is compiled on your computer, there is no binary cache. Nihility Center opens, finds your configuration, shows the lines it wants to add, then builds and installs the three applications.
 A copy of your files stays in `~/.local/state/nihility-center/before-setup`, and a failure puts everything back.
 When it does not understand your `flake.nix`, it changes nothing and gives you the lines to copy.
 
@@ -80,7 +86,7 @@ Then rebuild. The file `nihility-center.json` is created by the window.
 
 ## Update
 
-Nihility Center does not update itself. Your `flake.lock` keeps its version until you ask for a newer one:
+On NihilityOS, the Updates page of Nihility Center does it. Elsewhere, the applications do not update themselves. Your `flake.lock` keeps its version until you ask for a newer one:
 
 ```bash
 nix flake update nihility-center

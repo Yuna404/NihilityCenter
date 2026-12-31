@@ -1,20 +1,28 @@
 # Guide
 
-Every page of Nihility Center, and what it writes. The pages are sorted in categories that fold:
+Every page of the three applications, and what it writes:
 
-| Category | Pages |
+| Application | Pages |
 | --- | --- |
-| Applications | The store: search nixpkgs and Flathub, press *Install*, done. Services: Tailscale, virtual machines, printers. AppImages, from a file or a link |
-| Maintenance | Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
-| Niri or Umbriel | Only in their session: look, windows, window rules, keyboard and mouse, shortcuts, startup, screens, and all the other settings |
-| System | Desktops: install another one, remove the old one, choose the login screen. The version, the generation and the space left, or if a restart is needed |
+| Nihility Store | Search nixpkgs and Flathub, press *Install*, done. Flakes. AppImages, from a file or a link. Services: Tailscale, virtual machines, printers. Desktops: install another one, remove the old one, choose the login screen |
+| Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
+| Nihility Customisation | Only in a session of Niri or Umbriel: look, windows, window rules, keyboard and mouse, shortcuts, startup, screens, and all the other settings |
+
+## One Program, Three Names
+
+- `nihility-store` and `nihility-customisation` are links to the program `nihility-center`, that looks at the name it was started with (`src/suite.h`). The code, the list, `~/.config/nihility-center` and the file of matugen are the same for all.
+- Only one of them changes the system or copies the configuration at a time: `~/.local/state/nihility-center/change.lock`. The others say so and keep their waiting changes. A change made by one shows up in the others by itself.
+- Nihility Center stays in the tray and tells the news of the flakes. The others leave with their window, except when a change is running or waits to be applied: their icon is in the tray meanwhile.
+- `--open` and the name of a page opens it: `nihility-store --open services`.
+- The first start is always in Nihility Center.
+- To add an application: a line in `src/suite.h`, its name in `CMakeLists.txt`, its pages in `qml/Main.qml`, and `data/<name>.desktop` with `data/<name>-app.svg`.
 
 ## The Store
 
 - The applications are in one small list that your configuration reads. After the first start, your `.nix` files are never edited.
 - The applications go in your user profile, not in the system. Only the few that need a NixOS option, like Steam, use it.
 - The new system is built first. If the build fails, the list goes back and nothing has changed.
-- *Rebuild the system*, at the top right of every page, builds and starts your configuration as it is, with what you edited by hand. It replaces `nixos-rebuild switch`: nothing is updated. The changes that wait in the window go in too.
+- *Rebuild the system*, at the top right of Nihility Store and Nihility Center, builds and starts your configuration as it is, with what you edited by hand. It replaces `nixos-rebuild switch`: nothing is updated. The changes that wait in the window go in too.
 - Under the name of the window, choose where new applications come from: the stable NixOS of the moment (26.11, then 27.05 the day it is out) or `unstable`. The choice is remembered, and the stable one is the default. It never changes the system itself.
 - When your configuration already follows the chosen channel, its own nixpkgs is used. Otherwise the exact version of the channel is written in `nihility-center.json`, and `flake.lock` is not touched. Your overlays do not apply to these packages.
 - The page of an application has the same choice, for that one alone. An installed application keeps its channel until you change it there, and stays where it is when the other channel does not have it. *Installed* tells when a channel has a newer version. Steam, GameMode, Gamescope and KDE Connect always follow the system.
@@ -26,7 +34,7 @@ Every page of Nihility Center, and what it writes. The pages are sorted in categ
 
 ## Flakes
 
-Give a GitHub, GitLab or Codeberg link, or search GitHub by name. Nihility Center reads the flake with Nix, without building anything, and shows its packages.
+Give a GitHub, GitLab or Codeberg link, or search GitHub by name. Nihility Store reads the flake with Nix, without building anything, and shows its packages.
 
 - The choice is written in `nihility-center.json` as `github:owner/project/commit#package` (or `gitlab:`, `codeberg:`). `flake.nix` and `flake.lock` are not touched, and another computer gets the same version.
 - A flake that asks for its git submodules (`inputs.self.submodules = true;`) is downloaded with git, the archives of GitHub do not have them.
@@ -39,7 +47,7 @@ Give a GitHub, GitLab or Codeberg link, or search GitHub by name. Nihility Cente
 - "Update" on a card looks at that flake alone. To update or remove several, press *Select*, tick them (or *Select all*), then *Continue*: a summary comes before anything changes. A card says "new changes" only when Nix confirms that the application itself changes, not only its project. It follows the branch or the version chosen at the installation.
 - Each update has its box. A module or hardware rules are not ticked: they run with full rights, and are trusted again for each version.
 - An update that cannot be built is left out, the others still go in.
-- While it is in the tray, it says when a flake has something new, or cannot be found anymore.
+- While Nihility Center is in the tray, it says when a flake has something new, or cannot be found anymore.
 - A setting that a new version dropped is skipped with a warning. A project that was deleted can still stop a rebuild on a new computer: remove its lines from `nihility-center.json`.
 - When a flake offers a binary cache, a window asks before it is used. Accepted caches are written in `nihility-center.json`, trusted by the whole system, and leave with the flake. Without one, the application is compiled.
 
@@ -86,7 +94,7 @@ This category has the name of the compositor that is running, and shows only wha
 - *Shortcuts* open something or do an action. *Startup* has the applications that open with the session, and the environment variables, read at the next login.
 - A change is written at once, only this value, where it already is, included files too. Comments and other settings stay. A file made by a theme is not touched: the value goes in the main file, which wins.
 - Niri or Umbriel checks the files after each change. With an error, they go back to what they were. *Undo the change* takes back the last ones, until the window is closed.
-- *Look* offers a blur behind Nihility Center when no rule gives it.
+- *Look* offers a blur behind the Nihility applications when no rule gives it.
 - A file that NixOS writes itself (a link to the Nix store) cannot be changed from here.
 
 ## Screens
@@ -104,7 +112,7 @@ Only shown when the session is Niri or Umbriel.
 For what is neither in nixpkgs nor in Flathub. Give a file, the link of a file, or the page of a GitHub project.
 
 - They are unpacked in `~/.local/share/nihility-center/appimages`, without a rebuild or a password. They can never stop an update of the system.
-- The exact link and the hash of each file are written in `nihility-center.json`. On a new computer, Nihility Center downloads the same files again when it opens, and refuses one that changed.
+- The exact link and the hash of each file are written in `nihility-center.json`. On a new computer, Nihility Store downloads the same files again when it opens, and refuses one that changed.
 - The version only changes with the *Update* button. One that came from a local file has to be added again by hand.
 - Nobody checks these files: only take them from the official site of the application.
 
@@ -165,11 +173,11 @@ When `flake.nix` is written in a way it does not know, nothing is changed and it
 If the list is not next to `flake.nix`, set `listName` too, for example `"apps/nihility-center.json"`.
 
 Flatpak is optional. Without it, the applications that only exist on Flathub are hidden, and the first page proposes to add it (*Do not show again* hides this).
-It is added from there, from *Services* or from the gear: Nihility Center then loads [nix-flatpak](https://github.com/gmodena/nix-flatpak) at a fixed commit, nothing goes in `flake.nix`.
+It is added from there, from *Services* or from the gear: Nihility Store then loads [nix-flatpak](https://github.com/gmodena/nix-flatpak) at a fixed commit, nothing goes in `flake.nix`.
 It is removed from the gear, or from its card with the installed flakes: a window first says what becomes of the Flathub applications.
 A configuration that already has nix-flatpak and `services.flatpak.enable = true;` keeps its own.
 
-The password is asked by the window of your desktop (a polkit agent). Without one, Nihility Center asks for it and gives it to `sudo`.
+The password is asked by the window of your desktop (a polkit agent). Without one, the application asks for it and gives it to `sudo`.
 
 To start it in the tray with your session, run `nihility-center --hidden`. Closing the window keeps the tray icon, *Ctrl+Q* quits everything.
 

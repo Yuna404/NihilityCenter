@@ -2,8 +2,8 @@
 
 #include "desktop.h"
 #include "screens.h"
+#include "suite.h"
 
-#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QFutureWatcher>
 #include <QJsonArray>
@@ -17,6 +17,7 @@
 #include <QUrl>
 #include <QtConcurrentRun>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -525,9 +526,20 @@ void Compositor::removeRule(int index)
     change(index, [index](CompositorFile &file) { file.removeRule(index); });
 }
 
+// One rule for all the applications of the family, even the ones that do not exist yet.
+void Compositor::blurUs()
+{
+    if (const Setting blur = effect(u"blur"_s); !blur.path.isEmpty())
+        change([blur](CompositorFile &file) { file.addRule(u"^nihility-[a-z]+$"_s, {}, { { blur, true } }); });
+}
+
 bool Compositor::blurred() const
 {
-    const QString app = QCoreApplication::applicationName();
+    return std::all_of(Suite::members.begin(), Suite::members.end(), [this](const Member &member) { return blurs(member.id); });
+}
+
+bool Compositor::blurs(const QString &app) const
+{
     bool blurred = false;
     for (const QVariant &value : m_state.rules) {
         const QVariantMap rule = value.toMap();

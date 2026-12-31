@@ -123,12 +123,13 @@ bool Backups::known(const QString &path) const
 
 void Backups::save(const QString &name, bool pin)
 {
-    if (m_saving || m_store->busy() || !m_store->configured() || !reachable())
+    if (m_saving || m_store->busy() || !m_store->configured() || !reachable() || !m_store->hold())
         return;
     m_saving = true;
     emit changed();
     run({ u"save"_s, folder(), name, pin ? u"pin"_s : QString() }, [this](bool ok, const QString &output) {
         m_saving = false;
+        m_store->letGo();
         reload();
         emit saved(ok ? output.trimmed() : QString());
     });

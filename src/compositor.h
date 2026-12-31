@@ -52,12 +52,13 @@ public:
     QVariantList apps() const { return m_apps; }
     bool canUndo() const { return !m_history.isEmpty(); }
     QString problem() const { return m_problem; }
-    bool blurred() const;
+    bool blurred() const; // behind every application of the family
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void refreshWindows();
     Q_INVOKABLE void set(const QString &id, const QVariant &value);
     // One application or title, as the window gives it: the rule is for exactly this one.
+    Q_INVOKABLE void blurUs();
     Q_INVOKABLE void addRule(const QString &app, const QString &title, const QVariantMap &effects);
     // An empty value takes the effect away.
     Q_INVOKABLE void changeRule(int index, const QString &effect, const QVariant &value);
@@ -89,6 +90,7 @@ signals:
     void windowsChanged();
 
 private:
+    bool blurs(const QString &app) const;
     struct State {
         QVariantMap values;
         QVariantList rules;
