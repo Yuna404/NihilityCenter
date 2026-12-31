@@ -22,6 +22,7 @@ Flickable {
     readonly property string step: mine ? store.state : "idle"
     readonly property bool working: ["building", "activating", "password", "cancelling"].includes(step)
     readonly property bool over: ["done", "reboot", "failed"].includes(step)
+    readonly property var cause: step === "failed" ? report.cause() : ({}) // why it failed
     readonly property int percent: store.progress.percent ?? -1
     // The changes that wait would be mixed with the update.
     readonly property bool free: store.configured && store.state === "idle" && store.pendingCount === 0
@@ -99,13 +100,13 @@ Flickable {
             Gauge {
                 anchors.horizontalCenter: parent.horizontalCenter
                 // Smaller when the window is low: the button and its text always have their place.
-                width: Math.min(parent.width, Math.max(170, (root.half - heading.height - 130) / 0.56))
+                width: Math.min(parent.width, Math.max(170, (root.half - heading.height - (root.step === "failed" ? 170 : 130)) / 0.56))
                 height: implicitHeight
                 searching: root.step === "idle" ? updates.state === "checking" || updates.state === "idle" : (root.step === "building" && root.percent < 0) || root.step === "cancelling"
                 value: root.step === "building" ? Math.max(0, root.percent) / 100 : ["activating", "password", "done", "reboot"].includes(root.step) ? 1 : root.step === "idle" && updates.state === "ready" && !updates.fresh ? 1 : 0
                 tone: root.step === "failed" ? theme.colors.danger : theme.colors.accent
                 title: root.step === "building" ? (root.percent < 0 ? Tr.t("updPreparing") : root.percent + " %")
-                    : root.step === "failed" ? Tr.t("failed")
+                    : root.step === "failed" ? Tr.t("updFailed")
                     : root.step === "done" ? Tr.t("done")
                     : root.step === "reboot" ? Tr.t("reboot")
                     : root.step === "cancelling" ? Tr.t("cancelling")
@@ -115,27 +116,41 @@ Flickable {
                     : Tr.t(updates.fresh ? "updFresh" : "updCurrent")
                 text: {
                     const now = store.progress;
+                    if (root.step === "failed")
+                        return Tr.t("failed");
                     if (root.step === "building" && root.percent >= 0)
                         return [now.copies ? Tr.t("updCopied").arg(now.copied).arg(now.copies) + (now.download ? " (" + root.amount(now.download) + ")" : "") : "", now.builds ? Tr.t("updBuilt").arg(now.built).arg(now.builds) : ""].filter(part => part).join("\n");
                     return updates.state === "ready" && root.step === "idle" && updates.fresh ? root.day(updates.newest) : "";
                 }
             }
-            PushButton {
+            Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(parent.width, 260)
-                implicitHeight: 46
-                font.pixelSize: 15
-                kind: root.step === "idle" && updates.state === "ready" && updates.fresh || root.over ? "primary" : "soft"
-                enabled: root.step === "building" || root.over || (root.step === "idle" && updates.state !== "checking" && (!updates.fresh || root.free))
-                text: Tr.t(root.step === "building" ? "cancel" : root.over ? "close" : root.working ? "activating" : updates.state === "ready" && updates.fresh ? "updStart" : "updCheck")
-                onClicked: root.press()
+                spacing: 10
+                PushButton {
+                    width: copier.visible ? 110 : Math.min(left.width - 12, 260)
+                    implicitHeight: 46
+                    font.pixelSize: 15
+                    kind: root.step === "idle" && updates.state === "ready" && updates.fresh || root.over ? "primary" : "soft"
+                    enabled: root.step === "building" || root.over || (root.step === "idle" && updates.state !== "checking" && (!updates.fresh || root.free))
+                    text: Tr.t(root.step === "building" ? "cancel" : root.over ? "close" : root.working ? "activating" : updates.state === "ready" && updates.fresh ? "updStart" : "updCheck")
+                    onClicked: root.press()
+                }
+                CopyReport {
+                    id: copier
+                    visible: root.step === "failed" && !["password", "not-admin", "elsewhere"].includes(store.problem)
+                    implicitHeight: 46
+                    shown: said.text
+                }
             }
             Text {
+                id: said
                 width: parent.width
                 // Two lines at least: the gauge does not move at each step.
                 height: Math.max(36, implicitHeight)
                 horizontalAlignment: Text.AlignHCenter
-                text: root.step === "failed" ? Tr.pick(store.task === "goback" ? "goback-" : "system-", "problem-" + store.problem)
+                textFormat: Text.PlainText
+                text: root.cause.key ? Tr.trouble(root.cause).title + "\n" + Tr.trouble(root.cause).text
+                    : root.step === "failed" ? Tr.pick(store.task === "goback" ? "goback-" : "system-", "problem-" + store.problem)
                     : root.step === "building" ? Tr.t("buildingText")
                     : root.step === "activating" ? Tr.t("activatingText")
                     : root.step === "reboot" ? Tr.t("rebootText")

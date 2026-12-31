@@ -17,6 +17,9 @@ Rectangle {
     property bool settingUp: false
     property bool restoring: false
     property string task: ""
+    property var cause: ({}) // why it failed, see report.cause()
+    // There is nothing to look into when the password was not given.
+    readonly property bool reported: step === "failed" ? !["password", "not-admin", "elsewhere"].includes(problem) : ["done", "reboot"].includes(step) && store.skipped.length > 0
     readonly property string kind: settingUp ? "setup-" : restoring ? "restore-" : task ? task + "-" : ""
     function follow() {
         if (open) {
@@ -25,6 +28,7 @@ Rectangle {
             settingUp = store.settingUp;
             restoring = store.restoring;
             task = store.task;
+            cause = report.cause();
         }
     }
     Component.onCompleted: follow()
@@ -68,6 +72,7 @@ Rectangle {
             spacing: 14
 
             Text {
+                id: headline
                 width: parent.width
                 text: root.problem === "elsewhere" ? Tr.t("elsewhere") : root.problem === "half" ? Tr.t(root.kind + "half") : root.task ? Tr.pick(root.kind, root.step) : Tr.t(root.step)
                 color: root.step === "failed" ? theme.colors.danger : theme.colors.text
@@ -76,12 +81,27 @@ Rectangle {
                 wrapMode: Text.WordWrap
             }
             Text {
+                id: reason
                 width: parent.width
                 visible: text !== ""
                 text: root.step === "failed" ? Tr.pick(root.kind, "problem-" + root.problem) : root.step === "cancelling" ? "" : Tr.pick(root.kind, root.step + (store.freed ? "Freed" : "Text")).arg(Tr.french ? store.freed.replace("iB", "io").replace(".", ",") : store.freed)
                 color: theme.colors.textMuted
                 font.pixelSize: 14
                 wrapMode: Text.WordWrap
+            }
+            Rectangle {
+                visible: root.step === "failed" && !!root.cause.key
+                width: parent.width
+                height: why.implicitHeight + 28
+                radius: 12
+                color: theme.colors.surfaceAlt
+                Column {
+                    id: why
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                    spacing: 5
+                    Text { width: parent.width; text: Tr.trouble(root.cause).title; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    Text { width: parent.width; text: Tr.trouble(root.cause).text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                }
             }
             Text {
                 width: parent.width
@@ -155,6 +175,7 @@ Rectangle {
                     wrapMode: Text.WordWrap
                 }
             }
+            Text { width: parent.width; visible: copier.visible; text: Tr.t("reportSafe"); color: theme.colors.textMuted; font.pixelSize: 12; wrapMode: Text.WordWrap }
             Rectangle {
                 visible: root.showLog
                 width: parent.width
@@ -174,7 +195,11 @@ Rectangle {
             Item {
                 width: parent.width
                 height: 40
-                PushButton { kind: "soft"; text: Tr.t("details"); visible: store.log !== ""; onClicked: root.showLog = !root.showLog }
+                Row {
+                    spacing: 10
+                    PushButton { kind: "soft"; text: Tr.t("details"); visible: store.log !== ""; onClicked: root.showLog = !root.showLog }
+                    CopyReport { id: copier; tip: false; visible: root.reported; shown: [headline.text, reason.text, root.cause.key ? Tr.trouble(root.cause).title : ""].filter(part => part).join("\n") }
+                }
                 Row {
                     anchors.right: parent.right
                     visible: root.asking

@@ -98,6 +98,7 @@ public:
     bool occupied(); // by one of them
     QVariantMap progress() const { return m_progress; }
     QString flake() const { return m_setup.flake; }
+    QString host() const { return m_setup.host; }
     bool modules() const { return m_setup.modules; }
     bool home() const { return m_setup.home; }
     QString flathubProblem() const;

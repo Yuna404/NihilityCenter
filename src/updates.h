@@ -22,6 +22,7 @@ class Updates : public QObject {
 
 public:
     explicit Updates(const QString &flake, QObject *parent = nullptr);
+    QJsonObject source() const; // the input in flake.lock: locked, original
     bool available() const { return m_available; }
     QString state() const { return m_state; }
     bool fresh() const { return m_fresh; }
@@ -44,7 +45,6 @@ signals:
     void changed();
 
 private:
-    QJsonObject source() const; // the input in flake.lock: locked, original
     void finish(const QByteArray &answer);
 
     QString m_flake;

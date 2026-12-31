@@ -34,6 +34,12 @@ Every page of the five applications, and what it writes:
 - *Installed* can export the list to a file, and import one. The settings of the flakes are only exported when asked: they can hold private things. In an imported list, the flakes, their modules, settings and binary caches, and the AppImages each wait for their own tick.
 - Two themes, Acheron dark and Acheron light, or the colors of matugen.
 
+## When A Change Fails
+
+- The window says why in simple words, and what to do: `src/nixerror.cpp` recognises the usual errors of Nix, `er-` in `qml/Tr.qml` has the words. A mistake in a file of the configuration comes with its name and its line. An error that is not in the list is said to be unknown.
+- *Details* still shows everything Nix wrote.
+- *Copy the report* puts in the clipboard: the error, the versions, the graphics card, the free space and the useful part of the log. Nothing is sent. The names of the person and of the computer, the home folder, the addresses and the passwords it recognises are taken out.
+
 ## Flakes
 
 Give a GitHub, GitLab or Codeberg link, or search GitHub by name. Nihility Store reads the flake with Nix, without building anything, and shows its packages.

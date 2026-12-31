@@ -37,6 +37,8 @@ qt_add_executable(nihility-center
   src/templatefile.cpp src/templatefile.h
   src/templates.cpp src/templates.h
   src/updates.cpp src/updates.h
+  src/nixerror.cpp src/nixerror.h
+  src/report.cpp src/report.h
   src/protons.cpp src/protons.h
   src/gaming.cpp src/gaming.h
   src/defaults.cpp src/defaults.h
@@ -92,6 +94,9 @@ if(BUILD_TESTING)
   qt_add_executable(test-lock tests/lock.cpp src/store.cpp src/store.h src/channels.cpp src/channels.h src/services.cpp src/services.h src/nixlog.cpp src/nixlog.h src/catalog.cpp src/catalog.h src/trial.cpp src/trial.h)
   target_link_libraries(test-lock PRIVATE Qt6::Test Qt6::Gui Qt6::Network Qt6::Concurrent ZLIB::ZLIB)
   add_test(NAME lock COMMAND test-lock)
+  qt_add_executable(test-nixerror tests/nixerror.cpp src/nixerror.cpp src/nixerror.h)
+  target_link_libraries(test-nixerror PRIVATE Qt6::Test)
+  add_test(NAME nixerror COMMAND test-nixerror)
   qt_add_executable(test-ansitext tests/ansitext.cpp src/ansitext.cpp src/ansitext.h)
   target_link_libraries(test-ansitext PRIVATE Qt6::Test Qt6::Gui)
   add_test(NAME ansitext COMMAND test-ansitext)

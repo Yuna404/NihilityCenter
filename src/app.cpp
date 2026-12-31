@@ -65,6 +65,7 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
     , m_services(setup.missing, setup.sessions)
     , m_compositor(m_screens.compositor(), m_screens.socket())
     , m_updates(setup.flake)
+    , m_report(&m_store, &m_updates)
     , m_wizard(&m_store, !setup.valid() && setup.flake.isEmpty())
     , m_config(setup.config)
     , m_known(configuration())
@@ -241,6 +242,7 @@ void Application::open(const QString &page)
         { u"templates"_s, QVariant::fromValue<QObject *>(&m_templates) },
         { u"permissions"_s, QVariant::fromValue<QObject *>(&m_permissions) },
         { u"updates"_s, QVariant::fromValue<QObject *>(&m_updates) },
+        { u"report"_s, QVariant::fromValue<QObject *>(&m_report) },
         { u"protons"_s, QVariant::fromValue<QObject *>(&m_protons) },
         { u"gaming"_s, QVariant::fromValue<QObject *>(&m_gaming) },
         { u"shaders"_s, QVariant::fromValue<QObject *>(&m_shaders) },
