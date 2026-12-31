@@ -12,6 +12,12 @@ class Gaming : public QObject {
     Q_PROPERTY(QString card READ card CONSTANT)
     // The variables of the [global] part of the file.
     Q_PROPERTY(QVariantMap everywhere READ everywhere NOTIFY changed)
+    // The installed games of Steam: id, name, banner (a picture on the disk, or nothing), wineland (it runs with that Proton),
+    // and variables, its own part of the file.
+    Q_PROPERTY(QVariantList games READ games NOTIFY changed)
+    // When the computer uses its full power: "always" or "game", only while a game runs.
+    // Nothing when the system does not offer the choice: it is a service of NihilityOS, for computers that are not laptops.
+    Q_PROPERTY(QString performance READ performance NOTIFY changed)
     // False when the file belongs to the configuration of NixOS.
     Q_PROPERTY(bool writable READ writable NOTIFY changed)
     Q_PROPERTY(bool failed READ failed NOTIFY changed)
@@ -22,6 +28,8 @@ public:
     QVariantList groups() const { return m_groups; }
     QString card() const { return m_card; }
     QVariantMap everywhere() const { return m_everywhere; }
+    QVariantList games() const;
+    QString performance() const;
     bool writable() const { return m_writable; }
     bool failed() const { return m_failed; }
 
@@ -29,12 +37,17 @@ public:
     Q_INVOKABLE void refresh();
     // For every game. An empty value takes the variable out.
     Q_INVOKABLE void set(const QVariantMap &variables);
+    Q_INVOKABLE void findGames();
+    // The same for one game of Steam, by its number. It wins over the ones of every game.
+    Q_INVOKABLE void setGame(const QString &id, const QVariantMap &variables);
+    // The service of NihilityOS sees the change by itself. "always" takes the file away.
+    Q_INVOKABLE void setPerformance(const QString &when);
     Q_INVOKABLE void copy(const QString &text);
 
     static QString file();
-    static QVariantMap read(const QString &text);
-    // Only touches the lines of these variables in [global].
-    static QString edit(const QString &text, const QVariantMap &variables);
+    static QVariantMap read(const QString &text, const QString &wanted = QStringLiteral("global"));
+    // Only touches the lines of these variables in [global], or in the part of a game.
+    static QString edit(const QString &text, const QVariantMap &variables, const QString &wanted = QStringLiteral("global"));
     // "rx9000", "rx7000", "rx6000", "amd", "rtx", "gtx", "arc" or "intel", from the numbers of a PCI device.
     static QString card(uint vendor, uint device);
 
@@ -42,6 +55,11 @@ signals:
     void changed();
 
 private:
+    void write(const QString &part, const QVariantMap &variables);
+    void reload();
+
+    QString m_text; // of the file
+    QVariantList m_games;
     QVariantList m_groups;
     QString m_card;
     QVariantMap m_everywhere;

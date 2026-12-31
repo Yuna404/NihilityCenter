@@ -12,22 +12,11 @@ TunePage {
     Component.onCompleted: gaming.refresh()
     Connections { target: Qt.application; function onStateChanged() { if (Qt.application.state === Qt.ApplicationActive) gaming.refresh(); } }
 
-    // From the documentation of Proton Wineland (docs/UPSCALERS.md), read on 2026-12-31.
-    readonly property var presets: ({
-        rtx: { PROTON_UPSCALER_UPGRADE: "1" },
-        gtx: { PROTON_UPSCALER_UPGRADE: "1" },
-        rx9000: { PROTON_UPSCALER_UPGRADE: "1" },
-        rx7000: { PROTON_UPSCALER_UPGRADE: "1" },
-        rx6000: { PROTON_UPSCALER_UPGRADE: "1", WINE_FSR4_LITE: "1" },
-        amd: {},
-        arc: { PROTON_UPSCALER_UPGRADE: "1" },
-        intel: {}
-    })
-    readonly property var fast: ({ PROTON_DXVK_LOWLATENCY: "1" })
-    readonly property var names: ["PROTON_UPSCALER_UPGRADE", "WINE_FSR4_LITE", "PROTON_DXVK_LOWLATENCY"] // all that a preset can write
+    readonly property var presets: PresetList.cards
+    readonly property var names: PresetList.names
     property string card: presets[gaming.card] ? gaming.card : "rtx"
     property string style: gaming.everywhere.PROTON_DXVK_LOWLATENCY === "1" ? "fast" : "normal"
-    readonly property var preset: Object.assign({}, presets[card], style === "fast" ? fast : {})
+    readonly property var preset: PresetList.preset(card, style)
     readonly property bool empty: Object.keys(preset).length === 0
     readonly property bool on: names.some(name => gaming.everywhere[name] === "1")
     readonly property bool same: on && names.every(name => (gaming.everywhere[name] ?? "") === (preset[name] ?? ""))
@@ -139,6 +128,21 @@ TunePage {
                 name: Tr.t("gmScreen")
                 note: Tr.t("gmScreenText")
                 ScreenChoice { enabled: gaming.writable; name: Tr.t("gmScreen"); value: gaming.everywhere.WAYLANDDRV_PRIMARY_MONITOR ?? ""; onPicked: value => gaming.set({ WAYLANDDRV_PRIMARY_MONITOR: value }) }
+            }
+        }
+    }
+    TuneCard {
+        visible: gaming.performance !== ""
+        title: Tr.t("gmPower")
+        Column {
+            width: parent.width
+            topPadding: 4
+            bottomPadding: 8
+            spacing: 10
+            Setting {
+                name: Tr.t("gmPowerName")
+                note: Tr.t(gaming.performance === "game" ? "gmPowerGame" : "gmPowerAlways")
+                Segments { name: Tr.t("gmPowerName"); values: ["always", "game"]; current: gaming.performance; label: value => Tr.t(value === "game" ? "gmPowerOnlyGame" : "gmPowerOn"); plain: "always"; onPicked: value => gaming.setPerformance(value) }
             }
         }
     }
