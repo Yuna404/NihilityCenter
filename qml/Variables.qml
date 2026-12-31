@@ -113,7 +113,7 @@ Item {
         visible: height > 0
         clip: true
         radius: 16
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: Qt.alpha(theme.colors.accent, 0.6)
         Behavior on height { NumberAnimation { duration: Motion.normal; easing { type: Easing.BezierSpline; bezierCurve: Motion.standard } } }

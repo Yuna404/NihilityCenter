@@ -84,7 +84,7 @@ Sheet {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         background: Rectangle {
             radius: 14
-            color: choice.hovered ? theme.colors.surfaceHover : theme.colors.surface
+            color: choice.hovered ? theme.cardHover : theme.card
             border.width: choice.visualFocus ? 2 : 1
             border.color: choice.visualFocus || choice.hovered ? choice.tone : theme.colors.border
             Behavior on color { ColorAnimation { duration: Motion.quick } }

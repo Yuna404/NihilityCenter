@@ -101,7 +101,7 @@ Item {
         width: parent.width
         height: picker.visible ? 84 : 74
         radius: 14
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: theme.colors.border
 
@@ -258,7 +258,7 @@ Item {
                     width: parent.width
                     height: rows.implicitHeight + 32
                     radius: 14
-                    color: theme.colors.surface
+                    color: theme.card
                     border.width: 1
                     border.color: theme.colors.border
                     Column {
@@ -306,7 +306,7 @@ Item {
                     width: picture.status === Image.Ready ? 270 * picture.implicitWidth / Math.max(1, picture.implicitHeight) : 440
                     height: 270
                     radius: 12
-                    color: theme.colors.surface
+                    color: theme.card
                     Image { id: picture; anchors.fill: parent; source: shot.modelData; asynchronous: true; fillMode: Image.PreserveAspectFit; mipmap: true }
                 }
             }

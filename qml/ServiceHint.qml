@@ -13,7 +13,7 @@ Rectangle {
 
     height: Math.max(56, words.implicitHeight + 24)
     radius: 14
-    color: Qt.tint(theme.colors.surface, theme.colors.accentSoft)
+    color: Qt.tint(theme.card, theme.colors.accentSoft)
     border.width: 1
     border.color: theme.colors.border
 

@@ -58,7 +58,7 @@ Item {
                 width: parent.width
                 height: 230
                 radius: 16
-                color: theme.colors.surface
+                color: theme.card
                 border.width: 1
                 border.color: theme.colors.border
                 clip: true
@@ -155,7 +155,7 @@ Item {
                 width: parent.width
                 height: settings.implicitHeight + 32
                 radius: 16
-                color: theme.colors.surface
+                color: theme.card
                 border.width: 1
                 border.color: theme.colors.border
                 enabled: root.free

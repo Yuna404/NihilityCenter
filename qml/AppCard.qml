@@ -23,7 +23,7 @@ AbstractButton {
 
     background: Rectangle {
         radius: 14
-        color: root.hovered ? theme.colors.surfaceHover : theme.colors.surface
+        color: root.hovered ? theme.cardHover : theme.card
         border.width: root.visualFocus ? 2 : 1
         border.color: root.visualFocus || root.hovered ? theme.colors.accent : theme.colors.border
         Behavior on color { ColorAnimation { duration: Motion.quick } }

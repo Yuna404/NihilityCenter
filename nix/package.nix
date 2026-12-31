@@ -38,6 +38,7 @@ stdenv.mkDerivation {
     cmake
     ninja
     pkg-config
+    qt6.qtshadertools
     qt6.wrapQtAppsHook
   ];
   buildInputs = [

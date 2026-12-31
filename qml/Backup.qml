@@ -92,7 +92,7 @@ Item {
     }
     component Card: Rectangle {
         radius: 16
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: theme.colors.border
     }
@@ -207,7 +207,7 @@ Item {
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: Rectangle {
                     radius: 11
-                    color: line.active ? Qt.tint(theme.colors.surface, theme.colors.accentSoft) : line.hovered ? theme.colors.surfaceHover : "transparent"
+                    color: line.active ? Qt.tint(theme.card, theme.colors.accentSoft) : line.hovered ? theme.colors.surfaceHover : "transparent"
                     border.width: line.visualFocus ? 2 : 0
                     border.color: theme.colors.accent
                     Behavior on color { ColorAnimation { duration: Motion.quick } }

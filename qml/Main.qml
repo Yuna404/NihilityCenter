@@ -233,7 +233,7 @@ ApplicationWindow {
         anchors.fill: parent
         color: "transparent"
 
-        // Only these two backgrounds are transparent.
+        // These two backgrounds are the most transparent. The cards are a little, see Theme::card.
         Rectangle {
             visible: !wizard.needed
             anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: parent.bottom }
@@ -332,7 +332,7 @@ ApplicationWindow {
                 onTextChanged: window.opened = ""
                 background: Rectangle {
                     radius: height / 2
-                    color: theme.colors.surface
+                    color: theme.card
                     border.width: 1
                     border.color: search.activeFocus ? theme.colors.accent : theme.colors.border
                     Behavior on border.color { ColorAnimation { duration: Motion.quick } }
@@ -460,7 +460,7 @@ ApplicationWindow {
             height: store.pendingCount > 0 ? 66 : 0
             visible: height > 0
             clip: true
-            color: theme.colors.surface
+            color: theme.card
             Behavior on height { NumberAnimation { duration: Motion.slow; easing { type: Easing.BezierSpline; bezierCurve: Motion.arrive } } }
 
             Text {

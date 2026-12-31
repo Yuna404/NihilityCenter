@@ -21,7 +21,7 @@ Flickable {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         background: Rectangle {
             radius: height / 2
-            color: arrow.hovered ? theme.colors.surfaceHover : theme.colors.surface
+            color: arrow.hovered ? theme.cardHover : theme.card
             border.width: 1
             border.color: arrow.visualFocus ? theme.colors.accent : theme.colors.border
             Ripple { control: arrow; radius: parent.radius }
@@ -111,7 +111,7 @@ Flickable {
             width: parent.width
             height: adviceBox.implicitHeight + 36
             radius: 14
-            color: Qt.tint(theme.colors.surface, theme.colors.accentSoft)
+            color: Qt.tint(theme.card, theme.colors.accentSoft)
             border.width: 1
             border.color: theme.colors.border
             Icon { x: 18; y: 18; width: 24; height: 24; name: "package"; color: theme.colors.accent }

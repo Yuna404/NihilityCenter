@@ -37,7 +37,7 @@ Rectangle {
     width: parent?.width ?? 0
     height: all.implicitHeight + (first ? 48 : 36)
     radius: 16
-    color: first ? Qt.tint(theme.colors.surface, Qt.alpha(theme.colors.accent, 0.07)) : plain ? theme.colors.window : theme.colors.surface
+    color: first ? Qt.tint(theme.card, Qt.alpha(theme.colors.accent, 0.07)) : plain ? Qt.alpha(theme.colors.window, theme.card.a) : theme.card
     border.width: first ? 2 : 1
     border.color: first ? Qt.alpha(theme.colors.accent, 0.6) : theme.colors.border
 

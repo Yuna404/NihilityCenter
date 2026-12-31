@@ -216,6 +216,7 @@ To start it in the tray with your session, run `nihility-center --hidden`. Closi
 
 The gear at the bottom of the window sets the theme, the transparency of the background and the language, and adds or removes Flatpak.
 The blur behind it comes from your compositor.
+Cards, popups and menus follow this transparency too, but let at most 18 % of the wallpaper through, so that the text stays readable.
 
 ## Nihility Gaming
 

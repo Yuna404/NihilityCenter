@@ -187,7 +187,7 @@ Popup {
                 selectedTextColor: theme.colors.onAccent
                 font.pixelSize: 14
                 onTextChanged: { root.rebuild(); list.positionViewAtBeginning(); }
-                background: Rectangle { radius: height / 2; color: theme.colors.surface; border.width: 1; border.color: filter.activeFocus ? theme.colors.accent : theme.colors.border }
+                background: Rectangle { radius: height / 2; color: theme.card; border.width: 1; border.color: filter.activeFocus ? theme.colors.accent : theme.colors.border }
             }
             PushButton {
                 id: changedOnly
@@ -234,7 +234,7 @@ Popup {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: row.modelData.level * 22; bottomMargin: 6 }
                     height: 60
                     radius: 12
-                    color: theme.colors.surface
+                    color: theme.card
                     border.width: 1
                     border.color: row.changed ? theme.colors.accent : theme.colors.border
                     MouseArea { anchors.fill: parent; enabled: row.modelData.type === "bool"; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: row.flip() }
@@ -302,6 +302,7 @@ Popup {
                             width: combo.width
                             height: Math.min(contentItem.contentHeight + 8, 250)
                             padding: 4
+                            margins: 8
                             background: Glass { radius: 10 }
                             contentItem: ListView { clip: true; model: combo.popup.visible ? combo.delegateModel : null; currentIndex: combo.highlightedIndex; ScrollBar.vertical: ScrollBar { } }
                         }

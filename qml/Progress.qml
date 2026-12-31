@@ -141,7 +141,7 @@ Rectangle {
                     onAccepted: root.send()
                     background: Rectangle {
                         radius: height / 2
-                        color: theme.colors.surface
+                        color: theme.card
                         border.width: 1
                         border.color: store.wrongPassword ? theme.colors.danger : password.activeFocus ? theme.colors.accent : theme.colors.border
                         Behavior on border.color { ColorAnimation { duration: Motion.quick } }

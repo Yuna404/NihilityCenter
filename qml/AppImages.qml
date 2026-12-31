@@ -54,7 +54,7 @@ Flickable {
             width: parent.width
             height: box.implicitHeight + 40
             radius: 14
-            color: drop.containsDrag ? theme.colors.surfaceHover : theme.colors.surface
+            color: drop.containsDrag ? theme.cardHover : theme.card
             border.width: 1
             border.color: drop.containsDrag ? theme.colors.accent : theme.colors.border
             Behavior on color { ColorAnimation { duration: Motion.quick } }
@@ -182,7 +182,7 @@ Flickable {
                     width: parent.width
                     height: 74
                     radius: 14
-                    color: theme.colors.surface
+                    color: theme.card
                     border.width: 1
                     border.color: theme.colors.border
 

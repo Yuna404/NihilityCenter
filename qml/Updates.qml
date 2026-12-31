@@ -69,7 +69,7 @@ Flickable {
         property string title
         property color ink: theme.colors.text
         radius: 16
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: theme.colors.border
         Text { id: name; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 } text: card.title; color: card.ink; font.pixelSize: 17; font.weight: Font.Bold; elide: Text.ElideRight }

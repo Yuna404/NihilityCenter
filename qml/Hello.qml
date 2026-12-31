@@ -136,7 +136,7 @@ ApplicationWindow {
             id: bar
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 66
-            color: theme.colors.surface
+            color: theme.card
             SettingsMenu { id: gear; x: 16; anchors.verticalCenter: parent.verticalCenter; onThemePicked: id => theme.choice = id }
             Row {
                 anchors.centerIn: parent
@@ -176,7 +176,7 @@ ApplicationWindow {
                 width: Math.min(560, parent.width)
                 height: Math.max(note.implicitHeight, 44) + 32
                 radius: 16
-                color: theme.colors.surface
+                color: theme.card
                 border.width: 1
                 border.color: theme.colors.border
                 KeyCaps { id: cap; x: 20; anchors.verticalCenter: parent.verticalCenter; size: 40; keys: "Mod" }
@@ -285,7 +285,7 @@ ApplicationWindow {
                     text: modelData.name
                     onClicked: app.openOther(modelData.id)
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    background: Rectangle { radius: 16; color: card.hovered ? theme.colors.surfaceHover : theme.colors.surface; border.width: card.visualFocus ? 2 : 1; border.color: card.visualFocus ? theme.colors.accent : theme.colors.border; Behavior on color { ColorAnimation { duration: Motion.quick } } Ripple { control: card; radius: parent.radius } }
+                    background: Rectangle { radius: 16; color: card.hovered ? theme.cardHover : theme.card; border.width: card.visualFocus ? 2 : 1; border.color: card.visualFocus ? theme.colors.accent : theme.colors.border; Behavior on color { ColorAnimation { duration: Motion.quick } } Ripple { control: card; radius: parent.radius } }
                     contentItem: Item {
                         Image { id: face; x: 16; anchors.verticalCenter: parent.verticalCenter; width: 48; height: 48; source: card.modelData.logo; sourceSize: Qt.size(96, 96) }
                         Column {

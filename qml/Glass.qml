@@ -9,14 +9,14 @@ Rectangle {
     property color tint: theme.colors.window
     // The page of this window, see Main.qml.
     readonly property Item page: Window.window?.backdrop ?? null
+    readonly property bool blurred: page !== null && GraphicsInfo.api !== GraphicsInfo.Software
 
     radius: 20
-    // Opaque: the sharp page must not show through the blurred one.
-    color: tint
+    color: blurred ? "transparent" : tint
 
     Loader {
         anchors.fill: parent
-        active: root.visible && root.page !== null && root.width > 0 && root.height > 0
+        active: root.visible && root.blurred && root.width > 0 && root.height > 0
         sourceComponent: Item {
             ShaderEffectSource {
                 id: behind
@@ -28,20 +28,28 @@ Rectangle {
                 // Four times fewer pixels, the blur hides it.
                 textureSize: Qt.size(Math.ceil(root.width / 2), Math.ceil(root.height / 2))
             }
-            Rectangle { id: shape; anchors.fill: parent; radius: root.radius; visible: false; layer.enabled: true }
             MultiEffect {
+                id: soft
                 anchors.fill: parent
+                visible: false
+                layer.enabled: true
                 source: behind
                 autoPaddingEnabled: false
                 blurEnabled: true
                 blur: 1
                 blurMax: 48
-                maskEnabled: true
-                maskSource: shape
-                maskThresholdMin: 0.5
-                maskSpreadAtMin: 1
+            }
+            // Without blending, it takes the place of the sharp page: the wallpaper, which the compositor blurs, shows here too.
+            ShaderEffect {
+                anchors.fill: parent
+                blending: false
+                fragmentShader: "glass.frag.qsb"
+                property var source: soft
+                property color tint: Qt.alpha(root.tint, theme.glass)
+                property real radius: root.radius
+                property size size: Qt.size(width, height)
             }
         }
     }
-    Rectangle { anchors.fill: parent; radius: root.radius; color: Qt.alpha(root.tint, 0.8); border.width: 1; border.color: theme.colors.border }
+    Rectangle { anchors.fill: parent; radius: root.radius; color: "transparent"; border.width: 1; border.color: theme.colors.border }
 }

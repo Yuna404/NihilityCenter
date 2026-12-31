@@ -183,7 +183,7 @@ Item {
                             width: summary.width
                             height: about.implicitHeight + 28
                             radius: 14
-                            color: theme.colors.surface
+                            color: theme.card
                             readonly property bool risky: fresh && updates.risky(modelData)
                             readonly property bool ticked: fresh && updates.chosen(modelData)
                             border.width: risky && !ticked ? 2 : 1
@@ -286,7 +286,7 @@ Item {
                 width: parent.width
                 height: servers.implicitHeight + 24
                 radius: 12
-                color: theme.colors.surface
+                color: theme.card
                 Text { id: servers; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 } text: cache.fresh.join("\n"); color: theme.colors.text; font.pixelSize: 13; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText }
             }
             Text { width: parent.width; text: Tr.t("cacheRisk"); color: theme.colors.warning; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
@@ -312,7 +312,7 @@ Item {
         width: parent?.width ?? 0
         height: 74
         radius: 14
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: theme.colors.border
     }
@@ -370,7 +370,7 @@ Item {
                     onAccepted: root.add()
                     background: Rectangle {
                         radius: height / 2
-                        color: theme.colors.surface
+                        color: theme.card
                         border.width: 1
                         border.color: field.activeFocus ? theme.colors.accent : theme.colors.border
                     }

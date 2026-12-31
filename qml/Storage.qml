@@ -139,7 +139,7 @@ Flickable {
         width: content.width
         height: box.implicitHeight + 40
         radius: 16
-        color: theme.colors.surface
+        color: theme.card
         border.width: 1
         border.color: theme.colors.border
         Column {
