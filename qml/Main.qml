@@ -212,6 +212,8 @@ ApplicationWindow {
         height: 42
         text: Tr.t(page)
         onClicked: window.go(page)
+        onActiveChanged: if (active) Qt.callLater(roll.show, nav)
+        Connections { target: roll; enabled: nav.active; function onHeightChanged() { roll.show(nav); } }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         background: Rectangle {
             radius: 11
@@ -286,6 +288,12 @@ ApplicationWindow {
                 onPicked: value => saveFirst.ask(() => store.changeShell(value), { title: Tr.t("shellSure").arg(label(value)), text: Tr.t("shellSureText-" + value) })
             }
             Flickable {
+                id: roll
+                // The page on screen stays in sight in a small window.
+                function show(entry) {
+                    const top = entry.mapToItem(menu, 0, 0).y;
+                    contentY = Math.max(0, Math.min(Math.max(contentY, top + entry.height - height), top));
+                }
                 anchors { left: parent.left; right: parent.right; top: shells.visible ? shells.bottom : brand.bottom; bottom: about.top; topMargin: 20; bottomMargin: 8; leftMargin: 12; rightMargin: 12 }
                 contentHeight: menu.implicitHeight
                 clip: true
