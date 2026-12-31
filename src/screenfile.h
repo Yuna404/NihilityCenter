@@ -28,6 +28,5 @@ QString niriVrr(const QString &text, const QString &section);
 
 // The same values, in the words of Umbriel.
 QMap<QString, QString> umbrielWords(const QVariantMap &values);
-QString umbrielKey(const QString &name);
 
 }

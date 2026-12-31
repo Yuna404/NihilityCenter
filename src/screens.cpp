@@ -1,5 +1,6 @@
 #include "screens.h"
 
+#include "configtext.h"
 #include "screenfile.h"
 
 #include <QDebug>
@@ -12,13 +13,14 @@
 #include <QJsonObject>
 #include <QLocalSocket>
 #include <QProcess>
-#include <QSaveFile>
 #include <QStandardPaths>
 #include <QtConcurrentRun>
 
 #include <cmath>
 
 using namespace Qt::StringLiterals;
+using ConfigText::readText;
+using ConfigText::writeText;
 
 namespace {
 
@@ -41,7 +43,7 @@ QByteArray command(const QString &name, const QStringList &arguments = {})
 
 QString key(const QString &section, const QString &setting)
 {
-    return u"output."_s + ScreenFile::umbrielKey(section) + u'.' + setting;
+    return u"output."_s + ConfigText::umbrielKey(section) + u'.' + setting;
 }
 
 bool turned(const QString &transform)
@@ -98,19 +100,6 @@ Screen *find(QList<Screen> &screens, const QString &name)
 {
     const auto it = std::find_if(screens.begin(), screens.end(), [&](const Screen &one) { return one.name == name; });
     return it == screens.end() ? nullptr : &*it;
-}
-
-QString readText(const QString &path)
-{
-    QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
-}
-
-// Through the links, so the dotfiles stay where they are.
-bool writeText(const QString &path, const QString &text)
-{
-    QSaveFile file(path);
-    return file.open(QIODevice::WriteOnly) && file.write(text.toUtf8()) >= 0 && file.commit();
 }
 
 } // namespace
@@ -258,7 +247,7 @@ QList<Screen> Screens::read(const Replies &replies) const
             add(screen, nameless ? QString() : make, nameless ? QString() : model, value["serial"_L1].toString(), physical.at(0).toDouble(), physical.at(1).toDouble());
             // A monitor that waits for a game does not run it now.
             if (!list.isEmpty() && list.last().name == screen.name && !screen.vrr.isEmpty()) {
-                const ScreenFile::Place place = ScreenFile::findNiri(root(), list.last().names);
+                const ScreenFile::Place place = ScreenFile::findNiri(ConfigText::root(niri()), list.last().names);
                 if (!place.section.isEmpty() && ScreenFile::niriVrr(readText(place.file), place.section) == "demand"_L1)
                     list.last().vrr = u"demand"_s;
             }
@@ -608,12 +597,6 @@ void Screens::finish(const QString &problem)
     refresh();
 }
 
-QString Screens::root() const
-{
-    const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
-    return folder + (niri() ? u"/niri/config.kdl"_s : u"/umbriel/config.toml"_s);
-}
-
 void Screens::apply()
 {
     if (m_state != "idle"_L1 || !dirty())
@@ -625,13 +608,10 @@ void Screens::apply()
     // Better to know now that the choice cannot be kept.
     m_sections.clear();
     for (const Screen &screen : std::as_const(m_draft)) {
-        const ScreenFile::Place place = niri() ? ScreenFile::findNiri(root(), screen.names) : ScreenFile::findUmbriel(root(), screen.names);
+        const ScreenFile::Place place = niri() ? ScreenFile::findNiri(ConfigText::root(niri()), screen.names) : ScreenFile::findUmbriel(ConfigText::root(niri()), screen.names);
         if (!place.section.isEmpty())
             m_sections[screen.name] = place.section;
-        const QFileInfo file(place.file);
-        const bool open = file.exists() ? file.isWritable() && QFileInfo(QFileInfo(file.canonicalFilePath()).path()).isWritable()
-                                       : !QFileInfo::exists(file.path()) || QFileInfo(file.path()).isWritable();
-        if (!open || (file.exists() && file.canonicalFilePath().startsWith("/nix/store/"_L1))) {
+        if (!ConfigText::writable(place.file)) {
             finish(u"locked"_s);
             return;
         }
@@ -703,7 +683,7 @@ void Screens::check(const std::function<void(bool)> &answer)
         if (number == m_asked)
             answer(watcher->result());
     });
-    watcher->setFuture(QtConcurrent::run([root = root(), niri = niri()] {
+    watcher->setFuture(QtConcurrent::run([root = ConfigText::root(niri()), niri = niri()] {
         if (!QFileInfo::exists(root))
             return false;
         QProcess process;
@@ -735,22 +715,19 @@ void Screens::write()
     m_old.clear();
     QMap<QString, QString> texts;
     for (const auto &[screen, values] : changes(m_real, m_draft)) {
-        const ScreenFile::Place place = niri() ? ScreenFile::findNiri(root(), screen.names) : ScreenFile::findUmbriel(root(), screen.names);
+        const ScreenFile::Place place = niri() ? ScreenFile::findNiri(ConfigText::root(niri()), screen.names) : ScreenFile::findUmbriel(ConfigText::root(niri()), screen.names);
         if (!texts.contains(place.file)) {
             const bool exists = QFileInfo::exists(place.file);
             QString text = readText(place.file);
             m_old[place.file] = exists ? (text.isNull() ? u""_s : text) : QString();
             if (!exists) {
                 // The session uses the settings of the system: the new file starts from them.
-                const QString name = niri() ? u"/etc/niri/config.kdl"_s : QStandardPaths::locate(QStandardPaths::GenericConfigLocation, u"umbriel/config.toml"_s);
-                const QString shared = QStandardPaths::locate(QStandardPaths::GenericDataLocation, u"umbriel/config.toml"_s);
-                const QString source = QFileInfo::exists(name) ? name : niri() ? QString() : shared;
-                if (source.isEmpty()) {
+                text = ConfigText::seed(niri());
+                if (text.isEmpty()) {
                     m_old.clear();
                     putBack(u"locked"_s);
                     return;
                 }
-                text = niri() ? u"include \"%1\"\n"_s.arg(source) : u"[include]\nfiles = [\"%1\"]\n"_s.arg(source);
             }
             texts[place.file] = text;
         }

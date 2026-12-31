@@ -28,8 +28,11 @@ qt_add_executable(nihility-center
   src/leftovers.cpp src/leftovers.h
   src/storage.cpp src/storage.h
   src/flakefile.cpp src/flakefile.h
+  src/configtext.cpp src/configtext.h
   src/screenfile.cpp src/screenfile.h
   src/screens.cpp src/screens.h
+  src/compositorfile.cpp src/compositorfile.h
+  src/compositor.cpp src/compositor.h
   src/updates.cpp src/updates.h
   src/wizard.cpp src/wizard.h
 )
@@ -44,7 +47,7 @@ endforeach()
 
 set_source_files_properties(qml/Tr.qml qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
-qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/featured.json data/matches.json data/services.json data/options.nix data/nihility-center.svg data/acheron.png ${LOGOS})
+qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/matches.json data/services.json data/options.nix data/nihility-center.svg data/acheron.png ${LOGOS})
 target_link_libraries(nihility-center PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
 
 include(GNUInstallDirs)
@@ -60,7 +63,10 @@ option(BUILD_TESTING "Build the checks" OFF)
 if(BUILD_TESTING)
   enable_testing()
   find_package(Qt6 REQUIRED COMPONENTS Test)
-  qt_add_executable(test-screens tests/screens.cpp src/screens.cpp src/screens.h src/screenfile.cpp src/screenfile.h)
+  qt_add_executable(test-screens tests/screens.cpp src/screens.cpp src/screens.h src/configtext.cpp src/configtext.h src/screenfile.cpp src/screenfile.h)
   target_link_libraries(test-screens PRIVATE Qt6::Test Qt6::Network Qt6::Concurrent)
   add_test(NAME screens COMMAND test-screens)
+  qt_add_executable(test-compositor tests/compositor.cpp src/compositorfile.cpp src/compositorfile.h src/configtext.cpp src/configtext.h)
+  target_link_libraries(test-compositor PRIVATE Qt6::Test)
+  add_test(NAME compositor COMMAND test-compositor)
 endif()

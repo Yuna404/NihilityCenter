@@ -1,0 +1,236 @@
+// The settings, the rules, the shortcuts and the session of Niri and Umbriel in their files. Built with -DBUILD_TESTING=ON, run by ctest.
+#include "../src/compositorfile.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+
+class TestCompositor : public QObject {
+    Q_OBJECT
+
+    QTemporaryDir m_folder;
+    QString path(const QString &name) const { return m_folder.filePath(name); }
+    void put(const QString &name, const QString &text) const
+    {
+        QDir().mkpath(QFileInfo(path(name)).path());
+        QVERIFY(ConfigText::writeText(path(name), text));
+    }
+    // The change goes to the disk, like in the application.
+    QString after(CompositorFile &file, const QString &name) const
+    {
+        for (auto it = file.changed().cbegin(); it != file.changed().cend(); ++it)
+            ConfigText::writeText(it.key(), it.value());
+        return ConfigText::readText(path(name));
+    }
+    static Setting one(const QString &path, const QString &type, const QString &kind = {}, const QVariant &fallback = {})
+    {
+        return { path, type, path.split(path.contains(u'/') ? u'/' : u'.'), kind, {}, fallback, false };
+    }
+
+private slots:
+    void umbrielSettings()
+    {
+        put(u"config.toml"_s, u"[include]\nfiles = [\n  \"modules/look.toml\", # mine\n  'binds.toml',\n]\n[include.optional]\nfiles = [\"themes/umbriel.toml\", \"gone.toml\"]\n\n[general]\nautostart = []\n"_s);
+        put(u"modules/look.toml"_s, u"# My look\n[appearance]\ncorner_radius = 15 # round\nblur = { enabled = true, radius = 4 }\n\n[layout]\ngap = 15\n"_s);
+        put(u"binds.toml"_s, u"[keybinds]\n\"Mod+Q\" = { action = \"window-close\", repeat = false }\n\"Mod+1\" = \"workspace-switch --index 1\"\n"_s);
+        put(u"themes/umbriel.toml"_s, u"[colors.border]\nfocused = \"#112233\"\n"_s);
+        const QString root = path(u"config.toml"_s);
+
+        auto file = CompositorFile::open(false, root);
+        QCOMPARE(file->get(one(u"layout.gap"_s, u"int"_s)).toInt(), 15);
+        QCOMPARE(file->get(one(u"appearance.blur.radius"_s, u"int"_s)).toInt(), 4);
+        QVERIFY(!file->get(one(u"appearance.blur.passes"_s, u"int"_s)).isValid());
+        file->set(one(u"appearance.corner_radius"_s, u"int"_s), 8);
+        file->set(one(u"appearance.blur.radius"_s, u"int"_s), 9);
+        file->set(one(u"appearance.blur.passes"_s, u"int"_s), 3);
+        file->set(one(u"appearance.border_width"_s, u"int"_s), 5);
+        file->set(one(u"appearance.shadow.enabled"_s, u"bool"_s), false);
+        QCOMPARE(after(*file, u"modules/look.toml"_s),
+            u"# My look\n[appearance]\ncorner_radius = 8 # round\nblur = { enabled = true, radius = 9, passes = 3 }\nborder_width = 5\n\n[layout]\ngap = 15\n\n[appearance.shadow]\nenabled = false\n"_s);
+        QCOMPARE(file->changed().size(), 1);
+
+        // The colors are written again by matugen: the main file wins over them.
+        file = CompositorFile::open(false, root);
+        file->set(one(u"colors.border.focused"_s, u"color"_s), u"#ffffff"_s);
+        QVERIFY(after(*file, u"config.toml"_s).endsWith(u"\n[colors.border]\nfocused = \"#ffffff\"\n"_s));
+        QCOMPARE(ConfigText::readText(path(u"themes/umbriel.toml"_s)), u"[colors.border]\nfocused = \"#112233\"\n"_s);
+        QCOMPARE(CompositorFile::open(false, root)->get(one(u"colors.border.focused"_s, u"color"_s)).toString(), u"#ffffff"_s);
+        QVERIFY(!file->failed());
+    }
+
+    void umbrielSession()
+    {
+        put(u"config.toml"_s, u"[general]\nautostart = [\n  \"one\",\n  \"two 'x'\", # second\n]\n\n[environment]\nA = \"1\"\nB = \"2\" # why\n"_s);
+        auto file = CompositorFile::open(false, path(u"config.toml"_s));
+        QCOMPARE(file->startup(), QStringList({ u"one"_s, u"two 'x'"_s }));
+        file->addStartup(u"say \"hi\""_s);
+        file->removeStartup(0);
+        file->setEnvironment(u"B"_s, QString());
+        file->setEnvironment(u"C"_s, u"x y"_s);
+        QCOMPARE(after(*file, u"config.toml"_s), u"[general]\nautostart = [\n  \"two 'x'\",\n  \"say \\\"hi\\\"\", # second\n]\n\n[environment]\nA = \"1\"\nC = \"x y\"\n"_s);
+        QCOMPARE(file->startup(), QStringList({ u"two 'x'"_s, u"say \"hi\""_s }));
+        file->removeStartup(1);
+        file->removeStartup(0);
+        QCOMPARE(file->startup(), QStringList());
+        QVERIFY(!file->failed());
+    }
+
+    void umbrielRules()
+    {
+        const QString first = u"# Terminal\n[[window_rule]]\nmatch.app_id = [\n  \"^underterm$\",\n]\n\nblur = true\nwindow_effect = \"x\"\n\n"_s;
+        const QString second = u"[[window_rule]]\nopacity = 0.9\ndefault_floating_size_px = { width = 800, height = 600 }\n[window_rule.match]\ntitle = \"^A$\"\nis_floating = true\n"_s;
+        put(u"config.toml"_s, first + second + u"\n[layout]\ngap = 3\n"_s);
+        const QList<Setting> known { { u"blur"_s, u"bool"_s, { u"blur"_s }, {}, {}, {}, false }, { u"opacity"_s, u"float"_s, { u"opacity"_s }, {}, {}, {}, false },
+            { u"size"_s, u"size"_s, { u"default_floating_size_px"_s }, {}, {}, {}, false } };
+        auto file = CompositorFile::open(false, path(u"config.toml"_s));
+        auto rules = file->rules(known);
+        QCOMPARE(rules.size(), 2);
+        QCOMPARE(rules[0].apps, QStringList(u"^underterm$"_s));
+        QCOMPARE(rules[0].effects, QVariantMap({ { u"blur"_s, true } }));
+        QCOMPARE(rules[0].hidden, 1);
+        QVERIFY(rules[0].single && !rules[1].single);
+        QCOMPARE(rules[1].titles, QStringList(u"^A$"_s));
+        QCOMPARE(rules[1].effects.value(u"size"_s).toString(), u"800x600"_s);
+        QCOMPARE(rules[1].hidden, 0);
+
+        file->changeRule(0, { { known[0], QVariant() }, { known[1], 0.5 } });
+        file->changeRule(1, { { known[2], u"100x200"_s } });
+        file->matchRule(0, u"^foot$"_s, u"^T$"_s);
+        file->addRule(u"^nihility-center$"_s, {}, { { known[0], true } });
+        const QString text = after(*file, u"config.toml"_s);
+        QVERIFY(text.startsWith(u"# Terminal\n[[window_rule]]\n"_s));
+        QVERIFY(text.endsWith(u"[layout]\ngap = 3\n\n[[window_rule]]\nmatch.app_id = [\n  \"^nihility-center$\",\n]\n\nblur = true\n"_s));
+        rules = CompositorFile::open(false, path(u"config.toml"_s))->rules(known);
+        QCOMPARE(rules.size(), 3);
+        QCOMPARE(rules[0].apps, QStringList(u"^foot$"_s));
+        QCOMPARE(rules[0].titles, QStringList(u"^T$"_s));
+        QCOMPARE(rules[0].effects, QVariantMap({ { u"opacity"_s, 0.5 } }));
+        QCOMPARE(rules[0].hidden, 1);
+        QCOMPARE(rules[1].effects.value(u"size"_s).toString(), u"100x200"_s);
+        file->removeRule(1);
+        file->removeRule(1);
+        QCOMPARE(file->rules(known).size(), 1);
+        QCOMPARE(file->get(one(u"layout.gap"_s, u"int"_s)).toInt(), 3);
+        QVERIFY(!file->failed());
+    }
+
+    void umbrielShortcuts()
+    {
+        put(u"config.toml"_s, u"[include]\nfiles = [\"shell.toml\", \"themes/x.toml\"]\n[keybinds]\n\"Mod+Shift+A\" = { release = \"spawn menu\", repeat = false }\n\"Mod+Q\" = \"window-close\"\n"_s);
+        put(u"shell.toml"_s, u"[keybinds]\n\"Mod+Q\" = \"nothing\"\n"_s);
+        put(u"themes/x.toml"_s, u"[keybinds]\n\"Mod+G\" = \"overview-toggle\"\n"_s);
+        auto file = CompositorFile::open(false, path(u"config.toml"_s));
+        QCOMPARE(file->shortcuts().size(), 3);
+        file->setShortcut(u"shift+mod+a"_s, u"other menu"_s, true);
+        file->setShortcut(u"Mod+E"_s, u"files"_s, true);
+        file->removeShortcut(u"Mod+Q"_s);
+        file->removeShortcut(u"Mod+G"_s);
+        QCOMPARE(after(*file, u"config.toml"_s),
+            u"[include]\nfiles = [\"shell.toml\", \"themes/x.toml\"]\n[keybinds]\n\"Mod+Shift+A\" = { release = \"spawn other menu\", repeat = false }\n\"Mod+E\" = { action = \"spawn files\", repeat = false }\n\"Mod+G\" = \"unbind\"\n"_s);
+        QCOMPARE(ConfigText::readText(path(u"shell.toml"_s)), u"[keybinds]\n"_s);
+        QCOMPARE(file->shortcuts().size(), 2);
+        QVERIFY(!file->failed());
+    }
+
+    void niriSettings()
+    {
+        put(u"config.kdl"_s, u"// Mine\ninput {\n    mouse {\n        accel-speed 0.2 // slow\n    }\n    /-touchpad { tap; }\n}\nlayout {\n    gaps 16\n    border {\n        off\n        width 4\n    }\n    default-column-width { fixed 800; }\n}\ninclude \"dms/colors.kdl\"\ninclude optional=true \"no.kdl\"\nwindow-rule {\n    match app-id=\"a\"\n    opacity 0.9\n}\n"_s);
+        put(u"dms/colors.kdl"_s, u"layout {\n    border { active-color \"#111111\"; }\n}\n"_s);
+        const QString root = path(u"config.kdl"_s);
+        const Setting border = one(u"layout/border"_s, u"bool"_s, u"state"_s, false);
+        const Setting blur { u"blur"_s, u"bool"_s, { u"blur"_s }, u"state"_s, {}, true, false };
+        const Setting csd { u"csd"_s, u"bool"_s, { u"prefer-no-csd"_s }, u"flag"_s, {}, false, false };
+        const Setting corner { u"corner"_s, u"float"_s, { u"geometry-corner-radius"_s }, u"corner"_s, {}, 0, false };
+        const Setting width = one(u"layout/default-column-width/proportion"_s, u"float"_s, u"only"_s);
+
+        auto file = CompositorFile::open(true, root);
+        QCOMPARE(file->get(one(u"layout/gaps"_s, u"float"_s)).toDouble(), 16.);
+        QCOMPARE(file->get(border).toBool(), false);
+        QCOMPARE(file->get(blur).toBool(), true);
+        QVERIFY(!file->get(width).isValid());
+        file->set(one(u"layout/gaps"_s, u"float"_s), 8.5);
+        file->set(one(u"input/mouse/accel-speed"_s, u"float"_s), -0.4);
+        file->set(one(u"input/keyboard/xkb/layout"_s, u"string"_s), u"fr"_s);
+        file->set(border, true);
+        file->set(width, 0.6);
+        file->set(csd, true);
+        file->set(blur, false);
+        file->set(corner, 12);
+        const QString text = after(*file, u"config.kdl"_s);
+        QVERIFY2(text.contains(u"accel-speed -0.4 // slow\n"_s) && text.contains(u"    /-touchpad { tap; }\n    keyboard {\n        xkb {\n            layout \"fr\"\n        }\n    }\n}\n"_s), qPrintable(text));
+        QVERIFY2(text.contains(u"    gaps 8.5\n    border {\n        width 4\n    }\n    default-column-width { proportion 0.6; }\n}\n"_s), qPrintable(text));
+        QVERIFY2(text.contains(u"window-rule {\n    geometry-corner-radius 12.0\n    clip-to-geometry true\n}\n\nwindow-rule {\n    match app-id=\"a\"\n"_s), qPrintable(text));
+
+        file = CompositorFile::open(true, root);
+        QCOMPARE(file->get(border).toBool(), true);
+        QCOMPARE(file->get(blur).toBool(), false);
+        QCOMPARE(file->get(csd).toBool(), true);
+        QCOMPARE(file->get(corner).toDouble(), 12.);
+        QCOMPARE(file->get(width).toDouble(), 0.6);
+        file->set(border, false);
+        file->set(blur, true);
+        file->set(csd, false);
+        file->set(corner, 4);
+        QCOMPARE(file->get(border).toBool(), false);
+        QCOMPARE(file->get(blur).toBool(), true);
+        QCOMPARE(file->get(csd).toBool(), false);
+        QCOMPARE(file->get(corner).toDouble(), 4.);
+        QVERIFY(!file->failed());
+    }
+
+    void niriRest()
+    {
+        put(u"config.kdl"_s, u"spawn-at-startup \"bar\" \"--a b\"\nspawn-sh-at-startup \"x | y\"\nenvironment {\n    A \"1\"\n    B null\n}\n"
+                             "window-rule {\n    match app-id=r#\"^a\\.b$\"#\n    opacity 0.9\n    background-effect { blur true; xray false; }\n    baba-is-float true\n}\n"
+                             "window-rule {\n    match is-focused=true\n    match title=\"t\"\n    block-out-from \"screencast\"\n}\n"
+                             "binds {\n    Mod+T hotkey-overlay-title=\"T\" { spawn \"foot\"; }\n    Mod+1 { focus-workspace 1; }\n}\n"_s);
+        const QList<Setting> known { { u"blur"_s, u"bool"_s, { u"background-effect"_s, u"blur"_s }, {}, {}, {}, false }, { u"opacity"_s, u"float"_s, { u"opacity"_s }, {}, {}, {}, false },
+            { u"hidden"_s, u"bool"_s, { u"block-out-from"_s }, {}, u"screencast"_s, {}, false }, { u"size"_s, u"size"_s, { u"size"_s }, {}, {}, {}, false } };
+        auto file = CompositorFile::open(true, path(u"config.kdl"_s));
+        QCOMPARE(file->startup(), QStringList({ u"bar '--a b'"_s, u"x | y"_s }));
+        file->addStartup(u"z \"1\""_s);
+        file->removeStartup(0);
+        QCOMPARE(file->startup(), QStringList({ u"x | y"_s, u"z \"1\""_s }));
+        QCOMPARE(file->environment(), (QMap<QString, QString> { { u"A"_s, u"1"_s } }));
+        file->setEnvironment(u"A"_s, QString());
+        file->setEnvironment(u"C"_s, u"3"_s);
+        QCOMPARE(file->environment(), (QMap<QString, QString> { { u"C"_s, u"3"_s } }));
+
+        auto rules = file->rules(known);
+        QCOMPARE(rules.size(), 2);
+        QCOMPARE(rules[0].apps, QStringList(u"^a\\.b$"_s));
+        QCOMPARE(rules[0].effects, QVariantMap({ { u"blur"_s, true }, { u"opacity"_s, 0.9 } }));
+        QCOMPARE(rules[0].hidden, 1);
+        QVERIFY(rules[0].single && !rules[1].single);
+        QCOMPARE(rules[1].effects, QVariantMap({ { u"hidden"_s, true } }));
+        file->changeRule(0, { { known[0], false }, { known[1], QVariant() }, { known[3], u"800x600"_s } });
+        file->changeRule(1, { { known[2], QVariant() }, { known[0], true } });
+        file->matchRule(0, u"^c\\.d$"_s, {});
+        file->addRule(u"^e$"_s, u"^f$"_s, { { known[0], true }, { known[2], true } });
+        rules = file->rules(known);
+        QCOMPARE(rules[0].apps, QStringList(u"^c\\.d$"_s));
+        QCOMPARE(rules[0].effects, QVariantMap({ { u"blur"_s, false }, { u"size"_s, u"800x600"_s } }));
+        QCOMPARE(rules[1].effects, QVariantMap({ { u"blur"_s, true } }));
+        QCOMPARE(rules[2].effects, QVariantMap({ { u"blur"_s, true }, { u"hidden"_s, true } }));
+        const QString text = after(*file, u"config.kdl"_s);
+        QVERIFY2(text.contains(u"xray false;"_s) && text.contains(u"baba-is-float true"_s), qPrintable(text));
+
+        QCOMPARE(file->shortcuts().size(), 2);
+        QVERIFY(file->shortcuts()[0].command && file->shortcuts()[0].action == "foot"_L1);
+        file->setShortcut(u"mod+t"_s, u"foot -e \"x\""_s, true);
+        file->setShortcut(u"Mod+Q"_s, u"close-window"_s, false);
+        file->removeShortcut(u"Mod+1"_s);
+        file->removeRule(1);
+        const QString last = after(*file, u"config.kdl"_s);
+        QVERIFY2(last.endsWith(u"binds {\n    Mod+T hotkey-overlay-title=\"T\" { spawn-sh \"foot -e \\\"x\\\"\"; }\n    Mod+Q { close-window; }\n}\n\nwindow-rule {\n    match app-id=\"^e$\" title=\"^f$\"\n"
+                                "    background-effect { blur true; }\n    block-out-from \"screencast\"\n}\n"_s), qPrintable(last));
+        QVERIFY(!file->failed());
+    }
+};
+
+QTEST_GUILESS_MAIN(TestCompositor)
+#include "compositor.moc"

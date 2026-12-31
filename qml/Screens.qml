@@ -22,23 +22,6 @@ Item {
         return usual.some(value => Math.abs(value - now) < 0.005) ? usual : usual.concat([now]).sort((one, other) => one - other);
     }
 
-    component Setting: Item {
-        id: setting
-        property string name
-        property string note: ""
-        default property alias control: place.data
-        width: parent.width
-        height: Math.max(54, words.implicitHeight + 16)
-        Column {
-            id: words
-            anchors { left: parent.left; right: place.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
-            spacing: 3
-            Text { width: parent.width; text: setting.name; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.Medium; elide: Text.ElideRight }
-            Text { visible: text !== ""; width: parent.width; text: setting.note; color: theme.colors.textMuted; font.pixelSize: 12; wrapMode: Text.WordWrap }
-        }
-        Item { id: place; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: childrenRect.width; height: childrenRect.height }
-    }
-
     Flickable {
         id: page
         anchors { fill: parent; bottomMargin: bar.height }

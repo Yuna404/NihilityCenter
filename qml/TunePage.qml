@@ -1,0 +1,67 @@
+import QtQuick
+import QtQuick.Controls.Basic
+
+// A page of settings of Niri or Umbriel: its title, the way back, what went wrong, then its content.
+Item {
+    id: root
+
+    property string title
+    property string text
+    property alias actions: buttons.data // on the right of the title
+    default property alias content: content.data
+    readonly property bool ready: compositor.ready
+
+    Component.onCompleted: compositor.refresh()
+    onTitleChanged: page.contentY = 0
+
+    Flickable {
+        id: page
+        anchors.fill: parent
+        clip: true
+        contentHeight: all.implicitHeight + 24
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { }
+
+        Column {
+            id: all
+            width: page.width - 12
+            spacing: 18
+
+            Item {
+                width: parent.width
+                height: Math.max(words.implicitHeight, buttons.height)
+                Column {
+                    id: words
+                    anchors { left: parent.left; right: buttons.left; rightMargin: 16 }
+                    spacing: 6
+                    Text { width: parent.width; text: root.title; color: theme.colors.text; font.pixelSize: 27; font.weight: Font.Bold; elide: Text.ElideRight }
+                    Text { width: parent.width; text: root.text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
+                }
+                Row {
+                    id: buttons
+                    anchors { right: parent.right; top: parent.top }
+                    layoutDirection: Qt.RightToLeft
+                    spacing: 10
+                    PushButton { visible: compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
+                }
+            }
+
+            Rectangle {
+                visible: compositor.problem !== ""
+                width: parent.width
+                height: trouble.implicitHeight + 24
+                radius: 12
+                color: theme.colors.warningSoft
+                Text { id: trouble; anchors { left: parent.left; right: parent.right; margins: 16; verticalCenter: parent.verticalCenter } text: compositor.problem ? Tr.t("cmpProblem-" + compositor.problem).arg(compositor.name) : ""; color: theme.colors.warning; font.pixelSize: 13; wrapMode: Text.WordWrap }
+            }
+
+            Column {
+                id: content
+                visible: root.ready
+                width: parent.width
+                spacing: 18
+            }
+        }
+    }
+    Message { visible: !root.ready; icon: "settings"; title: Tr.t("cmpLoading") }
+}

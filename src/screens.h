@@ -57,6 +57,7 @@ public:
 
     bool available() const { return !m_compositor.isEmpty(); }
     QString compositor() const { return m_compositor; }
+    QString socket() const { return m_socket; }
     QVariantList items() const;
     bool dirty() const;
     QString state() const { return m_state; }
@@ -77,18 +78,17 @@ public:
     // Puts the screens side by side: no hole, no overlap. The mouse could not cross a hole.
     static void arrange(QList<Screen> *screens, const QString &moved = {});
 
+    using Replies = QList<QJsonValue>; // undefined when the compositor refuses
+    static Replies talk(const QString &socket, const QList<QByteArray> &requests);
+
 signals:
     void changed();
 
 private:
-    using Replies = QList<QJsonValue>; // undefined when the compositor refuses
-
-    static Replies talk(const QString &socket, const QList<QByteArray> &requests);
     void ask(const QList<QByteArray> &requests, const std::function<void(const Replies &)> &answer);
     bool niri() const { return m_compositor == QLatin1String("Niri"); }
     QByteArray question() const;
     QList<Screen> read(const Replies &replies) const;
-    QString root() const;
     // What changes for each screen that changes.
     static QList<QPair<Screen, QVariantMap>> changes(const QList<Screen> &before, const QList<Screen> &after);
     QList<QByteArray> requests(const QList<Screen> &before, const QList<Screen> &after) const;

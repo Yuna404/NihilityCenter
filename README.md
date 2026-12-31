@@ -10,6 +10,7 @@ It was made for NihilityOS, and it works on any NixOS configuration that uses fl
 - **AppImages**: from a file or a link, without a rebuild.
 - **Services**: Tailscale, Docker, virtual machines, printers, Sunshine...
 - **Desktops**: add another one, remove the old one, choose the login screen.
+- **Niri and Umbriel**: look, blur, window rules, shortcuts, startup and screens, without opening a file.
 - **Backups**: a copy of the configuration before a change, and the way back.
 - **Storage**: what fills the disk, old generations, clean-up.
 

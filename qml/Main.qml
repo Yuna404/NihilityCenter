@@ -12,6 +12,7 @@ ApplicationWindow {
     property string wantedService: ""
     readonly property string query: search.text.trim()
     readonly property bool ready: catalog.count > 0
+    readonly property var tuned: ["look", "windows", "input", "more"] // the pages of settings of Niri or Umbriel
 
     width: 1180
     height: 780
@@ -68,6 +69,7 @@ ApplicationWindow {
     component Section: Column {
         id: section
         property string name
+        property string label: Tr.t("section-" + name)
         property var pages: []
         readonly property bool folded: theme.folded.includes(name)
         readonly property bool current: window.query === "" && pages.some(entry => entry[0] === window.page)
@@ -80,7 +82,7 @@ ApplicationWindow {
             property bool used: false
             width: parent.width
             height: 32
-            text: Tr.t("section-" + section.name)
+            text: section.label
             onClicked: {
                 used = true;
                 theme.fold(section.name);
@@ -213,8 +215,14 @@ ApplicationWindow {
                     spacing: 14
                     Section { name: "apps"; pages: [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["services", "power"], ["appimages", "package"], ["installed", "check"]] }
                     Section { name: "maintenance"; pages: (updates.available ? [["updates", "sync"]] : []).concat([["backup", "backup"], ["storage", "disk"]]) }
+                    Section {
+                        visible: compositor.available
+                        name: "compositor"
+                        label: compositor.name
+                        pages: [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["more", "settings"]])
+                    }
                     // Always the last one: new categories go above.
-                    Section { name: "system"; pages: [["desktops", "desktop"]].concat(screens.available ? [["screens", "screens"]] : [], [["overview", "computer"]]) }
+                    Section { name: "system"; pages: [["desktops", "desktop"], ["overview", "computer"]] }
                 }
             }
             Column {
@@ -313,8 +321,8 @@ ApplicationWindow {
                     Entrance { id: comeBack; page: pages; dx: -18 }
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
-                    active: window.ready || (["updates", "backup", "storage", "services", "desktops", "screens"].includes(window.page) && window.query === "")
-                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : installed
+                    active: window.ready || (["updates", "backup", "storage", "services", "desktops", "screens", "rules", "startup", "shortcuts"].concat(window.tuned).includes(window.page) && window.query === "")
+                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
                 }
                 Details {
                     id: details
@@ -339,6 +347,10 @@ ApplicationWindow {
         Component { id: servicesPage; Services { wanted: window.wantedService; onFlatpakRemoveAsked: removeFlatpak.open() } }
         Component { id: desktopsPage; Desktops { wanted: window.wantedService } }
         Component { id: screensPage; Screens { } }
+        Component { id: tuningPage; Tuning { page: window.page } }
+        Component { id: rulesPage; Rules { } }
+        Component { id: startupPage; Startup { } }
+        Component { id: shortcutsPage; Shortcuts { } }
         Component { id: storagePage; Storage { } }
         Component { id: updatesPage; Updates { onSaveAsked: action => saveFirst.ask(action) } }
         Component { id: backupPage; Backup { onSaveAsked: action => saveFirst.ask(action) } }

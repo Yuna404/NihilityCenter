@@ -4,6 +4,7 @@
 #include "backups.h"
 #include "catalog.h"
 #include "channels.h"
+#include "compositor.h"
 #include "computer.h"
 #include "flakes.h"
 #include "leftovers.h"
@@ -69,6 +70,7 @@ private:
     Permissions m_permissions;
     Services m_services;
     Screens m_screens;
+    Compositor m_compositor;
     Updates m_updates;
     Wizard m_wizard;
     Theme m_theme;

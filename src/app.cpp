@@ -58,6 +58,7 @@ Application::Application(const Setup &setup, QObject *parent)
     , m_leftovers(&m_store, &m_appImages)
     , m_pictures(&m_store)
     , m_services(setup.missing, setup.sessions)
+    , m_compositor(m_screens.compositor(), m_screens.socket())
     , m_updates(setup.flake)
     , m_wizard(&m_store, !setup.valid() && setup.flake.isEmpty())
 {
@@ -194,6 +195,7 @@ void Application::open()
         { u"trial"_s, QVariant::fromValue<QObject *>(&m_trial) },
         { u"services"_s, QVariant::fromValue<QObject *>(&m_services) },
         { u"screens"_s, QVariant::fromValue<QObject *>(&m_screens) },
+        { u"compositor"_s, QVariant::fromValue<QObject *>(&m_compositor) },
         { u"permissions"_s, QVariant::fromValue<QObject *>(&m_permissions) },
         { u"updates"_s, QVariant::fromValue<QObject *>(&m_updates) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
