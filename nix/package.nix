@@ -8,6 +8,10 @@
   desktop-file-utils,
   zlib,
   matugen,
+  gnutar,
+  gzip,
+  xz,
+  zstd,
   callPackage,
   nihility-center-activate,
   nihility-center-backup ? callPackage ./backup.nix { },
@@ -54,6 +58,11 @@ stdenv.mkDerivation {
     "--suffix PATH : ${lib.makeBinPath [
       desktop-file-utils
       matugen
+      # The archives of the Protons.
+      gnutar
+      gzip
+      xz
+      zstd
     ]}"
   ];
 

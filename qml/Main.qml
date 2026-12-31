@@ -7,11 +7,15 @@ ApplicationWindow {
 
     readonly property bool inStore: app.id === "nihility-store"
     readonly property bool inCustomisation: app.id === "nihility-customisation"
+    readonly property bool inGaming: app.id === "nihility-gaming"
+    // These two change nothing in the system: no search at the top, nor button to rebuild.
+    readonly property bool light: inCustomisation || inGaming
     // The pages of the menu, with their picture. The first one opens with the window.
     readonly property var pagesHere: ({
         "nihility-store": [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["appimages", "package"], ["installed", "check"]],
         "nihility-center": [["overview", "computer"]].concat(updates.available ? [["updates", "sync"]] : [], [["backup", "backup"], ["storage", "disk"]]),
-        "nihility-customisation": !compositor.available ? [] : [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["motion", "motion"]], templates.shell ? [["matugen", "palette"]] : [])
+        "nihility-customisation": !compositor.available ? [] : [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["motion", "motion"]], templates.shell ? [["matugen", "palette"]] : []),
+        "nihility-gaming": [["protons", "package"], ["presets", "rocket"], ["variables", "settings"]]
     })[app.id]
     readonly property var systemPages: inStore ? [["services", "power"], ["desktops", "desktop"]] : []
     function has(name) { return pagesHere.concat(systemPages).some(entry => entry[0] === name); }
@@ -253,7 +257,7 @@ ApplicationWindow {
                     spacing: 6
                     Text { width: Math.min(implicitWidth, sidebar.width - 78); text: app.name; color: theme.colors.text; font.pixelSize: 16; font.weight: Font.Bold; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12 }
                     ChannelPicker { visible: window.inStore; current: channels.active; onPicked: channel => channels.choose(channel) }
-                    Text { visible: !window.inStore && text !== ""; text: window.inCustomisation ? compositor.name : Tr.t("centerSubtitle"); color: theme.quiet; font.pixelSize: 12 }
+                    Text { visible: !window.inStore && text !== ""; text: window.inCustomisation ? compositor.name : window.inGaming ? Tr.t("gamingSubtitle") : Tr.t("centerSubtitle"); color: theme.quiet; font.pixelSize: 12 }
                 }
             }
             Flickable {
@@ -297,7 +301,7 @@ ApplicationWindow {
                 id: search
                 width: Math.min(520, rebuild.x - 14)
                 // The line keeps its height in Nihility Center, for the button on the right.
-                height: window.inCustomisation ? 0 : 42
+                height: window.light ? 0 : 42
                 visible: window.inStore
                 enabled: !window.held
                 leftPadding: 44
@@ -333,7 +337,7 @@ ApplicationWindow {
                 id: rebuild
                 readonly property bool small: main.width < 620
                 anchors { right: parent.right; rightMargin: 12; verticalCenter: search.verticalCenter }
-                visible: !window.inCustomisation
+                visible: !window.light
                 kind: "soft"
                 implicitHeight: 42
                 enabled: store.configured && store.state === "idle"
@@ -363,7 +367,7 @@ ApplicationWindow {
 
             Item {
                 id: body
-                anchors { top: notice.bottom; topMargin: window.inCustomisation ? 0 : 20; left: parent.left; right: parent.right; bottom: parent.bottom }
+                anchors { top: notice.bottom; topMargin: window.light ? 0 : 20; left: parent.left; right: parent.right; bottom: parent.bottom }
 
                 Loader {
                     id: pages
@@ -378,7 +382,7 @@ ApplicationWindow {
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
                     active: window.page !== "" && (!window.inStore || window.ready || (["services", "desktops"].includes(window.page) && window.query === ""))
-                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "matugen" ? matugenPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
+                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "variables" ? variablesPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
                 }
                 Details {
                     id: details
@@ -408,6 +412,9 @@ ApplicationWindow {
         Component { id: rulesPage; Rules { } }
         Component { id: motionPage; Animations { } }
         Component { id: matugenPage; Matugen { } }
+        Component { id: protonsPage; Protons { } }
+        Component { id: presetsPage; Presets { onProtonsAsked: window.go("protons") } }
+        Component { id: variablesPage; Variables { } }
         Component { id: startupPage; Startup { } }
         Component { id: shortcutsPage; Shortcuts { } }
         Component { id: storagePage; Storage { onVersionsAsked: versions.open() } }

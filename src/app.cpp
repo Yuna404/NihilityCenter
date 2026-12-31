@@ -92,6 +92,17 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
         QTimer::singleShot(15000, this, &Application::restart);
     });
 
+    connect(&m_protons, &Protons::stateChanged, this, [this] {
+        const QString state = m_protons.state();
+        if (m_engine || (state != "done"_L1 && state != "failed"_L1))
+            return;
+        if (state == "done"_L1)
+            m_tray.showMessage(m_self.name, text("Your Proton is installed. Restart Steam to see it.", "Ton Proton est installé. Redémarre Steam pour le voir."));
+        else
+            m_tray.showMessage(m_self.name, text("The Proton could not be installed.", "Le Proton n'a pas pu être installé."), QSystemTrayIcon::Warning);
+        QTimer::singleShot(15000, this, &Application::restart);
+    });
+
     connect(&m_pictures, &Pictures::homepagesWanted, this, [this](const QStringList &keys) {
         // An installed application can be missing in the channel on screen.
         QHash<QString, QStringList> asked;
@@ -230,6 +241,8 @@ void Application::open(const QString &page)
         { u"templates"_s, QVariant::fromValue<QObject *>(&m_templates) },
         { u"permissions"_s, QVariant::fromValue<QObject *>(&m_permissions) },
         { u"updates"_s, QVariant::fromValue<QObject *>(&m_updates) },
+        { u"protons"_s, QVariant::fromValue<QObject *>(&m_protons) },
+        { u"gaming"_s, QVariant::fromValue<QObject *>(&m_gaming) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
         { u"computer"_s, QVariant::fromValue<QObject *>(&m_computer) },
         { u"theme"_s, QVariant::fromValue<QObject *>(&m_theme) },
@@ -303,7 +316,7 @@ void Application::restart()
 
 bool Application::working() const
 {
-    return m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_appImages.unsaved() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring();
+    return m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_appImages.unsaved() || m_protons.busy() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring();
 }
 
 // ---- Family ---- //

@@ -1,0 +1,69 @@
+[
+    {
+        "id": "show",
+        "items": [
+            {"name": "PROTON_HUD", "kind": "choice", "protons": "wineland", "choices": ["1", "2", "3"]},
+            {"name": "DXVK_HUD", "kind": "switch", "protons": "cachyos ge", "value": "fps"},
+            {"name": "DXVK_HDR", "kind": "switch", "protons": "wineland cachyos", "value": "1"},
+            {"name": "DXVK_NO_HDR", "kind": "switch", "protons": "wineland cachyos ge", "value": "1"},
+            {"name": "PROTON_UPSCALER_INFO", "kind": "switch", "protons": "wineland", "value": "1"},
+            {"name": "WAYLANDDRV_PRIMARY_MONITOR", "kind": "text", "protons": "wineland ge"}
+        ]
+    },
+    {
+        "id": "upscale",
+        "items": [
+            {"name": "PROTON_UPSCALER_UPGRADE", "kind": "switch", "protons": "wineland", "value": "1"},
+            {"name": "PROTON_DLSS_UPGRADE", "kind": "switch", "protons": "cachyos ge", "value": "1", "gpu": "nvidia"},
+            {"name": "PROTON_FSR4_UPGRADE", "kind": "switch", "protons": "cachyos ge", "value": "1", "gpu": "amd"},
+            {"name": "PROTON_XESS_UPGRADE", "kind": "switch", "protons": "cachyos ge", "value": "1"},
+            {"name": "WINE_FSR4_LITE", "kind": "switch", "protons": "wineland", "value": "1", "gpu": "amd"},
+            {"name": "DXIL_SPIRV_CONFIG", "kind": "switch", "protons": "wineland ge", "value": "wmma_rdna3_workaround", "gpu": "amd"},
+            {"name": "PROTON_USE_OPTISCALER", "kind": "switch", "protons": "wineland cachyos", "value": "1", "risk": "cheat"}
+        ]
+    },
+    {
+        "id": "smooth",
+        "items": [
+            {"name": "PROTON_FRAME_RATE", "kind": "number", "protons": "wineland"},
+            {"name": "DXVK_FRAME_RATE", "kind": "number", "protons": "cachyos ge"},
+            {"name": "PROTON_DXVK_LOWLATENCY", "kind": "switch", "protons": "wineland cachyos", "value": "1"},
+            {"name": "PROTON_VKD3D_LOWLATENCY", "kind": "switch", "protons": "cachyos", "value": "1"},
+            {"name": "DXVK_NVAPI_VKREFLEX", "kind": "switch", "protons": "wineland cachyos", "value": "1", "gpu": "nvidia"},
+            {"name": "PROTON_LOCAL_SHADER_CACHE", "kind": "switch", "protons": "wineland cachyos", "value": "1"},
+            {"name": "PROTON_MESA", "kind": "switch", "protons": "wineland", "value": "1", "gpu": "amd intel"}
+        ]
+    },
+    {
+        "id": "pads",
+        "items": [
+            {"name": "PROTON_PREFER_SDL", "kind": "switch", "protons": "wineland cachyos ge", "value": "1"},
+            {"name": "PROTON_NO_STEAMINPUT", "kind": "switch", "protons": "wineland cachyos", "value": "1"},
+            {"name": "WAYLANDDRV_SHORTCUT_INHIBIT", "kind": "switch", "protons": "wineland", "value": "1"}
+        ]
+    },
+    {
+        "id": "extra",
+        "items": [
+            {"name": "PROTON_DISCORD_BRIDGE", "kind": "switch", "protons": "wineland cachyos", "value": "1"},
+            {"name": "PROTON_NVIDIA_LIBS", "kind": "switch", "protons": "wineland cachyos", "value": "1", "gpu": "nvidia"},
+            {"name": "PROTON_ENABLE_WAYLAND", "kind": "switch", "protons": "cachyos ge", "value": "1", "risk": "young"}
+        ]
+    },
+    {
+        "id": "repair",
+        "items": [
+            {"name": "PROTON_ENABLE_WAYLAND", "kind": "switch", "protons": "wineland", "value": "0"},
+            {"name": "PROTON_MEDIA_FORCE_GST", "kind": "switch", "protons": "wineland cachyos", "value": "1"},
+            {"name": "PROTON_USE_PIPEWIRE", "kind": "switch", "protons": "wineland cachyos", "value": "0"},
+            {"name": "PROTON_WAYLAND_STEAM_OVERLAY", "kind": "switch", "protons": "wineland", "value": "0"},
+            {"name": "PROTON_USE_WINED3D", "kind": "switch", "protons": "all", "value": "1", "risk": "slow"},
+            {"name": "PROTON_DXVK_SAREK", "kind": "switch", "protons": "wineland cachyos", "value": "1"},
+            {"name": "PROTON_NO_NTSYNC", "kind": "switch", "protons": "wineland ge", "value": "1"},
+            {"name": "PROTON_USE_WOW64", "kind": "switch", "protons": "wineland ge", "value": "1"},
+            {"name": "PROTON_HIDE_NVIDIA_GPU", "kind": "switch", "protons": "all", "value": "1", "gpu": "nvidia"},
+            {"name": "PROTONFIXES_DISABLE", "kind": "switch", "protons": "wineland", "value": "1"},
+            {"name": "PROTON_LOG", "kind": "switch", "protons": "all", "value": "1"}
+        ]
+    }
+]

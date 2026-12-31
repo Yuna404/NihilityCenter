@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nihility Gaming
+Comment=Proton and the settings of your games
+Comment[fr]=Proton et les réglages de tes jeux
+Exec=nihility-gaming
+Icon=nihility-gaming
+Categories=Settings;Game;
+Keywords=nihility;proton;steam;heroic;wine;fps;dlss;fsr;
+StartupNotify=true

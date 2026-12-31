@@ -1,16 +1,17 @@
 # Guide
 
-Every page of the three applications, and what it writes:
+Every page of the four applications, and what it writes:
 
 | Application | Pages |
 | --- | --- |
 | Nihility Store | Search nixpkgs and Flathub, press *Install*, done. Flakes. AppImages, from a file or a link. Services: Tailscale, virtual machines, printers. Desktops: install another one, remove the old one, choose the login screen |
 | Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
 | Nihility Customisation | Only in a session of Niri or Umbriel: look, windows, window rules, keyboard and mouse, shortcuts, startup, screens, and all the other settings |
+| Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS and the main screen. Variables: what each one does, for one game or for all |
 
-## One Program, Three Names
+## One Program, Four Names
 
-- `nihility-store` and `nihility-customisation` are links to the program `nihility-center`, that looks at the name it was started with (`src/suite.h`). The code, the list, `~/.config/nihility-center` and the file of matugen are the same for all.
+- `nihility-store`, `nihility-customisation` and `nihility-gaming` are links to the program `nihility-center`, that looks at the name it was started with (`src/suite.h`). The code, the list, `~/.config/nihility-center` and the file of matugen are the same for all.
 - Only one of them changes the system or copies the configuration at a time: `~/.local/state/nihility-center/change.lock`. The others say so and keep their waiting changes. A change made by one shows up in the others by itself.
 - Nihility Center stays in the tray and tells the news of the flakes. The others leave with their window, except when a change is running or waits to be applied: their icon is in the tray meanwhile.
 - `--open` and the name of a page opens it: `nihility-store --open services`.
@@ -205,6 +206,18 @@ To start it in the tray with your session, run `nihility-center --hidden`. Closi
 The gear at the bottom of the window sets the theme, the transparency of the background and the language, and adds or removes Flatpak.
 The blur behind it comes from your compositor.
 
+## Nihility Gaming
+
+It changes nothing in the system: no rebuild, no password.
+
+- **Proton** puts each one in `compatibilitytools.d`, in the folder of Steam, where Heroic and Lutris look too. Steam must have been opened once. The list comes from the project of each author (`data/protons.json`) and is kept for an hour: GitHub answers 60 times an hour without an account.
+- A file must come from the releases of its author. Its size and its sum are checked before it is unpacked. A project that gives no sum is only checked by its size.
+- The builds for ARM and the "native" ones are left out, and v3 only shows on a processor that can run it. A version that its author calls bugged or broken is never the one of the big button.
+- A Proton that another application installed there shows up as well. Before one is deleted, the window tells how many games of Steam are set on it.
+- **Presets** and the *All games* side of **Variables** write in the `[global]` part of `~/.config/proton/config.ini`, that only Proton Wineland reads. The other lines and your comments stay. The launch options of a game win over this file.
+- The limit of FPS is `PROTON_FRAME_RATE`, the main screen is `WAYLANDDRV_PRIMARY_MONITOR`.
+- To add a variable: a line in `data/variables.json`, with the Protons that know it, and its texts `gv-` and `gvText-` in `qml/Tr.qml`.
+
 ## Matugen
 
 ```toml
@@ -232,6 +245,8 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/configtext.cpp` | Finds these files, and reads KDL and TOML |
 | `src/templates.cpp` | The Matugen page: downloads the templates, turns them on and off |
 | `src/templatefile.cpp` | Reads a template of Noctalia and writes it for matugen |
+| `src/protons.cpp` | The Protons: versions, download, check and deletion |
+| `src/gaming.cpp` | The graphics card, and the variables for every game |
 | `src/screenfile.cpp` | Changes the settings of a screen in the files of Niri and Umbriel |
 | `src/pictures.cpp` | Searches the picture of a flake or of an application |
 | `src/leftovers.cpp` | What a removed application leaves in the home folder |
@@ -250,6 +265,8 @@ output_path = "~/.config/nihility-center/theme.json"
 | `nix/services.nix` | What each service turns on |
 | `nix/desktops.nix` | What each desktop and each login screen turns on |
 | `data/compositor.json` | The settings, effects and actions of Niri and Umbriel, and their pages |
+| `data/protons.json` | Where each Proton comes from |
+| `data/variables.json` | The variables of games, by subject |
 | `data/services.json` | The services, the desktops, the login screens and their boxes |
 | `data/desktops/` | The logos of the desktops, from their own projects and from Simple Icons |
 | `data/matches.json` | Flathub applications linked by hand to nixpkgs |

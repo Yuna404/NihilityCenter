@@ -1,0 +1,50 @@
+#pragma once
+
+#include <QObject>
+#include <QVariant>
+
+// The variables that games start with: the list that Nihility Gaming explains, the graphics card they depend on,
+// and the ones that Proton Wineland gives to every game, in ~/.config/proton/config.ini.
+class Gaming : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList groups READ groups CONSTANT)
+    // The preset of the graphics card of this computer, or nothing: see card().
+    Q_PROPERTY(QString card READ card CONSTANT)
+    // The variables of the [global] part of the file.
+    Q_PROPERTY(QVariantMap everywhere READ everywhere NOTIFY changed)
+    // False when the file belongs to the configuration of NixOS.
+    Q_PROPERTY(bool writable READ writable NOTIFY changed)
+    Q_PROPERTY(bool failed READ failed NOTIFY changed)
+
+public:
+    explicit Gaming(QObject *parent = nullptr);
+
+    QVariantList groups() const { return m_groups; }
+    QString card() const { return m_card; }
+    QVariantMap everywhere() const { return m_everywhere; }
+    bool writable() const { return m_writable; }
+    bool failed() const { return m_failed; }
+
+    // Reads the file again: it can be edited by hand.
+    Q_INVOKABLE void refresh();
+    // For every game. An empty value takes the variable out.
+    Q_INVOKABLE void set(const QVariantMap &variables);
+    Q_INVOKABLE void copy(const QString &text);
+
+    static QString file();
+    static QVariantMap read(const QString &text);
+    // Only touches the lines of these variables in [global].
+    static QString edit(const QString &text, const QVariantMap &variables);
+    // "rx9000", "rx7000", "rx6000", "amd", "rtx", "gtx", "arc" or "intel", from the numbers of a PCI device.
+    static QString card(uint vendor, uint device);
+
+signals:
+    void changed();
+
+private:
+    QVariantList m_groups;
+    QString m_card;
+    QVariantMap m_everywhere;
+    bool m_writable = true;
+    bool m_failed = false;
+};

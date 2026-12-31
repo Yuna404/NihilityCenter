@@ -17,11 +17,13 @@ namespace Suite {
 inline const QString center = QStringLiteral("nihility-center");
 inline const QString store = QStringLiteral("nihility-store");
 inline const QString customisation = QStringLiteral("nihility-customisation");
+inline const QString gaming = QStringLiteral("nihility-gaming");
 
 inline const QList<Member> members {
     { store, QStringLiteral("Nihility Store") },
     { center, QStringLiteral("Nihility Center") },
     { customisation, QStringLiteral("Nihility Customisation") },
+    { gaming, QStringLiteral("Nihility Gaming") },
 };
 
 // The one with this name. Any other name is Nihility Center.

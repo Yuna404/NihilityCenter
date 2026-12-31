@@ -7,9 +7,11 @@
 #include "compositor.h"
 #include "computer.h"
 #include "flakes.h"
+#include "gaming.h"
 #include "leftovers.h"
 #include "permissions.h"
 #include "pictures.h"
+#include "protons.h"
 #include "screens.h"
 #include "services.h"
 #include "storage.h"
@@ -101,6 +103,8 @@ private:
     Compositor m_compositor;
     Templates m_templates;
     Updates m_updates;
+    Protons m_protons;
+    Gaming m_gaming;
     Wizard m_wizard;
     Theme m_theme;
     Computer m_computer;
