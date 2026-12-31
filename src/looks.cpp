@@ -289,22 +289,25 @@ QJsonObject Looks::capture(const QString &shell, bool *good)
             *good = false;
             return {};
         }
+        // The dump leaves out what still has the value DMS comes with.
+        const auto value = [&settings](const QString &key) { return settings.contains(key) ? settings[key] : getDms(key); };
         look["light"_L1] = session["isLightMode"_L1].toBool();
-        const QString name = settings["currentThemeName"_L1].toString();
+        const QString name = value(u"currentThemeName"_s).toString();
+        const QString category = value(u"currentThemeCategory"_s).toString();
         const QString file = settings["customThemeFile"_L1].toString();
-        const bool custom = name == "custom"_L1 || settings["currentThemeCategory"_L1] == "registry"_L1;
+        const bool custom = name == "custom"_L1 || category == "registry"_L1;
         colors["source"_L1] = name == "dynamic"_L1 ? u"wallpaper"_s : custom ? u"custom"_s : u"builtin"_s;
         colors["name"_L1] = custom ? QFileInfo(file).completeBaseName() : name;
         if (custom)
             colors["palette"_L1] = readObject(ConfigText::included(file, {}));
         QJsonObject tuned;
         for (const QString &key : tuning)
-            tuned[key] = settings[key];
+            tuned[key] = value(key);
         colors["tuning"_L1] = tuned;
-        colors["_category"_L1] = settings["currentThemeCategory"_L1];
+        colors["_category"_L1] = category;
         colors["_name"_L1] = name;
         colors["_file"_L1] = file;
-        if (const QString icons = settings["iconThemeDark"_L1].toString(); !icons.isEmpty())
+        if (const QString icons = value(u"iconThemeDark"_s).toString(); !icons.isEmpty())
             theme = IconThemes::family(icons);
         painted = settings["iconFolderRecolor"_L1].toBool();
         walls[u"*"_s] = session["wallpaperPath"_L1];
@@ -312,6 +315,9 @@ QJsonObject Looks::capture(const QString &shell, bool *good)
             for (const QString &screen : outputs())
                 if (const QString path = dms({ u"wallpaper"_s, u"getFor"_s, screen }); !path.isEmpty())
                     walls[screen] = path;
+        // The picture of the other half of the day: a look of that mode takes its place.
+        if (session["perModeWallpaper"_L1].toBool())
+            look["_otherMode"_L1] = session[session["isLightMode"_L1].toBool() ? "wallpaperPathDark"_L1 : "wallpaperPathLight"_L1];
     } else if (shell == "noctalia"_L1) {
         const QStringList scheme = noctalia({ u"color-scheme-get"_s }, good).split(u' ');
         if (!*good)
@@ -346,17 +352,32 @@ QStringList Looks::wear(const QString &shell, const QJsonObject &look, const QSt
     const QJsonObject colors = look["colors"_L1].toObject();
     const QJsonObject walls = look["_walls"_L1].toObject(); // only when going back
     const bool light = look["light"_L1].toBool();
+    const auto turnDms = [](const QString &mode) {
+        if (dms({ u"theme"_s, u"getMode"_s }) == mode)
+            return;
+        dms({ u"theme"_s, mode });
+        for (int i = 0; i < 20 && dms({ u"theme"_s, u"getMode"_s }) != mode; ++i)
+            QThread::msleep(100);
+    };
     if (shell == "dms"_L1 || shell == "noctalia"_L1) {
+        bool otherLost = false;
         // The mode first: some people have a picture for the day and one for the night.
         if (look.contains("light"_L1)) {
             const QString mode = light ? u"light"_s : u"dark"_s;
             const QString kept = look["_mode"_L1].toString();
             if (!isDms)
                 noctalia({ u"theme-mode-set"_s, kept.isEmpty() ? mode : kept });
-            else if (dms({ u"theme"_s, u"getMode"_s }) != mode) {
-                dms({ u"theme"_s, mode });
-                for (int i = 0; i < 20 && dms({ u"theme"_s, u"getMode"_s }) != mode; ++i)
-                    QThread::msleep(100);
+            else {
+                // DMS only changes the picture of the mode it is in.
+                const QString other = look["_otherMode"_L1].toString();
+                const QJsonObject session = QJsonDocument::fromJson(dms({ u"settings"_s, u"dumpSession"_s }).toUtf8()).object();
+                if (!other.isEmpty() && session["perMonitorWallpaper"_L1].toBool()) {
+                    otherLost = true; // one for each screen and each mode: DMS cannot be told
+                } else if (QFileInfo::exists(other) && session["perModeWallpaper"_L1].toBool() && session[light ? "wallpaperPathDark"_L1 : "wallpaperPathLight"_L1].toString() != other) {
+                    turnDms(light ? u"dark"_s : u"light"_s);
+                    dms({ u"wallpaper"_s, u"set"_s, other });
+                }
+                turnDms(mode);
             }
         }
 
@@ -371,16 +392,18 @@ QStringList Looks::wear(const QString &shell, const QJsonObject &look, const QSt
         };
         const QString picture = walls.isEmpty() ? pictureOf(id) : walls["*"_L1].toString();
         const bool wanted = !walls.isEmpty() || !picture.isEmpty();
-        const bool there = !picture.isEmpty() && (picture.startsWith(u'#') || QFileInfo::exists(picture));
+        // A plain color: Noctalia takes it back, DMS has no command for it.
+        const auto usable = [isDms](const QString &path) { return !path.isEmpty() && (QFileInfo::exists(path) || (!isDms && path.startsWith("color:"_L1))); };
+        const bool there = usable(picture);
         const bool apart = isDms && QJsonDocument::fromJson(dms({ u"settings"_s, u"dumpSession"_s }).toUtf8())["perMonitorWallpaper"_L1].toBool(); // one for each screen
         bool shown = there;
         if (there && !apart)
             shown = show({}, picture);
         if (wanted)
             for (const QString &screen : outputs())
-                if (const QString own = walls[screen].toString(); (!own.isEmpty() && QFileInfo::exists(own)) || (there && apart))
-                    shown = show(screen, own.isEmpty() ? picture : own) || shown;
-        if (!picture.isEmpty() && !shown)
+                if (const QString own = walls[screen].toString(); usable(own) || (there && apart))
+                    shown = show(screen, usable(own) ? own : picture) || shown;
+        if (otherLost || (!picture.isEmpty() && !shown))
             missed << u"wallpaper"_s;
 
         const bool same = look["shell"_L1].toString() == shell;
@@ -393,7 +416,8 @@ QStringList Looks::wear(const QString &shell, const QJsonObject &look, const QSt
             const QString now = getDms(u"currentThemeName"_s).toString();
             if (name == "custom"_L1 && now == name && getDms(u"customThemeFile"_s).toString() != file)
                 setDms(u"currentThemeName"_s, u"dynamic"_s);
-            return (name != "custom"_L1 || setDms(u"customThemeFile"_s, file)) && setDms(u"currentThemeCategory"_s, category) && setDms(u"currentThemeName"_s, name);
+            // A look of an older version did not write the colors that DMS comes with.
+            return (name != "custom"_L1 || setDms(u"customThemeFile"_s, file)) && setDms(u"currentThemeCategory"_s, category.isEmpty() ? u"generic"_s : category) && setDms(u"currentThemeName"_s, name.isEmpty() ? u"purple"_s : name);
         };
         if (!same && source != "wallpaper"_L1)
             missed << u"colors"_s; // its palettes do not exist here: the colors of the picture
@@ -435,8 +459,9 @@ QStringList Looks::wear(const QString &shell, const QJsonObject &look, const QSt
         missed << u"wallpaper"_s << u"colors"_s;
 
     if (const QString theme = look["icons"_L1]["theme"_L1].toString(); !theme.isEmpty()) {
-        if (!shell.isEmpty())
-            IconThemes::setPainted(shell, look["icons"_L1]["painted"_L1].toBool());
+        const bool paint = look["icons"_L1]["painted"_L1].toBool();
+        if (!shell.isEmpty() && !IconThemes::setPainted(shell, paint).isEmpty() && paint && !missed.contains(u"colors"_s))
+            missed << u"colors"_s;
         if (!IconThemes::use(shell, theme, !light).isEmpty())
             missed << u"icons"_s;
     }
@@ -644,7 +669,11 @@ void Looks::send(const QString &id, const QUrl &file)
     run(u"export"_s, [id, path]() -> Result {
         const QByteArray bytes = pack(id);
         QSaveFile out(path);
-        return { out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() && out.commit() ? QString() : u"disk"_s, {}, {} };
+        if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit())
+            return { u"disk"_s, {}, {} };
+        // A video, or a kind of picture that cannot be drawn again: the friend gets the rest.
+        const bool bald = !pictureOf(id).isEmpty() && !QJsonDocument::fromJson(bytes).object().contains("picture"_L1);
+        return { {}, bald ? QStringList { u"wallpaper"_s } : QStringList(), {} };
     }, [this, path](const Result &result) { m_sent = result.problem.isEmpty() ? path : QString(); });
 }
 

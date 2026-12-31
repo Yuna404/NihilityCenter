@@ -40,6 +40,8 @@ private slots:
         row("rule", u"       error:\n       Failed assertions:\n       - You must do X\n"_s, u"You must do X"_s);
         // Nix tried again after the warning, and it is a package that failed.
         row("build", u"warning: error: unable to download 'https://cache.nixos.org/a': HTTP error 503; retrying in 300 ms\nerror: Cannot build '"_s + store + u"late-2.drv'.\n       Reason: builder failed with exit code 1."_s, u"late-2"_s);
+        // The end of what the package said, that Nix repeats.
+        row("build", u"error: Cannot build '"_s + store + u"net-3.drv'.\n       Reason: builder failed with exit code 1.\n       Last 25 log lines:\n       > could not connect to server\n       > HTTP error 404"_s, u"net-3"_s);
         row("", u"error: something nobody ever saw"_s);
     }
     void finds()
@@ -80,7 +82,20 @@ private slots:
         QVERIFY(!clean(u"nixosConfigurations.\"tour-de-zoe\""_s).contains("zoe"_L1));
         QCOMPARE(clean(u"https://me:hunter2@a.org/x?token=abc&b=1"_s), u"https://[secret]@a.org/x?token=[secret]&b=1"_s);
         QCOMPARE(clean(u"access-tokens = github.com=ghp_0123456789abcdefghij"_s), u"access-tokens = [secret]"_s);
-        QCOMPARE(clean(u"password = \"a b\"; api_key: xyz;"_s), u"password = [secret]; api_key: [secret];"_s);
+        QCOMPARE(clean(u"password = \"a b\"; api_key: xyz;"_s), u"password = [secret]"_s);
+        for (const QString &text : { u"  12|   hashedPassword = lib.mkForce \"$6$hunter2\";"_s, u"psk = ''hunter2 two'';"_s, u"  4|  psk = ''\n  5|    hunter2\n   |    ^\n  6|  '';"_s, u"password = \"a\\\"hunter2\""_s,
+                 u"passwords = [ \"hunter2\" ];"_s, u"  4| passwords = [\n  5|   \"hunter2\"\n  6| ];"_s, u"password = if x then \"hunter2\" else null;"_s, u"presharedKey = \"hunter2\";"_s,
+                 u"access-tokens = github.com=a gitlab.com=PAT:hunter2"_s, u"A definition for option `services.x.password' is not of type `string'. Definition values:\n       - In `/nix/store/x/a.nix':\n           {\n             a = \"hunter2\";\n           }"_s })
+            QVERIFY2(!clean(text).contains("hunter2"_L1), qPrintable(clean(text)));
+        QCOMPARE(clean(u"  4| password = \"a\";\n  5| enable = maybe;"_s), u"  4| password = [secret]\n  5| enable = maybe;"_s);
+        // A file with such a name keeps its error, and a very long value hides what follows too.
+        QCOMPARE(clean(u"src/token.cpp:12:5: error: expected\n at secrets.nix:3:1:\n  3| a b"_s), u"src/token.cpp:12:5: error: expected\n at secrets.nix:3:1:\n  3| a b"_s);
+        QVERIFY(!clean(u"token="_s + QString(100000, u'x') + u"\npassword=hunter2"_s).contains("hunter2"_L1));
+        // Only the values of the secret option go.
+        QCOMPARE(clean(u"option `x.passwordFile' has values:\n  - In `a': ''\n      pw\n\n      pw\n    ''\n  Use mkForce\n  error: option `boot.foo' has values:\n  - In `b': 1"_s),
+            u"option `x.passwordFile' has values:\n  - In `a': [secret]\n  Use mkForce\n  error: option `boot.foo' has values:\n  - In `b': 1"_s);
+        QCOMPARE(clean(u"a1::b2, e2::e"_s), u"a1::b2, e2::e"_s);
+        QCOMPARE(clean(u"fe80::1 and 2a01:e0a:12:3400::/64, std::bad_alloc, a::b"_s), u"[address] and [address]/64, std::bad_alloc, a::b"_s);
         QCOMPARE(clean(u"a.b@mail.org from 192.168.1.20:80 or fe80::1c2d:3e4f:5a6b:7c8d"_s), u"[mail] from [address]:80 or [address]"_s);
         // Versions, dates and places in files stay.
         const QString kept = u"/nix/store/s10z6qhzzzfsbpzpspxganxpkv5wrf09-chromium-1.2.3.4 a.nix:12:49: 12:11:53 (1002:744c) 580.95.05"_s;

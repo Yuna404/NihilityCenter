@@ -1,6 +1,8 @@
 #include "appimages.h"
 #include "desktop.h"
 
+#include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -59,6 +61,41 @@ QString checkHeader(const QByteArray &head)
     const int machine = quint8(head[18]) | quint8(head[19]) << 8;
     const int wanted = QSysInfo::currentCpuArchitecture() == "arm64"_L1 ? 0xb7 : 0x3e;
     return machine == wanted ? QString() : u"processor"_s;
+}
+
+// The program that was started from this folder can still read files in it.
+bool running(const QString &folder)
+{
+    for (const QString &id : QDir(u"/proc"_s).entryList(QDir::Dirs))
+        if (QFile line(u"/proc/"_s + id + u"/cmdline"_s); id[0].isDigit() && line.open(QIODevice::ReadOnly) && line.readAll().contains(QFile::encodeName(folder)))
+            return true;
+    return false;
+}
+
+QDateTime started()
+{
+    QFile file(u"/proc/uptime"_s);
+    return QDateTime::currentDateTime().addSecs(file.open(QIODevice::ReadOnly) ? -qint64(file.readAll().split(' ').first().toDouble()) : 0);
+}
+
+// The options of a command in a menu entry, without the program. "env NAME=value program %U" also gives its variables.
+std::pair<QString, QString> options(QString command)
+{
+    static const QRegularExpression word(u"^\\s*(\"[^\"]*\"|\\S+)\\s*"_s);
+    static const QRegularExpression variable(u"^\"?[A-Za-z_]\\w*="_s);
+    QString variables;
+    const auto next = [&command] { return word.match(command).captured(1); };
+    if (next().section(u'/', -1) == "env"_L1) {
+        command.remove(word);
+        for (QString one = next(); one.startsWith(u'-') || one.contains(variable); one = next()) {
+            command.remove(word);
+            if (!one.startsWith(u'-'))
+                variables += one + u' ';
+            else if (one == "-u"_L1 || one == "-C"_L1)
+                command.remove(word);
+        }
+    }
+    return { variables, command.remove(word) };
 }
 
 QString quoted(QString path)
@@ -123,8 +160,14 @@ bool AppImages::available() const
 void AppImages::start()
 {
     const QDir folder(appsFolder());
-    for (const QString &name : folder.entryList({ u".new-*"_s, u".old-*"_s }, QDir::Dirs | QDir::Hidden))
-        removeFolder(folder.filePath(name));
+    // Another application of the family can be at work: its number is in the name.
+    for (const QString &name : folder.entryList({ u".new-*"_s }, QDir::Dirs | QDir::Hidden))
+        if (const QString id = name.section(u'-', 1, 1); id.toLongLong() <= 0 || !QFileInfo::exists(u"/proc/"_s + id))
+            removeFolder(folder.filePath(name));
+    // Kept because they were running: not after a restart of the computer.
+    for (const QFileInfo &old : folder.entryInfoList({ u".old-*"_s }, QDir::Dirs | QDir::Hidden))
+        if (old.metadataChangeTime() < started())
+            removeFolder(old.filePath());
     reload();
 }
 
@@ -218,7 +261,7 @@ bool AppImages::prepare(const QString &subject, const QString &link)
         return false;
     }
     QDir().mkpath(appsFolder());
-    m_work = std::make_unique<QTemporaryDir>(appsFolder() + u"/.new-XXXXXX"_s);
+    m_work = std::make_unique<QTemporaryDir>(appsFolder() + u"/.new-"_s + QString::number(QCoreApplication::applicationPid()) + u"-XXXXXX"_s);
     if (!m_work->isValid()) {
         fail(u"write"_s);
         return false;
@@ -449,7 +492,15 @@ void AppImages::place()
     QString name = desktop.value(u"Name"_s);
     if (name.isEmpty())
         name = QString(m_subject).remove(ending);
-    const QString id = m_id.isEmpty() ? makeId(name) : m_id;
+    QString id = m_id;
+    // A name without a Latin letter gives nothing.
+    for (const QString &other : { name, found.isEmpty() ? QString() : QFileInfo(found.first()).completeBaseName().section(u'.', -1), QString(m_subject).remove(ending), u"app-"_s + QString::fromLatin1(QCryptographicHash::hash((name + m_subject).toUtf8(), QCryptographicHash::Sha256).toHex().first(12)) })
+        if (id.isEmpty()) {
+            id = makeId(other);
+            // "app.desktop" can be in two different ones.
+            if (const QString owner = item(id)[u"name"_s].toString(); other != name && !owner.isEmpty() && owner != name)
+                id.clear();
+        }
     if (!validId(id)) {
         fail(u"unpack"_s);
         return;
@@ -475,8 +526,7 @@ void AppImages::place()
 
     // The same application is replaced, so a newer file is an update.
     const QString home = appsFolder() + u'/' + id;
-    const QString old = appsFolder() + u"/.old-"_s + id;
-    removeFolder(old);
+    const QString old = appsFolder() + u"/.old-"_s + id + u'-' + QString::number(QDateTime::currentMSecsSinceEpoch());
     const bool replaced = QFileInfo::exists(home) && QDir().rename(home, old);
     if (!QDir().rename(m_work->path(), home)) {
         if (replaced)
@@ -486,11 +536,11 @@ void AppImages::place()
     }
     m_work->setAutoRemove(false);
     m_work.reset();
-    removeFolder(old);
+    if (!running(home + u"/app"_s))
+        removeFolder(old);
 
     // ---- Menu ---- //
     static const QRegularExpression kept(u"^(Name|GenericName|Comment|Keywords)(\\[.*\\])?$|^(Categories|MimeType|StartupWMClass|StartupNotify|Terminal)$"_s);
-    static const QRegularExpression command(u"^\\s*(\"[^\"]*\"|\\S+)\\s*"_s);
     QStringList lines { u"[Desktop Entry]"_s, u"Type=Application"_s };
     for (auto it = desktop.begin(); it != desktop.end(); ++it)
         if (kept.match(it.key()).hasMatch())
@@ -498,8 +548,8 @@ void AppImages::place()
     if (!desktop.contains(u"Name"_s))
         lines << u"Name="_s + name;
     // The Qt plugins of the session would break the ones of the application.
-    lines << u"Exec=env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH appimage-run -w "_s + quoted(home + u"/app"_s) + u" -- "_s
-            + desktop.value(u"Exec"_s).remove(command);
+    const auto [variables, words] = options(desktop.value(u"Exec"_s));
+    lines << u"Exec=env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH "_s + variables + u"appimage-run -w "_s + quoted(home + u"/app"_s) + u" -- "_s + words;
     if (!icon.isEmpty())
         lines << u"Icon="_s + home + u'/' + icon;
     QDir().mkpath(menuFolder());

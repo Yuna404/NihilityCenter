@@ -30,6 +30,12 @@ if [ "${1:-}" = --compression ]; then
   exec nice -n 19 compsize -b -x "${places[@]}"
 fi
 
+# One at a time: the start menu cannot be written twice at once, and a version must not leave under the feet of the other.
+if [ "$EUID" -eq 0 ]; then
+  exec 9> "$run/nihility-center-clean.lock"
+  flock -w 120 9 || { echo "nihility-center-clean: another clean-up is still running" >&2; exit 1; }
+fi
+
 # ---- Number To Keep ---- #
 keep=""
 if [ "${1:-}" = --keep ]; then
@@ -123,4 +129,5 @@ if [ -n "$old" ] || { [ -n "$keep" ] && [ $# -eq 0 ]; }; then
 fi
 
 # ---- Store ---- #
+[ "$EUID" -ne 0 ] || exec 9>&-
 nix-store --gc || exit 3

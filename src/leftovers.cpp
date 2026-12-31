@@ -54,7 +54,7 @@ bool wrapper(const QString &name)
     return names.contains(name) || name.startsWith("electron"_L1);
 }
 
-// Accounts, keys and money: never a residue, whatever is installed.
+// Accounts, keys and money: never a residue, and never certain when their application leaves.
 bool precious(const QString &name)
 {
     static const QSet<QString> names { u"aws"_s, u"azure"_s, u"age"_s, u"sops"_s, u"kube"_s, u"docker"_s, u"gcloud"_s, u"gh"_s, u"git"_s, u"minisign"_s,
@@ -101,6 +101,14 @@ Leftovers::Leftovers(Store *store, AppImages *images, QObject *parent)
     connect(store, &Store::changed, this, [this] {
         if (!m_store->busy())
             m_plans.removeIf([this](const auto &plan) { return m_store->status(plan.key(), {}) != "removing"_L1; });
+    });
+    // Another application of the family can have installed one of them again.
+    connect(store, &Store::elsewhere, this, [this] {
+        if (m_scan.isEmpty())
+            return;
+        m_scan.clear();
+        m_residues.clear();
+        emit changed();
     });
     // Another list of applications: what was found is not certain anymore.
     connect(store, &Store::stateChanged, this, [this] {
@@ -149,8 +157,10 @@ Leftovers::Names Leftovers::names(const QString &key, const QString &packageName
     }
 
     QStringList words;
+    QStringList titles; // "Notes" or "Music" can also be a folder of the user: never certain
     QStringList entries; // .desktop files
     QSet<QString> own;
+    QStringList leaving; // its packages
     if (key.startsWith("appimage:"_L1)) {
         const QDir app(AppImages::folder() + u'/' + id + u"/app"_s);
         for (const QString &file : app.entryList({ u"*.desktop"_s }, QDir::Files | QDir::Hidden))
@@ -161,8 +171,8 @@ Leftovers::Names Leftovers::names(const QString &key, const QString &packageName
         words << (!key.startsWith("flake:"_L1) ? id.section(u'.', -1) : attribute == "default"_L1 || attribute.contains(u'.') ? id.section(u'/', 1, 1) : attribute);
         if (!packageName.isEmpty())
             words << packageName;
-        const QStringList packages = m_store->packages(words);
-        for (const QString &package : packages) {
+        leaving = m_store->packages(words);
+        for (const QString &package : std::as_const(leaving)) {
             own.insert(simple(Store::packageName(package)));
             const QDir folder(package + u"/share/applications"_s);
             for (const QString &file : folder.entryList({ u"*.desktop"_s }, QDir::Files))
@@ -171,7 +181,8 @@ Leftovers::Names Leftovers::names(const QString &key, const QString &packageName
     }
     for (const QString &file : std::as_const(entries)) {
         names.files.insert(QFileInfo(file).completeBaseName().toLower());
-        words << entryNames(file);
+        words << entryNames(file, false);
+        titles << readDesktop(file).value(u"Name"_s);
     }
 
     // "zen-browser" can keep its things in "zen": close, but not certain.
@@ -185,16 +196,31 @@ Leftovers::Names Leftovers::names(const QString &key, const QString &packageName
         if (close.size() > 1 && !wrapper(close))
             names.close.insert(close);
     }
+    for (const QString &title : std::as_const(titles))
+        if (const QString name = simple(title); name.size() > 1 && !wrapper(name))
+            names.close.insert(name);
 
     // Two applications with the same name share their folders.
     for (const QString &other : m_store->managed() + m_store->flakes()) {
         if (other == key || m_store->status(other, {}) == "removing"_L1 || other.startsWith("flathub:"_L1))
             continue;
-        names.others.insert(simple(called(other)));
+        names.claimed.insert(simple(called(other)));
     }
+    names.others = names.claimed;
     for (const QString &other : m_store->systemPackages())
         if (const QString name = simple(other); !own.contains(name))
             names.others.insert(name);
+    names.leaving = leaving;
+    names.staying = m_store->packages();
+    names.staying.removeIf([&](const QString &path) { return leaving.contains(path) || path.endsWith("-home-manager-path"_L1); }); // that one holds all the others
+    // The same program twice, from nixpkgs and from a flake: one of them stays.
+    QSet<QString> programs;
+    for (const QString &path : std::as_const(leaving))
+        for (const QString &program : QDir(path + u"/bin"_s).entryList(QDir::Files | QDir::System)) {
+            if (programs.contains(program))
+                names.others.insert(simple(program));
+            programs.insert(program);
+        }
     for (const QVariant &value : m_images->items())
         if (const QVariantMap item = value.toMap(); key != u"appimage:"_s + item[u"id"_s].toString() && !item[u"missing"_s].toBool())
             names.others.insert(simple(item[u"name"_s].toString()));
@@ -263,6 +289,8 @@ QList<Leftovers::Found> Leftovers::find(const Names &names)
                 name = simple(file.remove(ending));
             if (name.isEmpty() || shared(name) || names.others.contains(name))
                 return 0;
+            if (precious(name))
+                return names.exact.contains(name) || names.close.contains(name) || files.contains(file.toLower()) ? 1 : 0;
             return names.exact.contains(name) || files.contains(file.toLower()) ? 2 : names.close.contains(name) ? 1 : 0;
         };
         const QStringList bases { configFolder(), dataFolder(), cacheFolder(), stateFolder(), home };
@@ -323,11 +351,42 @@ void Leftovers::searchAll(const QVariantList &applications)
         m_searching = false;
         emit changed();
     });
-    watcher->setFuture(QtConcurrent::run([wanted] {
+    watcher->setFuture(QtConcurrent::run([wanted]() mutable {
         Results results;
-        for (const auto &[key, names] : wanted)
+        QHash<QString, QStringList> programs; // by package
+        QStringList leaving;
+        for (auto &[key, names] : wanted) {
+            for (const QString &path : std::as_const(names.staying))
+                if (!programs.contains(path)) {
+                    QStringList words = QDir(path + u"/bin"_s).entryList(QDir::Files | QDir::System);
+                    const QDir menu(path + u"/share/applications"_s);
+                    for (const QString &file : menu.entryList({ u"*.desktop"_s }, QDir::Files))
+                        words << entryNames(menu.filePath(file), false);
+                    for (QString &word : words)
+                        word = simple(word);
+                    words.removeIf([](const QString &word) { return word.isEmpty() || wrapper(word); });
+                    programs[path] = words;
+                }
+            // The package of a flake can have another name than the flake: it is the only one with this program.
+            if (key.startsWith("flake:"_L1) && names.leaving.isEmpty()) {
+                QStringList same = names.staying;
+                same.removeIf([&](const QString &path) {
+                    return names.claimed.contains(simple(Store::packageName(path))) || std::ranges::none_of(programs[path], [&](const QString &word) { return names.exact.contains(word); });
+                });
+                if (same.size() == 1)
+                    names.leaving = same;
+            }
+            leaving += names.leaving;
+        }
+        for (auto &[key, names] : wanted) {
+            // "emacs-pgtk" also uses the folder of "emacs": what the packages that stay start counts, not only their names.
+            for (const QString &path : std::as_const(names.staying))
+                if (!leaving.contains(path))
+                    for (const QString &word : std::as_const(programs[path]))
+                        names.others.insert(word);
             for (const Found &found : find(names))
                 results.append({ key, found });
+        }
         // A folder is listed once, for the application that has its name.
         std::stable_sort(results.begin(), results.end(), [](const auto &a, const auto &b) { return a.second.sure > b.second.sure; });
         QSet<QString> seen;

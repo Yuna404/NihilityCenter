@@ -4,6 +4,7 @@
   gnugrep,
   nix,
   systemd,
+  util-linux,
 }:
 
 writeShellApplication {
@@ -13,6 +14,7 @@ writeShellApplication {
     gnugrep
     nix
     systemd
+    util-linux
   ];
   text = builtins.readFile ./activate.sh;
 }

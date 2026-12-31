@@ -348,7 +348,7 @@ void Application::restart()
 
 bool Application::working() const
 {
-    return m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_appImages.unsaved() || m_protons.busy() || m_shaders.busy() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring();
+    return m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_appImages.unsaved() || m_protons.busy() || m_shaders.busy() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring() || m_storage.emptying();
 }
 
 // ---- Family ---- //

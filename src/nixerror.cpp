@@ -2,14 +2,16 @@
 
 #include <QRegularExpression>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace {
 
 using Regex = QRegularExpression;
 
-// "firefox> cc: error: ..." is what a package says while it is built.
-const Regex builder(u"^[^\\s>]+> "_s);
+// "firefox> cc: error: ..." is what a package says while it is built, "       > cc: error: ..." when Nix repeats the end of it.
+const Regex builder(u"^\\s*[^\\s>]*> "_s);
 
 // The lines of Nix itself. A warning is not the reason: Nix tried again, or went on.
 QString ownLines(const QString &log)
@@ -129,21 +131,49 @@ QString NixError::excerpt(const QString &log)
 
 QString NixError::clean(const QString &text, const QStringList &names)
 {
+    static const QString secretWord = u"(?:passw(?:or)?d|passphrase|token|secret|api[_-]?key|private[_-]?key|shared[_-]?key|psk)"_s;
     static const std::pair<Regex, QString> rules[] {
         { Regex(u"-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)"_s), u"[secret]"_s },
         { Regex(u"(://)[^/\\s@]+@"_s), u"\\1[secret]@"_s },
         { Regex(u"([?&][\\w-]*(?:token|key|sig|signature|secret|password|auth)[\\w-]*=)[^&\\s'\"]+"_s, Regex::CaseInsensitiveOption), u"\\1[secret]"_s },
         { Regex(u"\\b(gh[a-z]_|github_pat_|glpat-|sk-|xox[a-z]-|AKIA|eyJ)[\\w.-]{12,}"_s), u"[secret]"_s },
         { Regex(u"\\b(bearer|basic)\\s+[\\w.+/=-]{8,}"_s, Regex::CaseInsensitiveOption), u"\\1 [secret]"_s },
-        // password = "..."; api_key: ...
-        { Regex(u"([\\w.-]*(?:passw(?:or)?d|passphrase|token|secret|api[_-]?key|private[_-]?key|psk)[\\w.-]*[\"']?\\s*[=:]\\s*)(?!\\[secret\\])(\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s;]+)"_s, Regex::CaseInsensitiveOption), u"\\1[secret]"_s },
+        // password = lib.mkForce "..."; api_key: ... but not a file, "secrets.nix:12:3". All that follows on the line goes, then the lines of the same value that Nix shows ("  12|   ...").
+        { Regex(u"(?<![?&\\w.-])([\\w.'-]*"_s + secretWord + u"(?![\\w.'-]*\\.[a-z+]{1,4}:\\d+:)[\\w.'-]*[\"']?\\s*[=:](?!=)[ \\t]*)(?:(?:(?!'')[^\\n])*+''(?:(?!'')[^\\n])*+(?:\\n\\s*\\d*\\|(?:(?!'')[^\\n])*+)*|[^\\n;]*(?:\\n\\s*\\d*\\|[^\\n;]*)*)[^\\n]*"_s, Regex::CaseInsensitiveOption), u"\\1[secret]"_s },
         { Regex(u"[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)*\\.[a-z]{2,}\\b"_s, Regex::CaseInsensitiveOption), u"[mail]"_s },
         { Regex(u"/home/[^/\\s'\":»]+"_s), u"~"_s },
         // An address of the network, or of a card. Not the version of a package: "chromium-1.2.3.4".
         { Regex(u"(?<![\\w.-])(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?![\\w.-]*\\w)"_s), u"[address]"_s },
         { Regex(u"(?<![\\w:])(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{1,4}(?![\\w:])"_s, Regex::CaseInsensitiveOption), u"[address]"_s },
+        { Regex(u"(?<![\\w:.])(?=::1(?![\\w:])|[23][0-9a-f]{3}:|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)[0-9a-f]{0,4}(?::[0-9a-f]{1,4}){0,6}::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![\\w:])"_s, Regex::CaseInsensitiveOption), u"[address]"_s },
     };
     QString result = text;
+    // An error about the option of a password shows the values it got, each one further to the right than its "- In".
+    static const Regex option(u"option [`'][^'\\n]*"_s, Regex::CaseInsensitiveOption);
+    static const Regex secret(secretWord, Regex::CaseInsensitiveOption);
+    static const Regex value(u"^(\\s*)- In [`'][^'\\n]*'"_s);
+    if (result.contains(option)) {
+        QStringList kept;
+        bool hiding = false;
+        qsizetype deep = -1; // of the value that is being hidden
+        for (const QString &line : result.split(u'\n')) {
+            const qsizetype indent = std::ranges::find_if_not(line, [](QChar letter) { return letter.isSpace(); }) - line.begin();
+            if (deep >= 0 && (indent > deep || indent == line.size()))
+                continue;
+            deep = -1;
+            if (const auto match = option.match(line); match.hasMatch())
+                hiding = match.captured().contains(secret);
+            else if (line.contains("error:"_L1))
+                hiding = false;
+            if (const auto match = value.match(line); hiding && match.hasMatch()) {
+                kept << match.captured() + u": [secret]"_s;
+                deep = match.capturedLength(1);
+            } else {
+                kept << line;
+            }
+        }
+        result = kept.join(u'\n');
+    }
     for (const auto &[pattern, other] : rules)
         result.replace(pattern, other);
     // These names are also words of NixOS: hiding them would hide the error.

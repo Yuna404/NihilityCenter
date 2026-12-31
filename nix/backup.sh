@@ -43,6 +43,12 @@ save() {
   rsync -rlpt "${skip[@]}" "$config/" "$partial/"
   # It can hold private things. The folder around it can be one of the user: its rights do not move.
   chmod 700 "$partial"
+  # Git can follow a file that it is told to ignore: a restore must follow it too. Without Git, every file counts.
+  if git -C "$config" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+    git -C "$config" ls-files -ci --exclude-standard -z > "$partial/.backup-forced"
+  else
+    touch "$partial/.backup-nogit"
+  fi
   echo "$date" > "$partial/.backup-date"
   [ -z "${3:-}" ] || touch "$partial/.backup-pin"
 
@@ -90,7 +96,16 @@ prepare() {
 
   # With Git, the files that the configuration ignores stay out of the Nix store.
   git -C "$staging" init -q
-  git -C "$staging" add -A
+  if [ -e "$1/.backup-nogit" ]; then
+    git -C "$staging" add -Af
+  else
+    git -C "$staging" add -A
+  fi
+  if [ -f "$1/.backup-forced" ]; then
+    while IFS= read -r -d '' name; do
+      [ ! -e "$staging/$name" ] || git -C "$staging" add -f -- "$name"
+    done < "$1/.backup-forced"
+  fi
 }
 
 # The new system runs: the configuration becomes identical to it. The one of before is saved first.
@@ -104,6 +119,9 @@ finish() {
     # Git refuses to leave out a folder that it already ignores.
     [ -z "$ours" ] || git -C "$config" check-ignore -q backups || paths+=(':!backups')
     git -C "$config" add -AN -- "${paths[@]}"
+    git -C "$staging" ls-files -ci --exclude-standard -z | while IFS= read -r -d '' name; do
+      git -C "$config" add -fN -- "$name"
+    done
   fi
   rm -rf "$staging"
 }

@@ -193,6 +193,7 @@ public:
 
     // What the system has under these names, and the names of all it has. A path of the Nix store gives its name.
     QStringList packages(const QStringList &names) const;
+    QStringList packages() const { return m_systemPaths.values(); }
     QSet<QString> systemPackages() const { return m_systemPackages; }
     // The applications of the last lists, some of them are gone.
     QSet<QString> formerKeys() const;
@@ -261,7 +262,10 @@ private:
     void setState(const QString &state, const QString &problem = {});
 
     bool begin();
-    void repair();
+    // False when an installation still runs without its application: nothing is certain yet.
+    bool repair();
+    void mend();
+    bool note(const QString &system = {}, bool written = true);
     void announce() const;
 
     Setup m_setup;

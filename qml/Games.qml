@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 // The games of Steam with their banner: a preset and a limit of FPS for one of them. Steam itself is not touched.
 TunePage {
     id: root
-    title: Tr.t("games")
+    title: Tr.t("myGames")
     text: Tr.t("gamesText")
     compositing: false
     ready: true
@@ -117,7 +117,8 @@ TunePage {
                         Accessible.name: Tr.t("gmLimitName")
                         validator: RegularExpressionValidator { regularExpression: /([1-9][0-9]{1,3})?/ }
                         text: ["", "-1"].concat(PresetList.limits).includes(sheet.limit) ? "" : sheet.limit
-                        onEditingFinished: if (text !== "" && text !== sheet.limit) gaming.setGame(sheet.game, { PROTON_FRAME_RATE: text })
+                        // Emptied, a number of its own goes away. An empty box beside a chosen button says nothing.
+                        onEditingFinished: if (text !== sheet.limit && (text !== "" || !["", "-1"].concat(PresetList.limits).includes(sheet.limit))) gaming.setGame(sheet.game, { PROTON_FRAME_RATE: text })
                     }
                 }
                 Text { visible: sheet.limit === "" && !!gaming.everywhere.PROTON_FRAME_RATE; text: Tr.t("gaLimitAll").arg(root.limitName(gaming.everywhere.PROTON_FRAME_RATE)); color: theme.colors.textMuted; font.pixelSize: 12 }

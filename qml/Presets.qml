@@ -120,7 +120,8 @@ TunePage {
                         Accessible.name: Tr.t("gmLimitName")
                         validator: RegularExpressionValidator { regularExpression: /([1-9][0-9]{1,3})?/ }
                         text: ["", "60", "90", "120", "144"].includes(root.limit) ? "" : root.limit
-                        onEditingFinished: if (text !== "" && text !== root.limit) gaming.set({ PROTON_FRAME_RATE: text })
+                        // Emptied, a number of its own goes away. An empty box beside a chosen button says nothing.
+                        onEditingFinished: if (text !== root.limit && (text !== "" || !["", "60", "90", "120", "144"].includes(root.limit))) gaming.set({ PROTON_FRAME_RATE: text })
                     }
                 }
             }
