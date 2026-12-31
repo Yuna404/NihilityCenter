@@ -92,6 +92,7 @@ sudo nixos-rebuild switch --flake .
 - `aarch64-linux`: it should build, nobody tried.
 - Sessions of Plasma, GNOME, COSMIC, Niri, Sway, Mango and labwc installed from the *Desktops* page. Only Umbriel and Hyprland were opened, in a virtual machine.
 - The login screens other than tuigreet and SDDM.
+- The pages of Niri and Umbriel in a real Umbriel session. Every setting was checked by both compositors, and the pages were used in Niri.
 
 ## License
 
