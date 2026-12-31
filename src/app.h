@@ -16,6 +16,7 @@
 #include "store.h"
 #include "suite.h"
 #include "theme.h"
+#include "templates.h"
 #include "trial.h"
 #include "updates.h"
 #include "wizard.h"
@@ -98,6 +99,7 @@ private:
     Services m_services;
     Screens m_screens;
     Compositor m_compositor;
+    Templates m_templates;
     Updates m_updates;
     Wizard m_wizard;
     Theme m_theme;

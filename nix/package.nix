@@ -7,6 +7,7 @@
   qt6,
   desktop-file-utils,
   zlib,
+  matugen,
   callPackage,
   nihility-center-activate,
   nihility-center-backup ? callPackage ./backup.nix { },
@@ -50,7 +51,10 @@ stdenv.mkDerivation {
     "--set-default NIHILITY_CENTER_ACTIVATE ${nihility-center-activate}/bin/nihility-center-activate"
     "--set-default NIHILITY_CENTER_BACKUP ${nihility-center-backup}/bin/nihility-center-backup"
     "--set-default NIHILITY_CENTER_CLEAN ${nihility-center-clean}/bin/nihility-center-clean"
-    "--suffix PATH : ${lib.makeBinPath [ desktop-file-utils ]}"
+    "--suffix PATH : ${lib.makeBinPath [
+      desktop-file-utils
+      matugen
+    ]}"
   ];
 
   # The rest of the family is the same program, started under another name: after the wrapper, not around it.

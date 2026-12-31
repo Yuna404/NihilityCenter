@@ -9,7 +9,8 @@ Item {
     property string text
     property alias actions: buttons.data // on the right of the title
     default property alias content: content.data
-    readonly property bool ready: compositor.ready
+    property bool ready: compositor.ready
+    property bool compositing: true // false for a page that is not about the compositor
 
     Component.onCompleted: compositor.refresh()
     onTitleChanged: page.contentY = 0
@@ -42,12 +43,12 @@ Item {
                     anchors { right: parent.right; top: parent.top }
                     layoutDirection: Qt.RightToLeft
                     spacing: 10
-                    PushButton { visible: compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
+                    PushButton { visible: root.compositing && compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
                 }
             }
 
             Rectangle {
-                visible: compositor.problem !== ""
+                visible: root.compositing && compositor.problem !== ""
                 width: parent.width
                 height: trouble.implicitHeight + 24
                 radius: 12

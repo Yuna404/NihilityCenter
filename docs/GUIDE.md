@@ -98,6 +98,17 @@ This category has the name of the compositor that is running, and shows only wha
 - *Look* offers a blur behind the Nihility applications when no rule gives it.
 - A file that NixOS writes itself (a link to the Nix store) cannot be changed from here.
 
+## Colors Of Applications
+
+The *Matugen* page of Nihility Customisation, shown with DankMaterialShell or Noctalia. A template gives an application the colors of the wallpaper.
+
+- The templates come from the repositories in `data/templates.json`, downloaded when the page is opened. Nothing of them is in this repository. To add one, add an entry: `id`, `project` (GitHub), `commit` (without it, the newest is used) and `shells` (without it, both). They have the format of Noctalia: a folder for each application, with a `template.toml`.
+- With DankMaterialShell, templates are converted for matugen and get their own file in `~/.config/matugen/dms/configs/`. With Noctalia, the file is `~/.config/noctalia/nihility-*.toml`. Your own `config.toml` is never touched. Noctalia has the community templates in its own settings, so they are not repeated: a button opens them.
+- matugen tries a template alone before it is turned on: one with an error would stop all the others.
+- Some templates run a script of their author at each change of colors. The page says so first, and shows the script.
+- A replaced file is kept, and comes back when the template is turned off. What a script changed in an application stays.
+- `TEMPLATES=/path/to/repository build/test-templates` puts every template of a repository in place, in an empty home folder.
+
 ## Screens
 
 Only shown when the session is Niri or Umbriel.
@@ -210,6 +221,8 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/compositor.cpp` | The other settings of Niri and Umbriel: writes, checks, takes back |
 | `src/compositorfile.cpp` | Changes settings, rules and shortcuts in the files of Niri and Umbriel |
 | `src/configtext.cpp` | Finds these files, and reads KDL and TOML |
+| `src/templates.cpp` | The Matugen page: downloads the templates, turns them on and off |
+| `src/templatefile.cpp` | Reads a template of Noctalia and writes it for matugen |
 | `src/screenfile.cpp` | Changes the settings of a screen in the files of Niri and Umbriel |
 | `src/pictures.cpp` | Searches the picture of a flake or of an application |
 | `src/leftovers.cpp` | What a removed application leaves in the home folder |

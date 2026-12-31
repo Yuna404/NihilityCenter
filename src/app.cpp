@@ -227,6 +227,7 @@ void Application::open(const QString &page)
         { u"services"_s, QVariant::fromValue<QObject *>(&m_services) },
         { u"screens"_s, QVariant::fromValue<QObject *>(&m_screens) },
         { u"compositor"_s, QVariant::fromValue<QObject *>(&m_compositor) },
+        { u"templates"_s, QVariant::fromValue<QObject *>(&m_templates) },
         { u"permissions"_s, QVariant::fromValue<QObject *>(&m_permissions) },
         { u"updates"_s, QVariant::fromValue<QObject *>(&m_updates) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },

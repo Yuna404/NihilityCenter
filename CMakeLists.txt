@@ -34,6 +34,8 @@ qt_add_executable(nihility-center
   src/compositorfile.cpp src/compositorfile.h
   src/compositor.cpp src/compositor.h
   src/icons.cpp src/icons.h
+  src/templatefile.cpp src/templatefile.h
+  src/templates.cpp src/templates.h
   src/updates.cpp src/updates.h
   src/wizard.cpp src/wizard.h
 )
@@ -49,7 +51,7 @@ endforeach()
 
 set_source_files_properties(qml/Tr.qml qml/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
-qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/matches.json data/services.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS})
+qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/matches.json data/services.json data/templates.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS})
 target_link_libraries(nihility-center PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
 
 include(GNUInstallDirs)
@@ -79,6 +81,9 @@ if(BUILD_TESTING)
   qt_add_executable(test-compositor tests/compositor.cpp src/compositorfile.cpp src/compositorfile.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-compositor PRIVATE Qt6::Test)
   add_test(NAME compositor COMMAND test-compositor)
+  qt_add_executable(test-templates tests/templates.cpp src/templates.cpp src/templates.h src/templatefile.cpp src/templatefile.h src/configtext.cpp src/configtext.h)
+  target_link_libraries(test-templates PRIVATE Qt6::Test Qt6::Network Qt6::Concurrent)
+  add_test(NAME templates COMMAND test-templates)
   qt_add_executable(test-lock tests/lock.cpp src/store.cpp src/store.h src/channels.cpp src/channels.h src/services.cpp src/services.h src/nixlog.cpp src/nixlog.h src/catalog.cpp src/catalog.h src/trial.cpp src/trial.h)
   target_link_libraries(test-lock PRIVATE Qt6::Test Qt6::Gui Qt6::Network Qt6::Concurrent ZLIB::ZLIB)
   add_test(NAME lock COMMAND test-lock)
