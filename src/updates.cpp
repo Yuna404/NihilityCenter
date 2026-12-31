@@ -2,8 +2,8 @@
 
 #include <QFile>
 #include <QJsonDocument>
+#include <QLocale>
 #include <QProcess>
-#include <QSet>
 
 using namespace Qt::StringLiterals;
 
@@ -51,8 +51,8 @@ void Updates::check()
             end({});
     });
     const QString question = u"let read = name: let source = fetchTree (removeAttrs (builtins.fromJSON (builtins.getEnv name)) [ \"dir\" ]); "
-                             "file = source.outPath + \"/CHANGELOG.md\"; in { id = source.rev or source.narHash; date = source.lastModified or 0; "
-                             "text = if builtins.pathExists file then builtins.readFile file else \"\"; }; "
+                             "text = file: if builtins.pathExists (source.outPath + file) then builtins.readFile (source.outPath + file) else \"\"; in { id = source.rev or source.narHash; date = source.lastModified or 0; "
+                             "french = text \"/CHANGELOG.md\"; english = text \"/CHANGELOG.en.md\"; }; "
                              "in { now = read \"NIHILITY_NOW\"; next = read \"NIHILITY_NEXT\"; }"_s;
     m_process->start(u"nix"_s, { u"--extra-experimental-features"_s, u"nix-command flakes"_s, u"eval"_s, u"--impure"_s, u"--refresh"_s, u"--json"_s, u"--expr"_s, question });
 }
@@ -67,36 +67,43 @@ void Updates::finish(const QByteArray &answer)
         m_fresh = now["id"_L1] != next["id"_L1];
         m_installed = now["date"_L1].toInteger();
         m_newest = next["date"_L1].toInteger();
-        m_changelog = read(next["text"_L1].toString(), now["text"_L1].toString());
+        m_newestTexts = { next["french"_L1].toString(), next["english"_L1].toString() };
+        m_installedTexts = { now["french"_L1].toString(), now["english"_L1].toString() };
     }
+    translate();
+}
+
+void Updates::translate()
+{
+    if (m_state == "idle"_L1)
+        return;
+    m_changelog = read(m_newestTexts, m_installedTexts, QLocale().language() == QLocale::French);
     emit changed();
 }
 
-// "## " starts a version, "- " a point. The rest is plain text.
-QVariantList Updates::read(const QString &text, const QString &installed)
-{
-    QSet<QString> known;
-    for (const QString &line : installed.split(u'\n'))
-        if (line.startsWith("## "_L1))
-            known.insert(line.mid(3).trimmed());
+namespace {
 
-    QVariantList parts;
+struct Version {
+    QString name; // the title in French: the same in both files
     QString title;
     QVariantList lines;
-    const auto close = [&] {
-        if (!title.isEmpty())
-            parts << QVariantMap { { u"title"_s, title }, { u"lines"_s, lines }, { u"fresh"_s, !known.contains(title) } };
-        lines.clear();
-    };
+};
+
+// "## " starts a version, "- " a point. The rest is plain text. In the English file, "### " gives the English title.
+QList<Version> versions(const QString &text, bool translated)
+{
+    QList<Version> list;
     for (const QString &line : text.split(u'\n')) {
         const QString content = line.trimmed();
         const bool point = content.startsWith("- "_L1) || content.startsWith("* "_L1);
         if (line.startsWith("## "_L1)) {
-            close();
-            title = line.mid(3).trimmed();
-        } else if (title.isEmpty() || content.isEmpty()) {
+            const QString title = line.mid(3).trimmed();
+            list << Version { title, title, {} };
+        } else if (list.isEmpty() || content.isEmpty()) {
             continue;
-        } else if (!point && line.startsWith(u' ') && !lines.isEmpty()) {
+        } else if (translated && line.startsWith("### "_L1) && list.last().lines.isEmpty()) {
+            list.last().title = line.mid(4).trimmed();
+        } else if (QVariantList &lines = list.last().lines; !point && line.startsWith(u' ') && !lines.isEmpty()) {
             // The end of a point that was cut in two lines.
             QVariantMap last = lines.takeLast().toMap();
             last[u"text"_s] = last[u"text"_s].toString() + u' ' + content;
@@ -105,6 +112,39 @@ QVariantList Updates::read(const QString &text, const QString &installed)
             lines << QVariantMap { { u"text"_s, point ? content.mid(2).trimmed() : content }, { u"point"_s, point } };
         }
     }
-    close();
+    return list;
+}
+
+qsizetype find(const QList<Version> &list, const QString &name)
+{
+    for (qsizetype i = 0; i < list.size(); ++i)
+        if (list[i].name == name)
+            return i;
+    return -1;
+}
+
+} // namespace
+
+// A version that is missing in one language is shown in the other.
+QVariantList Updates::read(const Texts &newest, const Texts &installed, bool french)
+{
+    QList<Version> list = versions(newest.french, false);
+    const QList<Version> english = versions(newest.english, true);
+    // From the oldest: one that only exists in English goes just above the one that follows it.
+    qsizetype place = list.size();
+    for (auto it = english.crbegin(); it != english.crend(); ++it) {
+        if (const qsizetype known = find(list, it->name); known < 0) {
+            list.insert(place, *it);
+        } else {
+            place = known;
+            if (!french && !it->lines.isEmpty())
+                list[known] = *it;
+        }
+    }
+
+    const QList<Version> here = versions(installed.french, false) + versions(installed.english, true);
+    QVariantList parts;
+    for (const Version &version : std::as_const(list))
+        parts << QVariantMap { { u"title"_s, version.title }, { u"lines"_s, version.lines }, { u"fresh"_s, find(here, version.name) < 0 } };
     return parts;
 }

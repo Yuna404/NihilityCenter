@@ -123,7 +123,7 @@ For what is neither in nixpkgs nor in Flathub. Give a file, the link of a file, 
 
 This page only exists on NihilityOS: a configuration whose `flake.lock` has an input named `nihilityos`. The name of the system does not count.
 
-- It downloads the newest commit of that input and shows its `CHANGELOG.md`. Each `## ` starts a version, each `- ` is a point. The versions that this computer does not have yet are marked as new.
+- It downloads the newest commit of that input and shows its `CHANGELOG.md`. Each `## ` starts a version, each `- ` is a point. `CHANGELOG.en.md` holds the English text: the same `## ` title as in `CHANGELOG.md`, then the English title after `### `. A version that is missing in one language is shown in the other. The versions that this computer does not have yet are marked as new.
 - *Update* runs `nix flake update nihilityos`, builds the system, then switches to it. The rest comes in the versions that NihilityOS was tested with. The list of applications and the files of the user do not change.
 - An old CachyOS kernel can leave the internet. When NihilityOS has an older kernel than this computer, or when the system cannot be built with it, the update takes the newest one instead (`nix flake update nihilityos/nix-cachyos-kernel`).
 - A version that cannot be built, a refused password, *Cancel* or a power cut puts `flake.lock` back.

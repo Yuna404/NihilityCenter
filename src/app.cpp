@@ -353,6 +353,7 @@ void Application::translate()
     m_open->setText(text("Open Nihility Center", "Ouvrir Nihility Center"));
     m_quit->setText(text("Quit", "Quitter"));
     m_catalog.translate();
+    m_updates.translate();
 }
 
 // The result of a rebuild is shown even when the window is closed.

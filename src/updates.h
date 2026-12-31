@@ -16,7 +16,8 @@ class Updates : public QObject {
     // When the version of this computer was made, and the newest one. Seconds, 0 when unknown.
     Q_PROPERTY(qint64 installed READ installed NOTIFY changed)
     Q_PROPERTY(qint64 newest READ newest NOTIFY changed)
-    // The parts of CHANGELOG.md: { title, lines: [{ text, point }], fresh }. The fresh ones are not on this computer yet.
+    // The versions of the changelog, in the language of the interface: { title, lines: [{ text, point }], fresh }.
+    // The fresh ones are not on this computer yet.
     Q_PROPERTY(QVariantList changelog READ changelog NOTIFY changed)
 
 public:
@@ -29,7 +30,15 @@ public:
     QVariantList changelog() const { return m_changelog; }
     Q_INVOKABLE void check();
 
-    static QVariantList read(const QString &text, const QString &installed);
+    // After a change of the language.
+    void translate();
+
+    // CHANGELOG.md (in French) and CHANGELOG.en.md, the newest and the ones of this computer.
+    struct Texts {
+        QString french;
+        QString english;
+    };
+    static QVariantList read(const Texts &newest, const Texts &installed, bool french);
 
 signals:
     void changed();
@@ -44,6 +53,8 @@ private:
     bool m_fresh = false;
     qint64 m_installed = 0;
     qint64 m_newest = 0;
+    Texts m_newestTexts;
+    Texts m_installedTexts;
     QVariantList m_changelog;
     QProcess *m_process = nullptr;
 };
