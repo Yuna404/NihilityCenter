@@ -1,6 +1,8 @@
 # Switches to a system that is already built. Runs as root, through pkexec.
+#   <system> [generation]   with a number, this generation is used again: no new one is made
 # Ends with 100 when the new system waits for a restart.
 system=${1:-}
+number=${2:-}
 profile=/nix/var/nix/profiles/system
 
 # ---- Checks ---- #
@@ -8,6 +10,10 @@ profile=/nix/var/nix/profiles/system
 if [[ ! $system =~ ^/nix/store/[a-z0-9]{32}-nixos-system-[A-Za-z0-9.+_-]+$ ]] \
   || [ ! -x "$system/bin/switch-to-configuration" ] || ! nix-store --check-validity "$system"; then
   echo "nihility-center-activate: not a NixOS system: $system" >&2
+  exit 2
+fi
+if [ -n "$number" ] && { [[ ! $number =~ ^[0-9]{1,9}$ ]] || [ "$(readlink -f "$profile-$number-link")" != "$system" ]; }; then
+  echo "nihility-center-activate: not this generation: $number" >&2
   exit 2
 fi
 [ "$EUID" -eq 0 ] || { echo "nihility-center-activate: must run as root" >&2; exit 2; }
@@ -32,10 +38,16 @@ if [ -r "$sessions" ] && [ -r "$system$sessions" ] \
 fi
 
 previous=$(readlink -f "$profile")
+before=$(readlink "$profile" || true)
+if [[ $before =~ system-([0-9]+)-link$ ]]; then before=${BASH_REMATCH[1]}; else before=""; fi
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
-nix-env -p "$profile" --set "$system"
+if [ -n "$number" ]; then
+  nix-env -p "$profile" --switch-generation "$number"
+else
+  nix-env -p "$profile" --set "$system"
+fi
 code=0
 run "$action" | tee "$log" || code=$?
 [ "$code" -eq 0 ] && [ "$action" = boot ] && exit 100
@@ -52,7 +64,11 @@ if grep -qi "pre-switch check" "$log"; then
 fi
 
 echo "nihility-center-activate: going back to the previous system" >&2
-nix-env -p "$profile" --set "$previous"
+if [ -n "$number" ] && [ -n "$before" ]; then
+  nix-env -p "$profile" --switch-generation "$before"
+else
+  nix-env -p "$profile" --set "$previous"
+fi
 system=$previous
 run switch || true
 exit 1

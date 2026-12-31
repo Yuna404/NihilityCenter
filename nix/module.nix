@@ -11,6 +11,9 @@ let
   cfg = config.programs.nihility-center;
   list = if builtins.pathExists cfg.list then lib.importJSON cfg.list else { };
 
+  # The versions that this system is built with.
+  lock = lib.foldl' (folder: _: dirOf folder) cfg.list (lib.splitString "/" cfg.listName) + "/flake.lock";
+
   # These need more than a package, NixOS has an option for them.
   modules = {
     steam = "steam";
@@ -214,6 +217,14 @@ in
             )
           )
         );
+
+        # Going back to this generation puts these two back in the configuration.
+        environment.etc."nihility-center/flake.lock" = lib.mkIf (builtins.pathExists lock) {
+          text = builtins.readFile lock;
+        };
+        environment.etc."nihility-center/list.json" = lib.mkIf (builtins.pathExists cfg.list) {
+          text = builtins.readFile cfg.list;
+        };
 
         environment.etc."nihility-center/config.json".text = builtins.toJSON {
           inherit (cfg) flake host modules;

@@ -16,6 +16,8 @@ ApplicationWindow {
     readonly property var systemPages: inStore ? [["services", "power"], ["desktops", "desktop"]] : []
     function has(name) { return pagesHere.concat(systemPages).some(entry => entry[0] === name); }
 
+    // What the windows over the page show blurred behind them, see Glass.qml.
+    readonly property Item backdrop: scene
     // NihilityOS changes its version: the menu waits, and the window opens again on that page.
     readonly property bool updating: store.task === "update" || store.task === "goback"
     readonly property bool held: updating && ["building", "activating", "password", "cancelling"].includes(store.state)
@@ -65,6 +67,17 @@ ApplicationWindow {
     function servicesFor(text) {
         const word = text.toLowerCase();
         return word.length < 3 ? [] : services.items.filter(item => Tr.t("sv-" + item.id).toLowerCase().includes(word) || item.packages.some(name => name.startsWith(word))).slice(0, 2);
+    }
+    // To another version of the system. The page of the updates follows it, when there is one.
+    function goBack(entry) {
+        saveFirst.ask(() => {
+            if (has("updates"))
+                go("updates");
+            store.goBack(entry.number);
+        }, {
+            title: Tr.t(entry.newer ? "versionSureAgain" : "versionSure").arg(entry.date.toLocaleString(Qt.locale(), Tr.french ? "d MMMM, HH:mm" : "MMMM d, HH:mm")),
+            text: Tr.t("versionSureText") + (entry.kept ? "" : "\n\n" + Tr.t("versionOnce"))
+        });
     }
     function go(name) {
         wantedService = "";
@@ -397,8 +410,8 @@ ApplicationWindow {
         Component { id: matugenPage; Matugen { } }
         Component { id: startupPage; Startup { } }
         Component { id: shortcutsPage; Shortcuts { } }
-        Component { id: storagePage; Storage { } }
-        Component { id: updatesPage; Updates { onSaveAsked: action => saveFirst.ask(action) } }
+        Component { id: storagePage; Storage { onVersionsAsked: versions.open() } }
+        Component { id: updatesPage; Updates { onSaveAsked: action => saveFirst.ask(action); onBackAsked: entry => window.goBack(entry); onVersionsAsked: versions.open() } }
         Component { id: backupPage; Backup { onSaveAsked: action => saveFirst.ask(action) } }
         Component {
             id: results
@@ -445,10 +458,12 @@ ApplicationWindow {
         }
 
         Loader { anchors.fill: parent; active: wizard.needed; source: active ? "Welcome.qml" : "" }
-        Progress { anchors.fill: parent; z: 10 }
         SaveFirst { id: saveFirst }
         RemoveFlatpak { id: removeFlatpak }
+        Versions { id: versions; onBackAsked: entry => window.goBack(entry) }
     }
+    // Not in the scene: it shows the scene blurred.
+    Progress { anchors.fill: parent; z: 10 }
 
     // A picture of the old colors fades out over the new ones.
     Image {

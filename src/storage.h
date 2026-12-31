@@ -21,7 +21,10 @@ public:
 
     // path, name, size, free, "main" for the one of the system, first, and "fixed" when nothing can be written on it.
     Q_INVOKABLE QVariantList disks() const;
-    // Newest first: number, date, version, state ("current", "running" or ""). Only the last kind can be deleted.
+    // Newest first: number, date, version, state, "chosen" for the one the computer starts with,
+    // "newer" for the ones after it, and "kept" when it holds its own flake.lock.
+    // state: "now" (the system that runs), "next" (after a restart), "booted" (the computer started with it) or "".
+    // Only the last kind can be deleted.
     Q_INVOKABLE QVariantList generations() const;
     // Of the disk of the system: method ("zstd", or "" when it is off), saved (bytes, measured) and date. Empty when it is not btrfs.
     Q_INVOKABLE QVariantMap compression() const;

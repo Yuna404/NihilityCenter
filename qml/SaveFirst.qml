@@ -7,11 +7,13 @@ Sheet {
 
     width: Math.min(600, parent.width - 60)
     property var action: null
+    property var about: null // another title and text
     property bool waiting: false
     property bool failed: false
 
-    function ask(next) {
+    function ask(next, words) {
         action = next ?? null;
+        about = words ?? null;
         failed = false;
         name.clear();
         pinned.checked = false;
@@ -46,8 +48,8 @@ Sheet {
 
     contentItem: Column {
         spacing: 14
-        Text { width: parent.width; text: Tr.t(root.action ? "saveFirst" : "saveNew"); color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold; wrapMode: Text.WordWrap }
-        Text { width: parent.width; text: Tr.t(root.action ? "saveFirstText" : "saveNewText"); color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
+        Text { width: parent.width; text: root.about?.title ?? Tr.t(root.action ? "saveFirst" : "saveNew"); color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold; wrapMode: Text.WordWrap }
+        Text { width: parent.width; text: root.about ? root.about.text + "\n\n" + Tr.t("versionSave") : Tr.t(root.action ? "saveFirstText" : "saveNewText"); color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
         TextField {
             id: name
             width: parent.width

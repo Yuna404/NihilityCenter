@@ -11,6 +11,8 @@
 class Theme : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
+    // The colors of the terminal: background, foreground, and palette, its 16 colors.
+    Q_PROPERTY(QVariantMap terminal READ terminal NOTIFY changed)
     Q_PROPERTY(QVariantList hero READ hero NOTIFY changed)
     Q_PROPERTY(QString choice READ choice WRITE setChoice NOTIFY changed)
     Q_PROPERTY(QVariantList choices READ choices NOTIFY changed)
@@ -26,6 +28,9 @@ public:
     explicit Theme(QObject *parent = nullptr);
     QVariantMap colors() const { return m_colors; }
     QVariantList hero() const { return m_hero; }
+    QVariantMap terminal() const { return m_terminal; }
+    // The output of a program, with these colors.
+    Q_INVOKABLE QString paint(const QString &output) const;
     QString choice() const;
     void setChoice(const QString &choice);
     QVariantList choices() const;
@@ -63,6 +68,7 @@ private:
     void readSettings();
     void load();
     void useLanguage() const;
+    QVariantMap terminalColors(bool own);
     QString m_folder;
     QString m_choice;
     QString m_language;
@@ -72,6 +78,7 @@ private:
     QFileSystemWatcher m_watcher;
     QTimer m_settle;
     QVariantMap m_matugen;
+    QVariantMap m_terminal;
     QVariantMap m_colors;
     QVariantList m_hero;
 };

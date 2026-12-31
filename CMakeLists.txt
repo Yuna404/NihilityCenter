@@ -23,7 +23,7 @@ qt_add_executable(nihility-center
   src/pictures.cpp src/pictures.h
   src/permissions.cpp src/permissions.h
   src/services.cpp src/services.h
-  src/theme.cpp src/theme.h
+  src/theme.cpp src/theme.h src/ansitext.cpp src/ansitext.h
   src/computer.cpp src/computer.h
   src/leftovers.cpp src/leftovers.h
   src/storage.cpp src/storage.h
@@ -87,4 +87,7 @@ if(BUILD_TESTING)
   qt_add_executable(test-lock tests/lock.cpp src/store.cpp src/store.h src/channels.cpp src/channels.h src/services.cpp src/services.h src/nixlog.cpp src/nixlog.h src/catalog.cpp src/catalog.h src/trial.cpp src/trial.h)
   target_link_libraries(test-lock PRIVATE Qt6::Test Qt6::Gui Qt6::Network Qt6::Concurrent ZLIB::ZLIB)
   add_test(NAME lock COMMAND test-lock)
+  qt_add_executable(test-ansitext tests/ansitext.cpp src/ansitext.cpp src/ansitext.h)
+  target_link_libraries(test-ansitext PRIVATE Qt6::Test Qt6::Gui)
+  add_test(NAME ansitext COMMAND test-ansitext)
 endif()

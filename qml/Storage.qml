@@ -1,15 +1,15 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// What uses the space, the old versions of the system, and the clean-up. Nothing goes away without a box to tick.
+// What uses the space, and the clean-up. Nothing goes away without a box to tick.
 Flickable {
     id: root
+
+    signal versionsAsked()
 
     property var disks: []
     property var generations: []
     property bool trashFilled: false
-    property var chosen: ({}) // numbers of the generations to delete
-    property bool everything: false
     property bool unfolded: false
     property string note: ""
     property var ticked: ({}) // paths of the residues to delete
@@ -18,7 +18,6 @@ Flickable {
     readonly property var uncertain: leftovers.residues.filter(residue => !isCertain(residue))
     readonly property var picked: leftovers.residues.filter(residue => ticked[residue.path])
     property var compression: ({}) // method, saved, date
-    readonly property int count: Object.keys(chosen).length
     readonly property bool free: store.state === "idle" && store.pendingCount === 0 && !storage.measuring
     readonly property var system: disks.find(disk => disk.main) ?? null
     readonly property var sizes: storage.sizes
@@ -44,28 +43,6 @@ Flickable {
         disks = storage.disks();
         generations = storage.generations();
         trashFilled = storage.trashFilled();
-        const left = {};
-        for (const entry of generations)
-            if (chosen[entry.number] && !entry.state)
-                left[entry.number] = true;
-        chosen = left;
-    }
-    function tick(number, on) {
-        const next = Object.assign({}, chosen);
-        if (on)
-            next[number] = true;
-        else
-            delete next[number];
-        chosen = next;
-    }
-    // The ones in use never count, and stay.
-    function tickOld() {
-        const next = {};
-        for (const entry of generations.slice(5))
-            if (!entry.state)
-                next[entry.number] = true;
-        chosen = next;
-        everything = true;
     }
     Component.onCompleted: {
         refresh();
@@ -113,9 +90,8 @@ Flickable {
         }
         contentItem: Column {
             spacing: 14
-            Text { width: parent.width; text: Tr.t("sure-" + sure.what).replace("%1", sure.what === "residues" ? root.picked.length : root.count).replace("%2", root.weigh(root.picked)); color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold; wrapMode: Text.WordWrap }
+            Text { width: parent.width; text: Tr.t("sure-" + sure.what).replace("%1", root.picked.length).replace("%2", root.weigh(root.picked)); color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold; wrapMode: Text.WordWrap }
             Text { width: parent.width; text: Tr.t("sure-" + sure.what + "Text"); color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
-            Text { visible: sure.what === "generations"; width: parent.width; text: Object.keys(root.chosen).reverse().join(", "); color: theme.colors.textMuted; font.pixelSize: 13; elide: Text.ElideRight; maximumLineCount: 3; wrapMode: Text.WordWrap }
             Flickable {
                 visible: sure.what === "residues"
                 width: parent.width
@@ -144,9 +120,7 @@ Flickable {
             if (!agreed)
                 return;
             agreed = false;
-            if (what === "generations")
-                store.clean(Object.keys(root.chosen));
-            else if (what === "store")
+            if (what === "store")
                 store.clean([]);
             else if (what === "optimise")
                 store.optimise();
@@ -273,7 +247,7 @@ Flickable {
                             visible: over.hovered
                             text: Tr.t("part-" + part.modelData.name) + "  ·  " + root.size(part.modelData.size)
                             contentItem: Text { text: hint.text; color: theme.colors.text; font.pixelSize: 12 }
-                            background: Rectangle { radius: 8; color: theme.colors.surfaceAlt; border.width: 1; border.color: theme.colors.border }
+                            background: Glass { radius: 8; tint: theme.colors.surfaceAlt }
                         }
                     }
                 }
@@ -407,6 +381,13 @@ Flickable {
             }
             Rectangle { width: parent.width; height: 1; color: theme.colors.border }
             Job {
+                title: Tr.t("versionsOld")
+                about: Tr.t("versionsOldText").arg(root.generations.length)
+                label: Tr.t("versionsManage")
+                onAsked: root.versionsAsked()
+            }
+            Rectangle { width: parent.width; height: 1; color: theme.colors.border }
+            Job {
                 enabled: root.free
                 title: Tr.t("optimiseStore")
                 about: Tr.t("optimiseStoreText") + (storage.optimised() ? " " + Tr.t("optimiseAlready") : "")
@@ -472,54 +453,6 @@ Flickable {
                 PushButton { visible: remains.done && root.certain.some(residue => !root.ticked[residue.path]); enabled: root.free && !leftovers.erasing; kind: "soft"; text: Tr.t("residuesAll"); onClicked: root.ticked = root.certain.reduce((all, residue) => Object.assign(all, { [residue.path]: true }), Object.assign({}, root.ticked)) }
                 PushButton { visible: root.picked.length > 0; kind: "soft"; text: Tr.t("generationsNone"); onClicked: root.ticked = {} }
                 PushButton { enabled: root.free && leftovers.scan !== "scanning" && !leftovers.erasing; kind: "soft"; text: Tr.t(leftovers.scan === "" || leftovers.scan === "scanning" ? "residuesLook" : "residuesAgain"); onClicked: { root.ticked = {}; leftovers.look(); } }
-            }
-        }
-
-        // ---- Generations ---- //
-        Card {
-            id: versions
-            readonly property int most: 8
-            title: Tr.t("generations").arg(root.generations.length)
-            about: Tr.t("generationsText")
-            Column {
-                width: parent.width
-                spacing: 2
-                Repeater {
-                    model: root.everything ? root.generations : root.generations.slice(0, versions.most)
-                    Item {
-                        id: line
-                        required property var modelData
-                        width: parent.width
-                        height: 38
-                        Check {
-                            id: box
-                            anchors { left: parent.left; right: state.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                            enabled: line.modelData.state === "" && root.free
-                            opacity: line.modelData.state ? 0.6 : 1
-                            checked: root.chosen[line.modelData.number] ?? false
-                            onToggled: { root.tick(line.modelData.number, checked); checked = Qt.binding(() => root.chosen[line.modelData.number] ?? false); }
-                            font.pixelSize: 14
-                            text: Tr.t("generationOf").arg(line.modelData.number).arg(line.modelData.date.toLocaleString(Qt.locale(), Tr.french ? "d MMM yyyy, HH:mm" : "MMM d yyyy, HH:mm"))
-                        }
-                        Text {
-                            id: state
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            text: line.modelData.state ? Tr.t("generation-" + line.modelData.state) : line.modelData.version
-                            color: line.modelData.state ? theme.colors.accent : theme.colors.textMuted
-                            font.pixelSize: 12
-                            font.weight: line.modelData.state ? Font.DemiBold : Font.Normal
-                            textFormat: Text.PlainText
-                        }
-                    }
-                }
-            }
-            Flow {
-                width: parent.width
-                spacing: 10
-                PushButton { enabled: root.count > 0 && root.free; kind: "danger"; text: root.count > 0 ? Tr.t("generationsDelete").arg(root.count) : Tr.t("delete"); onClicked: sure.ask("generations") }
-                PushButton { visible: root.generations.length > 5; enabled: root.free; kind: "soft"; text: Tr.t("generationsOld"); onClicked: root.tickOld() }
-                PushButton { visible: root.count > 0; kind: "soft"; text: Tr.t("generationsNone"); onClicked: root.chosen = {} }
-                PushButton { visible: root.generations.length > versions.most; kind: "soft"; text: root.everything ? Tr.t("showLess") : Tr.t("showAll").arg(root.generations.length); onClicked: root.everything = !root.everything }
             }
         }
     }

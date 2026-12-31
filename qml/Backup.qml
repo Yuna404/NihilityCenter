@@ -88,7 +88,7 @@ Item {
         visible: shown
         delay: 700
         contentItem: Text { text: hint.text; color: theme.colors.text; font.pixelSize: 12; textFormat: Text.PlainText }
-        background: Rectangle { radius: 8; color: theme.colors.surfaceAlt; border.width: 1; border.color: theme.colors.border }
+        background: Glass { radius: 8; tint: theme.colors.surfaceAlt }
     }
     component Card: Rectangle {
         radius: 16

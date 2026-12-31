@@ -6,6 +6,17 @@ Flickable {
     id: root
 
     signal saveAsked(var action)
+    signal backAsked(var entry)
+    signal versionsAsked()
+
+    property var kept: storage.generations()
+    Connections { target: store; function onStateChanged() { root.kept = storage.generations(); } }
+    // The newest ones. The one that runs is always there, even when it is older.
+    function near(most) {
+        const list = kept.slice(0, most);
+        const used = kept.find(entry => entry.chosen);
+        return used && !list.includes(used) ? list.slice(0, most - 1).concat(used) : list;
+    }
 
     readonly property bool mine: store.task === "update" || store.task === "goback"
     readonly property string step: mine ? store.state : "idle"
@@ -16,6 +27,8 @@ Flickable {
     readonly property bool free: store.configured && store.state === "idle" && store.pendingCount === 0
     readonly property bool wide: width >= 720
     readonly property real gap: 18
+    // The two boxes at the bottom start on the same line, whatever the size of the window.
+    readonly property real half: Math.round((left.height - gap) / 2)
 
     function day(seconds) {
         return new Date(seconds * 1000).toLocaleString(Qt.locale(), Tr.french ? "d MMMM yyyy" : "MMMM d, yyyy");
@@ -42,7 +55,7 @@ Flickable {
     }
 
     clip: true
-    contentHeight: wide ? Math.max(height, 560) : 1320
+    contentHeight: wide ? Math.max(height, 600) : 1320
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar { }
 
@@ -54,11 +67,12 @@ Flickable {
         id: card
         default property alias inside: box.data
         property string title
+        property color ink: theme.colors.text
         radius: 16
         color: theme.colors.surface
         border.width: 1
         border.color: theme.colors.border
-        Text { id: name; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 } text: card.title; color: theme.colors.text; font.pixelSize: 17; font.weight: Font.Bold; elide: Text.ElideRight }
+        Text { id: name; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 } text: card.title; color: card.ink; font.pixelSize: 17; font.weight: Font.Bold; elide: Text.ElideRight }
         Item { id: box; anchors { left: parent.left; right: parent.right; top: name.bottom; bottom: parent.bottom; margins: 18; topMargin: 12 } }
     }
 
@@ -75,15 +89,17 @@ Flickable {
             Text { width: parent.width; text: updates.installed > 0 ? Tr.t("updVersion").arg(root.day(updates.installed)) : "NihilityOS"; color: theme.quiet; font.pixelSize: 14; elide: Text.ElideRight }
         }
 
-        // Centered in what is left above the reserved place.
+        // Centered in what is left above the versions.
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: heading.height + Math.max(12, (future.y - heading.height - height) / 2)
+            y: heading.height + Math.max(8, (root.half - heading.height - height) / 2)
             width: Math.min(parent.width - 12, 340)
-            spacing: 18
+            spacing: 14
 
             Gauge {
-                width: parent.width
+                anchors.horizontalCenter: parent.horizontalCenter
+                // Smaller when the window is low: the button and its text always have their place.
+                width: Math.min(parent.width, Math.max(170, (root.half - heading.height - 130) / 0.56))
                 height: implicitHeight
                 searching: root.step === "idle" ? updates.state === "checking" || updates.state === "idle" : (root.step === "building" && root.percent < 0) || root.step === "cancelling"
                 value: root.step === "building" ? Math.max(0, root.percent) / 100 : ["activating", "password", "done", "reboot"].includes(root.step) ? 1 : root.step === "idle" && updates.state === "ready" && !updates.fresh ? 1 : 0
@@ -93,7 +109,7 @@ Flickable {
                     : root.step === "done" ? Tr.t("done")
                     : root.step === "reboot" ? Tr.t("reboot")
                     : root.step === "cancelling" ? Tr.t("cancelling")
-                    : root.working ? Tr.t("activating")
+                    : root.working ? Tr.pick(store.task + "-", "activating")
                     : updates.state === "failed" ? Tr.t("updUnknown")
                     : updates.state !== "ready" ? Tr.t("updSearching")
                     : Tr.t(updates.fresh ? "updFresh" : "updCurrent")
@@ -119,11 +135,11 @@ Flickable {
                 // Two lines at least: the gauge does not move at each step.
                 height: Math.max(36, implicitHeight)
                 horizontalAlignment: Text.AlignHCenter
-                text: root.step === "failed" ? Tr.pick("system-", "problem-" + store.problem)
+                text: root.step === "failed" ? Tr.pick(store.task === "goback" ? "goback-" : "system-", "problem-" + store.problem)
                     : root.step === "building" ? Tr.t("buildingText")
                     : root.step === "activating" ? Tr.t("activatingText")
                     : root.step === "reboot" ? Tr.t("rebootText")
-                    : root.step === "done" ? Tr.t(store.task === "goback" ? "updBackDone" : "updDone")
+                    : root.step === "done" ? Tr.t(store.task !== "goback" ? "updDone" : root.kept.find(entry => entry.chosen)?.kept ? "updBackDone" : "updBackOnce")
                     : root.working ? ""
                     : updates.state === "failed" ? Tr.t("updOffline")
                     : store.pendingCount > 0 ? Tr.t("updPending")
@@ -133,28 +149,26 @@ Flickable {
                 lineHeight: 1.15
                 wrapMode: Text.WordWrap
             }
-            PushButton {
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: root.step === "idle" && store.canGoBack
-                enabled: root.free
-                implicitHeight: 32
-                font.pixelSize: 13
-                kind: "soft"
-                text: Tr.t("updBack")
-                onClicked: root.saveAsked(() => store.goBack())
-            }
         }
 
-        // Nothing here yet: the place is kept for something that comes later.
-        Rectangle {
-            id: future
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: Math.max(110, Math.round(parent.height * 0.21))
-            radius: 16
-            color: "transparent"
-            border.width: 1
-            border.color: theme.colors.border
-            Text { anchors.centerIn: parent; text: Tr.t("updFuture"); color: theme.quiet; opacity: 0.6; font.pixelSize: 14; font.weight: Font.DemiBold }
+        // ---- Versions ---- //
+        Card {
+            id: versions
+            // As many as the place allows.
+            readonly property int most: Math.max(1, Math.floor((height - 62) / 42))
+            // Faces the console, as high as it.
+            width: parent.width
+            y: root.half + root.gap
+            height: parent.height - y
+            title: Tr.t("versions")
+            Column {
+                width: parent.width
+                Repeater {
+                    model: root.near(versions.most)
+                    VersionLine { required property var modelData; width: parent.width; entry: modelData; free: root.free; onAsked: root.backAsked(modelData) }
+                }
+            }
+            PushButton { parent: versions; anchors { right: parent.right; top: parent.top; margins: 14 } kind: "soft"; implicitHeight: 28; leftPadding: 12; rightPadding: 12; font.pixelSize: 12; text: Tr.t("versionsMore"); Accessible.name: Tr.t("versionsManage"); onClicked: root.versionsAsked() }
         }
     }
 
@@ -165,7 +179,7 @@ Flickable {
         x: root.wide ? left.width + root.gap : 0
         y: root.wide ? 0 : left.height + root.gap
         width: root.wide ? root.width - 12 - x : left.width
-        height: root.wide ? Math.round((left.height - root.gap) * 0.47) : 340
+        height: root.wide ? root.half : 340
 
         Text { visible: updates.changelog.length === 0; width: parent.width; text: Tr.t(updates.state === "ready" ? "updNoNews" : updates.state === "failed" ? "updUnknown" : "updSearching"); color: theme.quiet; font.pixelSize: 13; wrapMode: Text.WordWrap }
         ListView {
@@ -204,7 +218,8 @@ Flickable {
     Card {
         id: terminal
         title: Tr.t("updConsole")
-        color: theme.colors.sidebar
+        color: theme.terminal.background
+        ink: theme.terminal.foreground
         x: news.x
         y: news.y + news.height + root.gap
         width: news.width
@@ -214,14 +229,15 @@ Flickable {
         Timer { id: settle; interval: 120; onTriggered: terminal.show() }
         function show() {
             const low = screen.atYEnd;
-            output.text = root.mine ? store.log.slice(-20000) : "";
+            output.text = root.mine && store.painted ? theme.paint(store.painted) : "";
             if (low)
                 Qt.callLater(() => screen.contentY = Math.max(0, screen.contentHeight - screen.height));
         }
         Component.onCompleted: show()
         Connections { target: store; function onLogChanged() { if (!settle.running) settle.start(); } }
+        Connections { target: theme; function onChanged() { terminal.show(); } }
 
-        Text { visible: output.text === ""; width: parent.width; text: Tr.t("updConsoleEmpty"); color: theme.quiet; font.pixelSize: 13; wrapMode: Text.WordWrap }
+        Text { visible: output.length === 0; width: parent.width; text: Tr.t("updConsoleEmpty"); color: Qt.alpha(terminal.ink, 0.75); font.pixelSize: 13; wrapMode: Text.WordWrap }
         Flickable {
             id: screen
             anchors.fill: parent
@@ -229,7 +245,7 @@ Flickable {
             contentHeight: output.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { }
-            TextEdit { id: output; width: screen.width - 12; readOnly: true; selectByMouse: true; color: theme.colors.textMuted; selectionColor: theme.colors.accent; selectedTextColor: theme.colors.onAccent; font.family: "monospace"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.PlainText }
+            TextEdit { id: output; width: screen.width - 12; readOnly: true; selectByMouse: true; color: terminal.ink; selectionColor: theme.colors.accent; selectedTextColor: theme.colors.onAccent; font.family: "monospace"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.RichText }
         }
     }
 }

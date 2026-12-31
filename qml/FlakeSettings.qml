@@ -158,7 +158,7 @@ Popup {
     Overlay.modal: Rectangle { color: theme.colors.scrim; Behavior on opacity { NumberAnimation { duration: Motion.quick } } }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.normal; easing.type: Easing.OutQuad } }
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Motion.quick } }
-    background: Rectangle { radius: 20; color: theme.colors.window; border.width: 1; border.color: theme.colors.border }
+    background: Glass { }
 
     contentItem: Column {
         id: content
@@ -246,7 +246,7 @@ Popup {
                         y: -height - 4
                         width: Math.min(460, root.width - 60)
                         contentItem: Text { text: row.modelData.about; color: theme.colors.text; font.pixelSize: 12; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-                        background: Rectangle { radius: 10; color: theme.colors.window; border.width: 1; border.color: theme.colors.border }
+                        background: Glass { radius: 10 }
                     }
                     Column {
                         anchors { left: parent.left; leftMargin: 14; right: control.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
@@ -302,7 +302,7 @@ Popup {
                             width: combo.width
                             height: Math.min(contentItem.contentHeight + 8, 250)
                             padding: 4
-                            background: Rectangle { radius: 10; color: theme.colors.window; border.width: 1; border.color: theme.colors.border }
+                            background: Glass { radius: 10 }
                             contentItem: ListView { clip: true; model: combo.popup.visible ? combo.delegateModel : null; currentIndex: combo.highlightedIndex; ScrollBar.vertical: ScrollBar { } }
                         }
                     }

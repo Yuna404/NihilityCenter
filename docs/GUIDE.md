@@ -148,7 +148,17 @@ This page only exists on NihilityOS: a configuration whose `flake.lock` has an i
 - An old CachyOS kernel can leave the internet. When NihilityOS has an older kernel than this computer, or when the system cannot be built with it, the update takes the newest one instead (`nix flake update nihilityos/nix-cachyos-kernel`).
 - A version that cannot be built, a refused password, *Cancel* or a power cut puts `flake.lock` back.
 - The percentage counts the downloads and the builds that Nix announced. Before that, Nix has no number to give and the gauge only moves.
-- *Go back to the version of before* puts back the `flake.lock` from before the last update. It disappears as soon as something else changes this file: a backup is then the way back.
+- The console has the colors of the terminal: `~/.config/underterm/colors` or `~/.config/ghostty/themes/dankcolors`, when matugen writes one of them and the theme is Matugen. Otherwise it takes the closest ones of the theme.
+
+## Versions Of The System
+
+The box *Versions* of that page lists the generations, and *See all* also deletes the old ones. On any other NixOS, the window opens from *Storage*.
+
+- Each generation holds the `flake.lock` and the list it was built with, in `/etc/nihility-center`. Going back to one puts both back in the configuration, so the next change starts from there. The rest of the configuration does not change.
+- A generation from before this has none of them: the system goes back, but the next change brings the newer versions again. The window says it first.
+- Nothing is built and no new generation is made: the profile points to the old one again. A failure or a refused password leaves everything as it was.
+- *Restart to finish* means that the computer still runs another version, or an older kernel.
+- The one in use, the next one and the one that the computer started with cannot be deleted. The start menu is written again before anything leaves the store. When that fails, the generations come back.
 
 ## Backup And Restore
 
@@ -167,7 +177,6 @@ The windows to choose a file or a folder are the ones of the desktop (`xdg-deskt
 ## Storage
 
 - The bar shows the disk of the system: the Nix store, the files of the user, Flatpak and the rest. The sizes come from `du` and are kept in `~/.cache/nihility-center/storage.json`. On a disk that compresses, they are brought back to the real use.
-- Generations: the current one and the one that runs cannot be deleted. The start menu is written again before anything leaves the store. When that fails, the generations come back.
 - Cleaning the store (`nix-store --gc`) and optimising it (`nix-store --optimise`) need no password. Deleting generations does.
 - Nothing is ticked in advance, and nothing is deleted without a box to tick.
 - Compression: whether btrfs compresses the disk of the system is read from its mount options. The space spared is measured with `compsize`, which needs a password and changes nothing. It counts what is on the disk now, even files written before the compression was turned on.
@@ -230,6 +239,7 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/backups.cpp` | The backups: list, pins, comparison |
 | `src/storage.cpp` | The disks, the sizes, the generations, the trash |
 | `src/computer.cpp` | What the system page shows |
+| `src/ansitext.cpp` | The colors of the console, from the files of the terminals |
 | `src/theme.cpp` | The colors, the language and the folded categories |
 | `src/app.cpp` | The window and the tray |
 | `nix/module.nix` | The NixOS module |

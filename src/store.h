@@ -53,13 +53,13 @@ class Store : public QObject {
     // How far the build of a version of NihilityOS is, see NixLog::progress.
     Q_PROPERTY(QVariantMap progress READ progress NOTIFY progressChanged)
     // The version from before the last update can come back.
-    Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY stateChanged)
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     Q_PROPERTY(QString problem READ problem NOTIFY stateChanged)
     // "password" state: this computer has no window that asks for the password, so the store asks.
     Q_PROPERTY(bool checking READ checking NOTIFY stateChanged)
     Q_PROPERTY(bool wrongPassword READ wrongPassword NOTIFY stateChanged)
     Q_PROPERTY(QString log READ log NOTIFY logChanged)
+    Q_PROPERTY(QString painted READ painted NOTIFY logChanged) // its end, with the colors for a terminal
     Q_PROPERTY(QString lastLine READ lastLine NOTIFY logChanged)
     Q_PROPERTY(int pendingCount READ pendingCount NOTIFY changed)
     Q_PROPERTY(QVariantList pending READ pending NOTIFY changed)
@@ -92,7 +92,6 @@ public:
     void letGo();
     bool occupied(); // by one of them
     QVariantMap progress() const { return m_progress; }
-    bool canGoBack() const;
     QString flake() const { return m_setup.flake; }
     bool modules() const { return m_setup.modules; }
     bool home() const { return m_setup.home; }
@@ -106,6 +105,7 @@ public:
     // Too late to stop: the new system is being installed.
     bool installing() const { return m_checking || m_state == QLatin1String("activating"); }
     QString log() const { return m_log; }
+    QString painted() const { return m_painted; }
     QString lastLine() const { return m_lastLine; }
     int pendingCount() const { return m_add.size() + m_remove.size() + changedSettings().size() + movedKeys().size() + m_refresh.size(); }
     QVariantList pending() const;
@@ -164,7 +164,8 @@ public:
     Q_INVOKABLE void rebuild();
     // The newest NihilityOS. Only flake.lock changes: the choices and the applications of the user stay.
     Q_INVOKABLE void updateSystem();
-    Q_INVOKABLE void goBack();
+    // To a generation that is still there. With its own flake.lock and list, the configuration follows it.
+    Q_INVOKABLE void goBack(int generation);
     // Deletes these versions of the system, then what nothing uses anymore in the Nix store. Without a number, only the second part.
     Q_INVOKABLE void clean(const QStringList &generations);
     Q_INVOKABLE void optimise();
@@ -238,7 +239,6 @@ private:
     void looked(int code);
     QString lockFile() const { return m_setup.flake + QLatin1String("/flake.lock"); }
     bool startUpdate(const QString &task);
-    void rememberUpdate() const;
     void updateKernel();
     void setProgress(const QVariantMap &progress);
     void runAsRoot(const QStringList &command);
@@ -272,6 +272,7 @@ private:
     QString m_state = QStringLiteral("idle");
     QString m_problem;
     QString m_log;
+    QString m_painted;
     QString m_lastLine;
     // The files as they were before the change, put back when it fails.
     struct Saved {

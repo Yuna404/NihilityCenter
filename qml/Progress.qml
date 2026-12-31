@@ -11,7 +11,7 @@ Rectangle {
 
     // The last step stays readable while the dialog disappears.
     // The page of the updates shows its own progress: only the password is asked here.
-    readonly property bool open: store.state !== "idle" && (!["update", "goback"].includes(store.task) || store.state === "password")
+    readonly property bool open: store.state !== "idle" && (!updates.available || !["update", "goback"].includes(store.task) || store.state === "password")
     property string step: ""
     property string problem: ""
     property bool settingUp: false
@@ -59,9 +59,8 @@ Rectangle {
         Behavior on scale { ScaleAnimator { duration: Motion.slow; easing { type: Easing.BezierSpline; bezierCurve: Motion.arrive } } }
         Behavior on height { enabled: root.visible; NumberAnimation { duration: root.asking ? Motion.slow : Motion.normal; easing { type: Easing.BezierSpline; bezierCurve: Motion.standard } } }
         radius: 20
-        color: theme.colors.window
-        border.width: 1
-        border.color: theme.colors.border
+        color: "transparent"
+        Glass { anchors.fill: parent }
 
         Column {
             id: box

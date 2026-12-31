@@ -80,7 +80,9 @@ QVariantList Storage::generations() const
     const QFileInfo profile(qEnvironmentVariable("NIHILITY_CENTER_PROFILE", u"/nix/var/nix/profiles/system"_s));
     const QDir folder = profile.dir();
     const QString current = QFileInfo(QFile::symLinkTarget(profile.filePath())).fileName();
-    const QStringList running { QFileInfo(u"/run/current-system"_s).canonicalFilePath(), QFileInfo(u"/run/booted-system"_s).canonicalFilePath() };
+    const QDir run(qEnvironmentVariable("NIHILITY_CENTER_RUN", u"/run"_s));
+    const QString now = QFileInfo(run.filePath(u"current-system"_s)).canonicalFilePath();
+    const QString booted = QFileInfo(run.filePath(u"booted-system"_s)).canonicalFilePath();
     const QRegularExpression pattern(u"^"_s + QRegularExpression::escape(profile.fileName()) + u"-(\\d+)-link$"_s);
     QVariantList generations;
     for (const QString &name : folder.entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot)) {
@@ -95,11 +97,20 @@ QVariantList Storage::generations() const
         const QString target = QFileInfo(path).canonicalFilePath();
         generations << QVariantMap { { u"number"_s, match.captured(1).toInt() }, { u"date"_s, QDateTime::fromSecsSinceEpoch(info.st_mtime) },
             { u"version"_s, version.open(QIODevice::ReadOnly) ? QString::fromUtf8(version.readAll()).trimmed() : QString() },
-            { u"state"_s, name == current ? u"current"_s : !target.isEmpty() && running.contains(target) ? u"running"_s : QString() } };
+            { u"state"_s, target.isEmpty() ? QString() : target == now ? u"now"_s : name == current ? u"next"_s : target == booted ? u"booted"_s : QString() },
+            { u"chosen"_s, name == current }, { u"kept"_s, QFileInfo::exists(path + u"/etc/nihility-center/flake.lock"_s) } };
     }
     std::sort(generations.begin(), generations.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap()[u"number"_s].toInt() > b.toMap()[u"number"_s].toInt();
     });
+    // The ones made after the chosen one: going to them is not going back.
+    bool newer = std::any_of(generations.cbegin(), generations.cend(), [](const QVariant &item) { return item.toMap()[u"chosen"_s].toBool(); });
+    for (QVariant &item : generations) {
+        QVariantMap entry = item.toMap();
+        newer = newer && !entry[u"chosen"_s].toBool();
+        entry.insert(u"newer"_s, newer);
+        item = entry;
+    }
     return generations;
 }
 

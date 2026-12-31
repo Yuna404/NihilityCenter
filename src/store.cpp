@@ -59,12 +59,6 @@ bool inGit(const QString &path)
     return false;
 }
 
-// flake.lock before and after the last update of NihilityOS.
-QString updateRecord()
-{
-    return stateFolder() + u"/system-update.json"_s;
-}
-
 QByteArray content(const QString &path)
 {
     QFile file(path);
@@ -532,6 +526,7 @@ void Store::restoreBackup(const QString &backup, const QString &backups)
     if (!m_setup.valid() || m_process || busy() || pendingCount() > 0 || !begin())
         return;
     m_log.clear();
+    m_painted.clear();
     m_lastLine.clear();
     m_skipped.clear();
     emit logChanged();
@@ -1062,6 +1057,7 @@ void Store::apply()
     m_source.clear();
     m_task.clear();
     m_log.clear();
+    m_painted.clear();
     m_lastLine.clear();
     m_skipped.clear();
     emit logChanged();
@@ -1089,6 +1085,7 @@ void Store::rebuild()
     if (!m_setup.valid() || m_process || m_state != "idle"_L1 || pendingCount() > 0 || !begin())
         return;
     m_log.clear();
+    m_painted.clear();
     m_lastLine.clear();
     m_skipped.clear();
     m_freed.clear();
@@ -1104,6 +1101,7 @@ void Store::install(const Setup &setup, const QList<std::pair<QString, QByteArra
     if (m_process || busy() || m_setup.valid() || !begin())
         return;
     m_log.clear();
+    m_painted.clear();
     m_lastLine.clear();
     emit logChanged();
     m_settingUp = true;
@@ -1297,6 +1295,7 @@ bool Store::startUpdate(const QString &task)
     if (!m_setup.valid() || m_process || m_state != "idle"_L1 || pendingCount() > 0)
         return false;
     m_log.clear();
+    m_painted.clear();
     m_lastLine.clear();
     m_skipped.clear();
     m_nix.clear();
@@ -1306,7 +1305,8 @@ bool Store::startUpdate(const QString &task)
     emit logChanged();
     if (!begin())
         return false;
-    if (saveFiles({ lockFile() }))
+    // The list first: it goes in the history when it changes.
+    if (saveFiles(task == "goback"_L1 ? QStringList { m_setup.file, lockFile() } : QStringList { lockFile() }))
         return true;
     finish(u"failed"_s, u"write"_s);
     return false;
@@ -1349,32 +1349,25 @@ void Store::updateKernel()
         });
 }
 
-// Only as long as flake.lock is the one that the update wrote: something else could be lost otherwise.
-bool Store::canGoBack() const
+// Nothing is built: the system is still there. The files are written first, so the next change starts from this version.
+void Store::goBack(int generation)
 {
-    const QJsonObject record = QJsonDocument::fromJson(content(updateRecord())).object();
-    return m_setup.valid() && !record.isEmpty() && record["after"_L1].toString().toUtf8() == content(lockFile());
-}
-
-void Store::goBack()
-{
-    if (!canGoBack() || !startUpdate(u"goback"_s))
+    const QString system = QFileInfo(systemProfile() + u'-' + QString::number(generation) + u"-link"_s).canonicalFilePath();
+    if (system.isEmpty() || !startUpdate(u"goback"_s))
         return;
-    const QJsonObject record = QJsonDocument::fromJson(content(updateRecord())).object();
-    if (writeFile(lockFile(), record["before"_L1].toString().toUtf8()))
-        build();
+    const QString kept = system + u"/etc/nihility-center/"_s;
+    // An older generation does not hold them: only the system goes back.
+    if (const QByteArray lock = content(kept + u"flake.lock"_s); !lock.isEmpty()) {
+        const QByteArray list = content(kept + u"list.json"_s);
+        if (!writeFile(lockFile(), lock) || (!list.isEmpty() && !writeFile(m_setup.file, list))) {
+            finish(u"failed"_s, u"write"_s);
+            return;
+        }
+    }
+    if (const QString lost = lostWith(system); !lost.isEmpty())
+        finish(u"failed"_s, u"no-"_s + lost);
     else
-        finish(u"failed"_s, u"write"_s);
-}
-
-void Store::rememberUpdate() const
-{
-    const QByteArray before = m_saved.isEmpty() ? QByteArray() : m_saved.first().content;
-    const QByteArray after = content(lockFile());
-    if (m_task == "goback"_L1)
-        QFile::remove(updateRecord());
-    else if (!before.isEmpty() && before != after)
-        writeFile(updateRecord(), QJsonDocument(QJsonObject { { u"before"_s, QString::fromUtf8(before) }, { u"after"_s, QString::fromUtf8(after) } }).toJson());
+        runAsRoot({ helper(), system, QString::number(generation) });
 }
 
 void Store::setProgress(const QVariantMap &progress)
@@ -1408,6 +1401,7 @@ void Store::look(const QString &task, const QStringList &arguments)
     if (m_process || m_state != "idle"_L1 || pendingCount() > 0 || !begin())
         return;
     m_log.clear();
+    m_painted.clear();
     m_lastLine.clear();
     m_skipped.clear();
     m_freed.clear();
@@ -1603,8 +1597,6 @@ void Store::finish(const QString &state, const QString &problem)
 {
     m_trial = false;
     if (state == "done"_L1 || state == "reboot"_L1) {
-        if (updating())
-            rememberUpdate();
         // Only a change that worked goes in the history.
         if (!m_settingUp && !m_saved.isEmpty() && m_saved.first().path == m_setup.file && m_saved.first().existed)
             saveHistory(m_saved.first().content);
@@ -1674,6 +1666,10 @@ void Store::appendLog(const QByteArray &data)
     QString text = QString::fromUtf8(data).remove(colors);
     text.replace(u'\r', u'\n');
     m_log += text;
+    // The console only shows the end.
+    m_painted += QString::fromUtf8(data).replace(u'\r', u'\n');
+    if (m_painted.size() > 40000)
+        m_painted = m_painted.sliced(m_painted.indexOf(u'\n', m_painted.size() - 20000) + 1);
     if (m_log.size() > 200000)
         m_log = m_log.last(150000);
     const QStringList lines = text.split(u'\n', Qt::SkipEmptyParts);

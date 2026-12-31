@@ -12,5 +12,5 @@ Popup {
         NumberAnimation { property: "scale"; from: 0.95; to: 1; duration: Motion.normal; easing { type: Easing.BezierSpline; bezierCurve: Motion.arrive } }
     }
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Motion.quick } }
-    background: Rectangle { radius: 14; color: theme.colors.surface; border.width: 1; border.color: theme.colors.border }
+    background: Glass { radius: 14; tint: theme.colors.surface }
 }

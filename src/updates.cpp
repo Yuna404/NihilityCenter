@@ -94,7 +94,8 @@ QList<Version> versions(const QString &text, bool translated)
 {
     QList<Version> list;
     for (const QString &line : text.split(u'\n')) {
-        const QString content = line.trimmed();
+        // The marks around a name of file would show as they are.
+        const QString content = line.trimmed().remove(u'`');
         const bool point = content.startsWith("- "_L1) || content.startsWith("* "_L1);
         if (line.startsWith("## "_L1)) {
             const QString title = line.mid(3).trimmed();

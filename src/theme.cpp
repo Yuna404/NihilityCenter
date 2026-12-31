@@ -1,5 +1,7 @@
 #include "theme.h"
 
+#include "ansitext.h"
+
 #include <QColor>
 #include <QDir>
 #include <QFile>
@@ -179,6 +181,35 @@ QVariantList Theme::choices() const
     return { entry(u"dark"_s, darkColors), entry(u"light"_s, lightColors), entry(u"matugen"_s, m_matugen) };
 }
 
+QString Theme::paint(const QString &output) const
+{
+    return AnsiText::html(output, m_terminal);
+}
+
+// The ones of the wallpaper are in the files of the terminals: matugen writes them with DankMaterialShell and with Noctalia.
+QVariantMap Theme::terminalColors(bool own)
+{
+    const QDir config = QFileInfo(m_folder).dir();
+    for (const QString &name : { u"underterm/colors"_s, u"ghostty/themes/dankcolors"_s }) {
+        QFile file(config.filePath(name));
+        if (!own || !file.open(QIODevice::ReadOnly))
+            continue;
+        m_watcher.addPaths({ file.fileName(), QFileInfo(file).path() });
+        if (const QVariantMap found = AnsiText::palette(QString::fromUtf8(file.readAll())); !found.isEmpty())
+            return found;
+    }
+    // Without them, the closest colors of the interface.
+    const bool dark = QColor(m_colors[u"window"_s].toString()).lightnessF() < 0.5;
+    const QString green = dark ? u"#8fd6a0"_s : u"#1f6b36"_s;
+    const QString cyan = dark ? u"#7fd3dc"_s : u"#0b6470"_s;
+    const auto color = [this](const QString &name) { return m_colors[name].toString(); };
+    QStringList palette { color(u"border"_s), color(u"danger"_s), green, color(u"warning"_s), color(u"accent"_s), color(u"second"_s), cyan, color(u"textMuted"_s) };
+    palette += palette;
+    palette[8] = color(u"textMuted"_s);
+    palette[15] = color(u"text"_s);
+    return { { u"background"_s, color(u"sidebar"_s) }, { u"foreground"_s, color(u"textMuted"_s) }, { u"palette"_s, palette } };
+}
+
 // A missing or wrong color keeps the built-in one.
 void Theme::load()
 {
@@ -209,6 +240,7 @@ void Theme::load()
     } else {
         m_colors = choice() == "light"_L1 ? lightColors : darkColors;
     }
+    m_terminal = terminalColors(choice() == "matugen"_L1);
     emit changed();
     emit quietChanged();
 }
