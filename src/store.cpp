@@ -93,9 +93,10 @@ QString systemProfile()
 }
 
 // The helper goes on when the application that started it is gone, and holds this file until its end.
-bool installing()
+bool helperRuns()
 {
-    const int file = ::open("/run/nihility-center-activate.lock", O_RDONLY | O_CLOEXEC);
+    const QString lock = qEnvironmentVariable("NIHILITY_CENTER_RUN", u"/run"_s) + u"/nihility-center-activate.lock"_s;
+    const int file = ::open(QFile::encodeName(lock).constData(), O_RDONLY | O_CLOEXEC);
     const bool taken = file >= 0 && ::flock(file, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK;
     if (file >= 0)
         ::close(file);
@@ -233,7 +234,7 @@ bool Store::occupied()
 {
     if (m_lock.held())
         return false;
-    const bool taken = (QFile::exists(journal()) && installing()) || !m_lock.take();
+    const bool taken = (QFile::exists(journal()) && helperRuns()) || !m_lock.take();
     m_lock.release();
     return taken;
 }
@@ -278,7 +279,7 @@ bool Store::repair()
 {
     QFile file(journal());
     if (file.open(QIODevice::ReadOnly)) {
-        if (installing())
+        if (helperRuns())
             return false;
         const QJsonObject data = QJsonDocument::fromJson(file.readAll()).object();
         file.close();
@@ -418,7 +419,7 @@ bool Store::setExtra(const QString &part, const QJsonArray &content)
 {
     if (!m_setup.valid() || busy())
         return false;
-    if ((QFile::exists(journal()) && installing()) || !m_lock.take())
+    if ((QFile::exists(journal()) && helperRuns()) || !m_lock.take())
         return false;
     const auto done = qScopeGuard([this] { m_lock.release(); });
     QJsonObject list;

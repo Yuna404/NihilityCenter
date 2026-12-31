@@ -16,6 +16,7 @@
 #include <QtConcurrentRun>
 
 #include <algorithm>
+#include <utility>
 
 #include <sys/stat.h>
 
@@ -314,6 +315,8 @@ bool Storage::trashFilled() const
 // A link in the trash is removed, what it shows is never touched.
 void Storage::emptyTrash()
 {
+    if (std::exchange(m_emptying, true))
+        return;
     QtConcurrent::run([] {
         bool gone = true;
         for (const QString &part : { u"/files"_s, u"/info"_s }) {
@@ -324,6 +327,7 @@ void Storage::emptyTrash()
         QFile::remove(trash() + u"/directorysizes"_s);
         return gone;
     }).then(this, [this](bool gone) {
+        m_emptying = false;
         emit changed();
         emit trashEmptied(gone);
     });

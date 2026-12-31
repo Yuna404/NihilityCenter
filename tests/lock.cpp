@@ -7,6 +7,8 @@
 
 #include <csignal>
 
+#include <sys/file.h>
+
 using namespace Qt::StringLiterals;
 
 // Two applications of the family are two processes. The other one is this program, started with the name of a package to add.
@@ -57,6 +59,7 @@ private slots:
         write(u"bin/nihilityos-shell"_s, "#!/bin/sh\nsed -i \"s/shell = .*/shell = \\\"$1\\\";/\" \"$2/vars.nix\"\n", true);
         qputenv("TEST_FOLDER", m_folder.path().toLocal8Bit());
         qputenv("NIHILITY_CENTER_PROFILE", path(u"profile"_s).toLocal8Bit());
+        qputenv("NIHILITY_CENTER_RUN", m_folder.path().toLocal8Bit());
         qputenv("TEST_FLAKE", path(u"flake"_s).toLocal8Bit());
         qputenv("XDG_STATE_HOME", path(u"state"_s).toLocal8Bit());
         qputenv("PATH", path(u"bin"_s).toLocal8Bit() + ':' + qgetenv("PATH"));
@@ -141,6 +144,28 @@ private slots:
             store.recover();
             QCOMPARE(list(), started ? QStringList({ u"htop"_s, u"vlc"_s }) : QStringList({ u"vlc"_s }));
         }
+    }
+
+    // The helper goes on after a crash: nothing moves before its end.
+    void waitsForTheHelper()
+    {
+        QProcess other;
+        startOther(other);
+        ::kill(other.processId(), SIGKILL);
+        other.waitForFinished();
+        QFile::remove(path(u"wait"_s));
+        QFile lock(path(u"nihility-center-activate.lock"_s));
+        QVERIFY(lock.open(QIODevice::WriteOnly) && ::flock(lock.handle(), LOCK_EX) == 0);
+        Store store(setup());
+        store.recover();
+        QVERIFY(list().contains(u"htop"_s));
+        QVERIFY(store.occupied());
+        QVERIFY(!store.setExtra(u"appimages"_s, { u"x"_s }));
+        store.toggle(u"nix:gimp"_s);
+        store.apply();
+        QCOMPARE(store.problem(), u"elsewhere"_s);
+        lock.close();
+        QTRY_COMPARE(list(), QStringList({ u"vlc"_s }));
     }
 
     // Changed by hand after a crash: the file of the user stays.

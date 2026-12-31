@@ -20,7 +20,7 @@ fi
 
 # Nihility Center can be closed or crash: what is written to it must not stop the change halfway.
 trap '' PIPE
-# Held until the end: a Nihility Center that opens meanwhile waits before it repairs anything (Store::installing).
+# Held until the end: a Nihility Center that opens meanwhile waits before it repairs anything (helperRuns in src/store.cpp).
 exec 8> /run/nihility-center-activate.lock
 flock -w 60 8 || true
 

@@ -18,6 +18,7 @@ public:
 
     QVariantMap sizes() const { return m_sizes; }
     bool measuring() const { return m_process != nullptr; }
+    bool emptying() const { return m_emptying; }
 
     // path, name, size, free, "main" for the one of the system, first, and "fixed" when nothing can be written on it.
     Q_INVOKABLE QVariantList disks() const;
@@ -47,6 +48,7 @@ signals:
     void trashEmptied(bool gone); // false: something stayed
 
 private:
+    bool m_emptying = false; // the trash
     void next();
     void write() const;
     void read(const QString &key, const QByteArray &output);

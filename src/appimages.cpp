@@ -495,8 +495,12 @@ void AppImages::place()
     QString id = m_id;
     // A name without a Latin letter gives nothing.
     for (const QString &other : { name, found.isEmpty() ? QString() : QFileInfo(found.first()).completeBaseName().section(u'.', -1), QString(m_subject).remove(ending), u"app-"_s + QString::fromLatin1(QCryptographicHash::hash((name + m_subject).toUtf8(), QCryptographicHash::Sha256).toHex().first(12)) })
-        if (id.isEmpty())
+        if (id.isEmpty()) {
             id = makeId(other);
+            // "app.desktop" can be in two different ones.
+            if (const QString owner = item(id)[u"name"_s].toString(); other != name && !owner.isEmpty() && owner != name)
+                id.clear();
+        }
     if (!validId(id)) {
         fail(u"unpack"_s);
         return;

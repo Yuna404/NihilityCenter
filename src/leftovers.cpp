@@ -212,7 +212,7 @@ Leftovers::Names Leftovers::names(const QString &key, const QString &packageName
             names.others.insert(name);
     names.leaving = leaving;
     names.staying = m_store->packages();
-    names.staying.removeIf([&](const QString &path) { return leaving.contains(path); });
+    names.staying.removeIf([&](const QString &path) { return leaving.contains(path) || path.endsWith("-home-manager-path"_L1); }); // that one holds all the others
     // The same program twice, from nixpkgs and from a flake: one of them stays.
     QSet<QString> programs;
     for (const QString &path : std::as_const(leaving))
