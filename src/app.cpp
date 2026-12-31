@@ -1,5 +1,7 @@
 #include "app.h"
 
+#include "icons.h"
+
 #include <QApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -208,6 +210,8 @@ void Application::open(const QString &page)
     }
     m_engine = std::make_unique<QQmlApplicationEngine>();
     m_engine->setNetworkAccessManagerFactory(&images);
+    m_engine->addImageProvider(u"app"_s, new AppIcons);
+    m_engine->addImageProvider(u"pointer"_s, new PointerImages);
     m_engine->rootContext()->setContextProperties({
         { u"app"_s, QVariant::fromValue<QObject *>(this) },
         { u"channels"_s, QVariant::fromValue<QObject *>(&m_channels) },

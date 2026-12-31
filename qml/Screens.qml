@@ -18,7 +18,7 @@ Item {
 
     function speed(value) { return Number(value / 1000).toLocaleString(Qt.locale(Tr.french ? "fr_FR" : "en_US"), "f", value % 1000 < 5 || value % 1000 > 995 ? 0 : 2) + " Hz"; }
     function zooms(now) {
-        const usual = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3];
+        const usual = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3];
         return usual.some(value => Math.abs(value - now) < 0.005) ? usual : usual.concat([now]).sort((one, other) => one - other);
     }
 

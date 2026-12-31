@@ -89,9 +89,10 @@ To add one: its name and boxes in `data/services.json`, what it turns on in `nix
 
 This category has the name of the compositor that is running, and shows only what it can do.
 
-- *Look*, *Windows* and *Keyboard and mouse* hold the common settings. *All settings* has the others, with their name in the files and a search. For Umbriel this list comes from `umbriel config schema`, so it follows the installed version.
-- *Window rules*: take an open window or write its name, then add effects: blur, opacity, size, workspace... A rule with several conditions keeps them, and only its effects are changed here.
-- *Shortcuts* open something or do an action. *Startup* has the applications that open with the session, and the environment variables, read at the next login.
+- *Look*, *Windows* and *Keyboard and mouse* hold the common settings, with a drawing of the result. The rarer ones are only in the files, and stay as they are. The themes of the pointer are the ones in `~/.icons`, the `icons` folders of the system and `XCURSOR_PATH`.
+- *Window rules*: choose one or several applications, then what they do: blur, opacity, size, workspace... The rules for windows that are not in the menu are under *Special rules*. A condition that cannot be shown is kept, and an expression that was not touched is written back as it was.
+- *Animations*: the speed and the style of all the movements, or of one of them. With Umbriel the speed of a spring is its stiffness, so this is what changes; Niri has one speed for everything.
+- *Shortcuts* are sorted by subject. The commands of DankMaterialShell, Noctalia and the usual tools are said in words, from the `commands` of `data/compositor.json`. *Startup* has the applications that open with the session, and the environment variables, read at the next login.
 - A change is written at once, only this value, where it already is, included files too. Comments and other settings stay. A file made by a theme is not touched: the value goes in the main file, which wins.
 - Niri or Umbriel checks the files after each change. With an error, they go back to what they were. *Undo the change* takes back the last ones, until the window is closed.
 - *Look* offers a blur behind the Nihility applications when no rule gives it.
@@ -101,7 +102,7 @@ This category has the name of the compositor that is running, and shows only wha
 
 Only shown when the session is Niri or Umbriel.
 
-- The resolution, the refresh rate, the scale, the rotation, VRR, and the place of each screen, by dragging it. HDR too, in Umbriel.
+- The resolution, the refresh rate, the scale (from 50 %), the rotation, VRR, and the place of each screen, by dragging it. HDR too, in Umbriel.
 - *Try* changes the screens without writing anything. Without an answer after 15 seconds, the old settings come back: a black screen repairs itself.
 - *Keep* writes the changed values, and only them, where the settings of this screen already are, included files too. Comments and other settings stay. A screen without settings gets its own section.
 - The file is checked by Niri or Umbriel. With an error, it goes back to what it was.

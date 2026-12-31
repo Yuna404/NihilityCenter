@@ -1,5 +1,7 @@
 #include "compositorfile.h"
 
+#include <cmath>
+
 #include <QFileInfo>
 #include <QProcess>
 #include <QRegularExpression>
@@ -71,6 +73,10 @@ public:
 
     QVariant get(const Setting &setting) override
     {
+        if (setting.kind == "speed"_L1)
+            return pace(setting).time;
+        if (setting.kind == "feel"_L1)
+            return pace(setting).damping;
         QVariant value;
         for (const QString &file : files())
             for (const Line &line : lines(file))
@@ -79,7 +85,13 @@ public:
         return value;
     }
 
-    void set(const Setting &setting, const QVariant &value) override { assign(setting.path, word(setting, value)); }
+    void set(const Setting &setting, const QVariant &value) override
+    {
+        if (setting.kind == "speed"_L1 || setting.kind == "feel"_L1)
+            setPace(setting, value.toDouble());
+        else
+            assign(setting.path, word(setting, value));
+    }
 
     // ---- Rules ---- //
 
@@ -88,7 +100,6 @@ public:
         QList<Rule> list;
         for (const auto &[file, index] : places()) {
             Rule rule;
-            bool plain = true;
             QVariantMap values;
             for (const Line &line : lines(file)) {
                 if (line.section || line.index != index || line.path.first(2) != ruleList)
@@ -106,7 +117,6 @@ public:
                     rule.titles = several;
                 else if (key.startsWith("match."_L1)) {
                     rule.other << key.sliced(6) + u" = "_s + several.join(u", "_s);
-                    plain = false;
                 } else
                     values[key] = value;
             }
@@ -123,18 +133,18 @@ public:
             }
             values.removeIf([](const auto &entry) { return entry.value().typeId() == QMetaType::QVariantMap; });
             rule.hidden = int(values.size());
-            rule.single = plain && rule.apps.size() <= 1 && rule.titles.size() <= 1;
+            rule.single = rule.titles.size() <= 1;
             list << rule;
         }
         return list;
     }
 
-    void addRule(const QString &app, const QString &title, const Effects &effects) override
+    void addRule(const QStringList &apps, const QString &title, const Effects &effects) override
     {
         QString rule = u"[[window_rule]]\n"_s;
-        for (const auto &[key, value] : { qMakePair(u"app_id"_s, app), qMakePair(u"title"_s, title) })
-            if (!value.isEmpty())
-                rule += u"match.%1 = [\n  %2,\n]\n"_s.arg(key, quoted(value));
+        for (const auto &[key, values] : { qMakePair(u"app_id"_s, apps), qMakePair(u"title"_s, title.isEmpty() ? QStringList() : QStringList(title)) })
+            if (!values.isEmpty())
+                rule += u"match."_s + key + u" = "_s + listed(values) + u'\n';
         rule += u'\n';
         for (const auto &[setting, value] : effects)
             if (value.isValid())
@@ -154,14 +164,15 @@ public:
         }
     }
 
-    void matchRule(int index, const QString &app, const QString &title) override
+    void matchRule(int index, const QStringList &apps, const QString &title) override
     {
         const auto place = places().value(index, { QString(), -1 });
-        for (const auto &[key, value] : { qMakePair(u"app_id"_s, app), qMakePair(u"title"_s, title) }) {
+        for (const auto &[key, values] : { qMakePair(u"app_id"_s, apps), qMakePair(u"title"_s, title.isEmpty() ? QStringList() : QStringList(title)) }) {
             const QStringList path = ruleList + QStringList { u"match"_s, key };
-            erase(place.first, path, place.second);
-            if (!value.isEmpty())
-                assignIn(place.first, path, place.second, u"[\n  "_s + quoted(value) + u",\n]"_s);
+            if (values.isEmpty())
+                erase(place.first, path, place.second);
+            else
+                assignIn(place.first, path, place.second, listed(values));
         }
     }
 
@@ -320,6 +331,71 @@ private:
     }
 
     QVariant read(const QString &file, const Line &line) { return Toml::read(text(file).mid(line.value, line.end - line.value)); }
+
+    static QString listed(const QStringList &values)
+    {
+        QString list = u"[\n"_s;
+        for (const QString &value : values)
+            list += u"  "_s + quoted(value) + u",\n"_s;
+        return list + u']';
+    }
+
+    // ---- Speed ---- //
+
+    // How an animation moves: a spring, or a number of milliseconds.
+    struct Pace {
+        bool spring = false;
+        double damping = 1; // under 1, it goes too far and comes back
+        double time = 250; // until it looks still
+    };
+    static double settle(double damping) { return damping < 1 ? 4600 / damping : 6600 * damping; }
+
+    Pace pace(const Setting &setting)
+    {
+        const auto given = [this](const QStringList &path) { return get({ {}, {}, path, {}, {}, {}, false }); };
+        const QStringList event = setting.path.first(2);
+        QString curve = given(event + QStringList(u"curve"_s)).toString();
+        if (curve.isEmpty())
+            curve = given({ event[0], u"curve"_s }).toString();
+        if (curve.isEmpty())
+            curve = setting.fallback.toString();
+        Pace pace;
+        const QStringList numbers = curve.startsWith("spring:"_L1) ? curve.sliced(7).split(u',') : QStringList();
+        double stiffness = numbers.value(1).toDouble();
+        pace.damping = numbers.value(0).toDouble();
+        if (const QStringList named { event[0], u"springs"_s, curve }; numbers.isEmpty() && given(named + QStringList(u"stiffness"_s)).isValid()) {
+            stiffness = given(named + QStringList(u"stiffness"_s)).toDouble();
+            pace.damping = given(named + QStringList(u"damping"_s)).toDouble();
+        }
+        pace.spring = stiffness > 0 && pace.damping > 0;
+        if (pace.spring) {
+            pace.time = settle(pace.damping) / std::sqrt(stiffness);
+            return pace;
+        }
+        pace.damping = 1;
+        for (const QStringList &path : { QStringList { event[0], u"duration_ms"_s }, event + QStringList(u"duration_ms"_s) })
+            if (const QVariant time = given(path); time.isValid())
+                pace.time = time.toDouble();
+        return pace;
+    }
+
+    // A spring ignores the milliseconds: its stiffness is its speed. The other curves keep their shape.
+    void setPace(const Setting &setting, double value)
+    {
+        Pace now = pace(setting);
+        const QStringList event = setting.path.first(2);
+        if (setting.kind == "feel"_L1) {
+            now.spring = true;
+            now.damping = value;
+        } else
+            now.time = value;
+        if (!now.spring) {
+            assign(event + QStringList(u"duration_ms"_s), QString::number(qRound64(now.time)));
+            return;
+        }
+        const double stiffness = std::clamp(std::pow(settle(now.damping) / now.time, 2), 1.0, 10000.0);
+        assign(event + QStringList(u"curve"_s), quoted(u"spring:%1,%2"_s.arg(number(now.damping)).arg(qRound64(stiffness))));
+    }
 
     static QString word(const Setting &setting, const QVariant &value)
     {
@@ -621,16 +697,19 @@ public:
                     names.removeAll(name);
             }
             rule.hidden = int(names.size());
-            rule.single = plain && matches <= 1;
+            // Several "match": one is enough. With the same title everywhere, it is a list of applications.
+            const bool same = rule.titles.isEmpty() || (rule.titles.size() == matches && rule.titles.count(rule.titles.first()) == matches);
+            rule.titles.removeDuplicates();
+            rule.single = plain && same && (matches <= 1 || rule.apps.size() == matches);
             list << rule;
         }
         return list;
     }
 
-    void addRule(const QString &app, const QString &title, const Effects &effects) override
+    void addRule(const QStringList &apps, const QString &title, const Effects &effects) override
     {
         QString rule = u"window-rule {\n"_s;
-        if (const QString match = matcher(app, title); !match.isEmpty())
+        for (const QString &match : matchers(apps, title))
             rule += u"    "_s + match + u'\n';
         for (const auto &[setting, value] : effects)
             if (value.isValid())
@@ -698,7 +777,7 @@ public:
         }
     }
 
-    void matchRule(int index, const QString &app, const QString &title) override
+    void matchRule(int index, const QStringList &apps, const QString &title) override
     {
         const Place place = ruleNodes().value(index);
         if (place.file.isEmpty()) {
@@ -706,18 +785,20 @@ public:
             return;
         }
         QString content = text(place.file);
-        const QString match = matcher(app, title);
-        for (const Node &child : Kdl(content).children(place.node))
-            if (!child.ignored && child.name == "match"_L1) {
-                if (match.isEmpty())
-                    cut(&content, child.start, child.end);
-                else
-                    content.replace(child.start, child.end - child.start, match);
-                put(place.file, content);
-                return;
+        // The new ones take the place of the first one.
+        const QStringList matches = matchers(apps, title);
+        QList<Node> old = Kdl(content).children(place.node);
+        old.removeIf([](const Node &node) { return node.ignored || node.name != "match"_L1; });
+        for (qsizetype i = old.size() - 1; i >= 0; --i) {
+            if (i > 0 || matches.isEmpty()) {
+                cut(&content, old[i].start, old[i].end);
+                continue;
             }
-        if (!match.isEmpty())
-            insertChild(&content, place.node, match);
+            const QString before = content.mid(content.lastIndexOf(u'\n', old[i].start) + 1, old[i].start - content.lastIndexOf(u'\n', old[i].start) - 1);
+            content.replace(old[i].start, old[i].end - old[i].start, matches.join(u'\n' + (before.trimmed().isEmpty() ? before : QString())));
+        }
+        if (old.isEmpty() && !matches.isEmpty())
+            insertChild(&content, place.node, matches.join(u'\n'));
         put(place.file, content);
     }
 
@@ -1072,14 +1153,15 @@ private:
         return words.join(u' ');
     }
 
-    static QString matcher(const QString &app, const QString &title)
+    static QStringList matchers(const QStringList &apps, const QString &title)
     {
-        QString match;
-        if (!app.isEmpty())
-            match += u" app-id="_s + quoted(app);
-        if (!title.isEmpty())
-            match += u" title="_s + quoted(title);
-        return match.isEmpty() ? match : u"match"_s + match;
+        const QString more = title.isEmpty() ? QString() : u" title="_s + quoted(title);
+        QStringList list;
+        for (const QString &app : apps)
+            list << u"match app-id="_s + quoted(app) + more;
+        if (list.isEmpty() && !more.isEmpty())
+            list << u"match"_s + more;
+        return list;
     }
 
     // The names that a setting uses in a rule.

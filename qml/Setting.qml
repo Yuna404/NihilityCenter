@@ -6,7 +6,7 @@ Item {
     property string name
     property string note: ""
     default property alias control: place.data
-    readonly property bool narrow: width - place.width < Math.min(200, title.implicitWidth + 16)
+    readonly property bool narrow: width - place.width < Math.max(note ? 200 : 0, Math.min(200, title.implicitWidth + 16))
     width: parent.width
     height: narrow ? words.implicitHeight + place.height + 24 : Math.max(54, words.implicitHeight + 16)
     Column {

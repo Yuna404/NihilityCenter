@@ -15,11 +15,12 @@ class Compositor : public QObject {
     Q_PROPERTY(bool available READ available CONSTANT)
     Q_PROPERTY(QString name READ name CONSTANT)
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
-    // Page: list of settings, with "id", "group", "type", "from", "to", "step", "choices", "fallback"
+    // Page: list of settings, with "id", "group", "type", "from", "to", "step", "choices", "percent"
     Q_PROPERTY(QVariantMap pages READ pages NOTIFY loaded)
     Q_PROPERTY(QVariantMap values READ values NOTIFY changed)
     Q_PROPERTY(QVariantList effects READ effects NOTIFY loaded) // what a rule can do
     Q_PROPERTY(QVariantList actions READ actions NOTIFY loaded) // what a shortcut can do
+    Q_PROPERTY(QVariantList commands READ commands NOTIFY loaded) // what is in a command of a shell, and what it does
     Q_PROPERTY(QVariantList rules READ rules NOTIFY changed)
     Q_PROPERTY(QStringList startup READ startup NOTIFY changed)
     Q_PROPERTY(QVariantList environment READ environment NOTIFY changed)
@@ -44,6 +45,7 @@ public:
     QVariantMap values() const { return m_state.values; }
     QVariantList effects() const { return m_effects; }
     QVariantList actions() const { return m_actions; }
+    QVariantList commands() const { return m_commands; }
     QVariantList rules() const { return m_state.rules; }
     QStringList startup() const { return m_state.startup; }
     QVariantList environment() const { return m_state.environment; }
@@ -57,13 +59,13 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void refreshWindows();
     Q_INVOKABLE void set(const QString &id, const QVariant &value);
-    // One application or title, as the window gives it: the rule is for exactly this one.
+    Q_INVOKABLE void setAll(const QVariantMap &values);
     Q_INVOKABLE void blurUs();
-    Q_INVOKABLE void addRule(const QString &app, const QString &title, const QVariantMap &effects);
+    // The applications and the title are regular expressions.
+    Q_INVOKABLE void addRule(const QStringList &apps, const QString &title, const QVariantMap &effects);
     // An empty value takes the effect away.
     Q_INVOKABLE void changeRule(int index, const QString &effect, const QVariant &value);
-    // Regular expressions.
-    Q_INVOKABLE void matchRule(int index, const QString &app, const QString &title);
+    Q_INVOKABLE void matchRule(int index, const QStringList &apps, const QString &title);
     Q_INVOKABLE void removeRule(int index);
     Q_INVOKABLE void addStartup(const QString &command);
     Q_INVOKABLE void removeStartup(int index);
@@ -74,7 +76,10 @@ public:
     // The shortcut that already uses these keys, or nothing.
     Q_INVOKABLE QString taken(const QString &keys) const;
     Q_INVOKABLE void undo();
-    Q_INVOKABLE void openFolder() const;
+    // Exactly one of these names, or a text that has this one.
+    Q_INVOKABLE static QString expression(const QStringList &names);
+    Q_INVOKABLE static QString containing(const QString &text);
+    Q_INVOKABLE QVariantMap who(const QString &expression);
     // The name of the application, without the signs of its regular expression.
     Q_INVOKABLE static QString plain(const QString &expression);
 
@@ -103,6 +108,7 @@ private:
         QVariantMap pages;
         QVariantList effects;
         QVariantList actions;
+        QVariantList commands;
         QVariantList apps;
         QList<Setting> settings;
         QList<Setting> rules;
@@ -139,7 +145,9 @@ private:
     QVariantMap m_pages;
     QVariantList m_effects;
     QVariantList m_actions;
+    QVariantList m_commands;
     QVariantList m_apps;
+    QHash<QString, QVariantMap> m_who;
     QVariantList m_windows;
     QList<Setting> m_settings;
     QList<Setting> m_ruleSettings;

@@ -1,0 +1,48 @@
+import QtQuick
+import QtQuick.Controls.Basic
+
+// A few choices side by side: all of them can be read.
+Rectangle {
+    id: root
+    property var values: []
+    property var current
+    property string name
+    property var label: value => String(value)
+    property var plain // the choice that changes nothing: it does not stand out
+    signal picked(var value)
+
+    implicitWidth: row.implicitWidth + 6
+    implicitHeight: 38
+    radius: 12
+    color: theme.colors.surfaceAlt
+    Row {
+        id: row
+        anchors.centerIn: parent
+        spacing: 2
+        Repeater {
+            model: root.values
+            AbstractButton {
+                id: one
+                required property var modelData
+                readonly property bool active: root.current === modelData
+                height: 32
+                leftPadding: 13
+                rightPadding: 13
+                text: root.label(modelData)
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: root.name + ", " + text
+                Accessible.checked: active
+                onClicked: if (!active) root.picked(modelData)
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                background: Rectangle {
+                    radius: 9
+                    color: one.active ? (one.modelData === root.plain ? theme.colors.border : theme.colors.accent) : one.hovered ? theme.colors.surfaceHover : "transparent"
+                    border.width: one.visualFocus ? 2 : 0
+                    border.color: theme.colors.text
+                    Behavior on color { ColorAnimation { duration: Motion.quick } }
+                }
+                contentItem: Text { text: one.text; color: one.active ? (one.modelData === root.plain ? theme.colors.text : theme.colors.onAccent) : theme.quiet; font.pixelSize: 13; font.weight: one.active ? Font.DemiBold : Font.Medium; verticalAlignment: Text.AlignVCenter }
+            }
+        }
+    }
+}

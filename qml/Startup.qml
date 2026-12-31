@@ -7,52 +7,50 @@ TunePage {
     title: Tr.t("startup")
     text: Tr.t("startupText").arg(compositor.name)
 
-    // An application by its command, when the menu knows it.
-    function known(command) { return compositor.apps.find(app => app.command === command)?.name ?? ""; }
+    // An application by its command, or by its program: "steam -silent" is Steam.
+    function known(command) {
+        const program = text => text.split(" ").find(word => word !== "env" && !word.includes("="))?.split("/").pop();
+        return compositor.apps.find(app => app.command === command) ?? compositor.apps.find(app => !app.command.includes("flatpak run") && program(app.command) === program(command));
+    }
 
     component Line: Item {
         id: line
         property string name
         property string detail
+        property string icon
+        property bool pictured: false
         signal removed()
         width: parent.width
         height: 52
+        Rectangle {
+            id: picture
+            visible: line.pictured
+            anchors.verticalCenter: parent.verticalCenter
+            width: visible ? 38 : 0
+            height: 38
+            radius: 11
+            color: theme.colors.surfaceAlt
+            MenuIcon { visible: line.icon !== ""; anchors.centerIn: parent; width: 28; height: 28; source: line.icon; name: line.name }
+            Icon { visible: line.icon === ""; anchors.centerIn: parent; width: 18; height: 18; name: "terminal"; color: theme.quiet }
+        }
         Column {
-            anchors { left: parent.left; right: out.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            anchors { left: picture.right; leftMargin: line.pictured ? 14 : 0; right: out.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 3
             Text { width: parent.width; text: line.name; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.Medium; elide: Text.ElideRight; textFormat: Text.PlainText }
             Text { visible: text !== ""; width: parent.width; text: line.detail; color: theme.colors.textMuted; font.pixelSize: 12; elide: Text.ElideRight; textFormat: Text.PlainText }
         }
         PushButton { id: out; anchors { right: parent.right; verticalCenter: parent.verticalCenter } kind: "danger"; text: Tr.t("remove"); Accessible.name: Tr.t("remove") + " " + line.name; onClicked: line.removed() }
     }
-    component Card: Rectangle {
-        default property alias content: inside.data
-        width: parent.width
-        height: inside.implicitHeight + 32
-        radius: 16
-        color: theme.colors.surface
-        border.width: 1
-        border.color: theme.colors.border
-        Column { id: inside; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16; leftMargin: 20; rightMargin: 20 } spacing: 6 }
-    }
-
-    Card {
-        Text { text: Tr.t("startApps"); color: theme.colors.accent; font.pixelSize: 13; font.weight: Font.DemiBold }
+    TuneCard {
+        title: Tr.t("startApps")
         Text { visible: compositor.startup.length === 0; topPadding: 6; text: Tr.t("startNone"); color: theme.quiet; font.pixelSize: 13 }
         Repeater {
             model: compositor.startup
-            Line { required property string modelData; required property int index; name: root.known(modelData) || modelData; detail: root.known(modelData) ? modelData : ""; onRemoved: compositor.removeStartup(index) }
+            Line { required property string modelData; required property int index; readonly property var app: root.known(modelData); pictured: true; icon: app?.icon ?? ""; name: app?.name ?? modelData; detail: app && app.command !== modelData ? modelData : ""; onRemoved: compositor.removeStartup(index) }
         }
         Setting {
             name: Tr.t("startAdd")
-            Choice {
-                width: 280
-                Accessible.name: Tr.t("startAdd")
-                values: compositor.apps.filter(app => !compositor.startup.includes(app.command))
-                current: undefined
-                label: app => app ? app.name : Tr.t("ruleChoose")
-                onPicked: app => compositor.addStartup(app.command)
-            }
+            AppPicker { text: Tr.t("ruleChoose"); without: app => compositor.startup.includes(app.command); onPicked: app => compositor.addStartup(app.command) }
         }
         Setting {
             name: Tr.t("startCommand")
@@ -64,8 +62,8 @@ TunePage {
         }
     }
 
-    Card {
-        Text { text: Tr.t("envTitle"); color: theme.colors.accent; font.pixelSize: 13; font.weight: Font.DemiBold }
+    TuneCard {
+        title: Tr.t("envTitle")
         Text { width: parent.width; bottomPadding: 6; text: Tr.t("envText"); color: theme.colors.textMuted; font.pixelSize: 12; wrapMode: Text.WordWrap }
         Repeater {
             model: compositor.environment

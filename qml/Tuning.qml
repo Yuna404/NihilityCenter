@@ -7,15 +7,9 @@ TunePage {
 
     required property string page
     readonly property var items: compositor.pages[page] ?? []
-    readonly property var groups: [...new Set(items.map(item => item.group))]
-    readonly property bool long: page === "more"
-    property string query: ""
-
-    function fits(item) { return query === "" || item.path.toLowerCase().includes(query.toLowerCase()); }
 
     title: Tr.t(page)
     text: page ? Tr.t(page + "Text").arg(compositor.name) : ""
-    actions: PushButton { visible: root.long; kind: "soft"; text: Tr.t("cmpFolder"); onClicked: compositor.openFolder() }
 
     // For the computers that already have their own copy of the settings.
     Rectangle {
@@ -50,51 +44,33 @@ TunePage {
         }
     }
 
-    Field { visible: root.long; width: Math.min(420, parent.width); placeholderText: Tr.t("cmpSearch"); onTextChanged: root.query = text.trim() }
+    LookPreview { visible: root.page === "look" }
 
     Repeater {
-        model: root.groups
-        Rectangle {
+        model: [...new Set(root.items.map(item => item.group))]
+        TuneCard {
             id: card
             required property string modelData
-            readonly property var items: root.items.filter(item => item.group === modelData)
-            property bool unfolded: false
-            readonly property bool open: !root.long || unfolded || root.query !== ""
-            visible: items.some(root.fits)
-            width: parent.width
-            height: rows.implicitHeight + 28
-            radius: 16
-            color: theme.colors.surface
-            border.width: 1
-            border.color: theme.colors.border
-
-            Column {
-                id: rows
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14; leftMargin: 20; rightMargin: 20 }
-                AbstractButton {
-                    id: heading
+            title: Tr.t("cmpGroup-" + modelData)
+            Repeater {
+                model: root.items.filter(item => item.group === card.modelData)
+                Loader {
+                    id: place
+                    required property var modelData
+                    readonly property string text: "cmp-" + modelData.id
+                    readonly property var value: compositor.values[modelData.id]
+                    function put(value) { compositor.set(modelData.id, value); }
                     width: parent.width
-                    height: 32
-                    enabled: root.long && root.query === ""
-                    text: root.long ? (Tr.words["cmpMore-" + card.modelData] ? Tr.t("cmpMore-" + card.modelData) : card.modelData) : Tr.t("cmpGroup-" + card.modelData)
-                    onClicked: card.unfolded = !card.unfolded
-                    HoverHandler { enabled: heading.enabled; cursorShape: Qt.PointingHandCursor }
-                    contentItem: Item {
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: heading.text; color: heading.visualFocus ? theme.colors.text : theme.colors.accent; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        Icon { visible: root.long; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: 14; height: 14; name: "back"; color: theme.quiet; rotation: card.open ? 270 : 180 }
-                    }
-                }
-                // Built once for the short pages, and when it opens for the long one.
-                Repeater {
-                    model: card.open ? card.items : []
-                    Setting {
-                        id: row
-                        required property var modelData
-                        readonly property string text: "cmp-" + modelData.id
-                        visible: !root.long || root.fits(modelData)
-                        name: root.long ? modelData.path : Tr.t(text)
-                        note: Tr.words[text + "Text"] ? Tr.t(text + "Text") : ""
-                        SettingControl { name: row.name; setting: row.modelData; value: compositor.values[row.modelData.id]; onPicked: value => compositor.set(row.modelData.id, value) }
+                    sourceComponent: modelData.id === "cursorTheme" ? pointers : modelData.id === "layoutMode" ? layouts : line
+                    Component { id: pointers; PointerPicker { themes: place.modelData.choices; current: place.value ?? ""; onPicked: value => place.put(value) } }
+                    Component { id: layouts; LayoutPicker { choices: place.modelData.choices; current: place.value; onPicked: value => place.put(value) } }
+                    Component {
+                        id: line
+                        Setting {
+                            name: Tr.t(place.text)
+                            note: Tr.words[place.text + "Text"] ? Tr.t(place.text + "Text") : ""
+                            SettingControl { name: parent.parent.name; setting: place.modelData; value: place.value; onPicked: value => place.put(value) }
+                        }
                     }
                 }
             }

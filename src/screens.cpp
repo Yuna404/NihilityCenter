@@ -431,7 +431,7 @@ void Screens::set(const QString &name, const QString &key, const QVariant &value
         if (best)
             screen->mode = *best;
     } else if (key == "scale"_L1)
-        screen->scale = std::clamp(value.toDouble(), 0.5, 4.0);
+        screen->scale = std::clamp(value.toDouble(), 0.25, 4.0);
     else if (key == "transform"_L1)
         screen->transform = value.toString();
     else if (key == "vrr"_L1)

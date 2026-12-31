@@ -31,7 +31,7 @@ public:
         QStringList other; // conditions that are not shown in detail
         QVariantMap effects;
         int hidden = 0; // settings of the rule that the application does not know
-        bool single = false; // one application, one title: they can be changed
+        bool single = false; // its applications and its title can be changed
     };
     struct Shortcut {
         QString keys;
@@ -52,9 +52,9 @@ public:
 
     virtual QList<Rule> rules(const QList<Setting> &known) = 0;
     // At the end, so it wins.
-    virtual void addRule(const QString &app, const QString &title, const Effects &effects) = 0;
+    virtual void addRule(const QStringList &apps, const QString &title, const Effects &effects) = 0;
     virtual void changeRule(int index, const Effects &effects) = 0;
-    virtual void matchRule(int index, const QString &app, const QString &title) = 0;
+    virtual void matchRule(int index, const QStringList &apps, const QString &title) = 0;
     virtual void removeRule(int index) = 0;
 
     virtual QStringList startup() = 0;

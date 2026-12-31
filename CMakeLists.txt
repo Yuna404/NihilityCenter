@@ -33,6 +33,7 @@ qt_add_executable(nihility-center
   src/screens.cpp src/screens.h
   src/compositorfile.cpp src/compositorfile.h
   src/compositor.cpp src/compositor.h
+  src/icons.cpp src/icons.h
   src/updates.cpp src/updates.h
   src/wizard.cpp src/wizard.h
 )

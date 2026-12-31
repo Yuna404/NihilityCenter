@@ -61,13 +61,13 @@ Sheet {
             spacing: 8
             Repeater {
                 model: ["Mod", "Ctrl", "Alt", "Shift"]
-                PushButton { required property string modelData; kind: sheet.held.includes(modelData) ? "primary" : "soft"; text: modelData; Accessible.checked: sheet.held.includes(modelData); onClicked: sheet.hold(modelData) }
+                PushButton { required property string modelData; kind: sheet.held.includes(modelData) ? "primary" : "soft"; text: Tr.keys(modelData)[0]; Accessible.checked: sheet.held.includes(modelData); onClicked: sheet.hold(modelData) }
             }
             AbstractButton {
                 id: catcher
                 width: 200
                 height: 38
-                text: sheet.key || Tr.t("keyPress")
+                text: sheet.key ? Tr.keys(sheet.key)[0] : Tr.t("keyPress")
                 onClicked: forceActiveFocus()
                 Keys.onPressed: event => { if (event.key !== Qt.Key_Escape || sheet.key === "") sheet.press(event); }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -79,12 +79,18 @@ Sheet {
 
         Column {
             width: parent.width
-            Setting { name: Tr.t("keySpecial"); Choice { width: 280; Accessible.name: Tr.t("keySpecial"); values: sheet.special; current: sheet.special.includes(sheet.key) ? sheet.key : undefined; label: value => value ?? Tr.t("ruleChoose"); onPicked: value => sheet.key = value } }
-            Setting { name: Tr.t("keyDoes"); Choice { width: 280; Accessible.name: Tr.t("keyDoes"); values: ["app", "action", "other"]; current: sheet.kind; label: value => Tr.t("keyKind-" + value); onPicked: value => sheet.kind = value } }
+            Setting { name: Tr.t("keySpecial"); Choice { width: 280; Accessible.name: Tr.t("keySpecial"); values: sheet.special; current: sheet.special.includes(sheet.key) ? sheet.key : undefined; label: value => value ? Tr.keys(value)[0] : Tr.t("ruleChoose"); onPicked: value => sheet.key = value } }
+            Setting { name: Tr.t("keyDoes"); Segments { name: Tr.t("keyDoes"); values: ["app", "action", "other"]; current: sheet.kind; label: value => Tr.t("keyKind-" + value); onPicked: value => sheet.kind = value } }
             Setting {
                 visible: sheet.kind === "app"
                 name: Tr.t("keyApp")
-                Choice { width: 280; Accessible.name: Tr.t("keyApp"); values: compositor.apps; current: compositor.apps.find(app => app.command === command.text); label: app => app ? app.name : Tr.t("ruleChoose"); onPicked: app => command.text = app.command }
+                Row {
+                    id: chosen
+                    readonly property var app: compositor.apps.find(app => app.command === command.text)
+                    spacing: 10
+                    MenuIcon { visible: chosen.app !== undefined; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; source: chosen.app?.icon ?? ""; name: chosen.app?.name ?? "" }
+                    AppPicker { text: chosen.app?.name ?? Tr.t("ruleChoose"); onPicked: app => command.text = app.command }
+                }
             }
             Setting { visible: sheet.kind === "app"; name: Tr.t("startCommand"); Field { id: command; width: 280; Accessible.name: Tr.t("startCommand") } }
             Setting { visible: sheet.kind === "action"; name: Tr.t("keyAction"); Choice { width: 280; Accessible.name: Tr.t("keyAction"); values: compositor.actions; current: sheet.action; label: action => action ? Tr.action(action) : Tr.t("ruleChoose"); onPicked: action => sheet.action = action } }

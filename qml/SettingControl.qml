@@ -5,7 +5,7 @@ import QtQuick.Controls.Basic
 Loader {
     id: root
 
-    // "type", and "from", "to", "step" or "choices"
+    // "type", and "from", "to", "step", "percent" (0.5 is shown as 50 %), "choices" or "free" (another value can be written)
     property var setting: ({ type: "bool" })
     property var value
     property string name
@@ -16,6 +16,7 @@ Loader {
         const text = "cmpValue-" + value;
         return value === undefined || value === null || value === "" ? Tr.t("cmpValue-none") : Tr.words[text] ? Tr.t(text) : String(value);
     }
+    readonly property int times: setting.percent ? 100 : 1
     function round(value) { return setting.type === "int" ? Math.round(value) : Math.round(value * 1000) / 1000; }
 
     sourceComponent: setting.type === "bool" ? yes : setting.type === "int" || setting.type === "float" ? number : setting.type === "enum" ? list
@@ -74,7 +75,7 @@ Loader {
             }
             Field {
                 id: exact
-                readonly property string shown: String(root.round(slider.value))
+                readonly property string shown: String(root.setting.percent ? Math.round(slider.value * 100) : root.round(slider.value))
                 width: 76
                 horizontalAlignment: Text.AlignHCenter
                 text: shown
@@ -82,24 +83,32 @@ Loader {
                 Accessible.name: root.name
                 validator: RegularExpressionValidator { regularExpression: /-?[0-9]*[.,]?[0-9]*/ }
                 onEditingFinished: {
-                    const value = Number(text.replace(",", "."));
+                    const value = Number(text.replace(",", ".")) / root.times;
                     if (text !== "" && !isNaN(value) && root.round(value) !== root.round(slider.real))
                         root.picked(root.round(value));
                     else
                         text = shown;
                 }
             }
+            Text { visible: root.setting.percent === true; anchors.verticalCenter: parent.verticalCenter; text: "%"; color: theme.quiet; font.pixelSize: 14 }
         }
     }
     Component {
         id: list
-        Choice {
+        Row {
+            id: choices
             readonly property var known: root.setting.choices ?? []
-            Accessible.name: root.name
-            values: root.value === undefined || root.value === null || root.value === "" || known.includes(root.value) ? known : known.concat([root.value])
-            current: root.value
-            label: root.label
-            onPicked: value => root.picked(value)
+            readonly property bool other: root.setting.free === true && root.value !== undefined && root.value !== null && !known.includes(root.value)
+            property bool writing: other
+            spacing: 10
+            Choice {
+                Accessible.name: root.name
+                values: (choices.known.includes(root.value) || choices.other || !root.value ? choices.known : choices.known.concat([root.value])).concat(root.setting.free ? ["..."] : [])
+                current: choices.writing ? "..." : root.value ?? undefined
+                label: value => value === "..." ? Tr.t("cmpOther") : root.setting.free && Tr.words["lang-" + value] ? Tr.t("lang-" + value) : root.label(value)
+                onPicked: value => { choices.writing = value === "..."; if (value !== "...") root.picked(value); }
+            }
+            Field { visible: choices.writing; width: 120; text: root.value ?? ""; Accessible.name: root.name; onEditingFinished: if (text !== String(root.value ?? "")) root.picked(text) }
         }
     }
     Component {

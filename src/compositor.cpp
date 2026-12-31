@@ -1,10 +1,10 @@
 #include "compositor.h"
 
 #include "desktop.h"
+#include "icons.h"
 #include "screens.h"
 #include "suite.h"
 
-#include <QDesktopServices>
 #include <QFutureWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -14,7 +14,6 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
-#include <QUrl>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -44,21 +43,6 @@ QHash<QString, QJsonObject> schema()
     return found;
 }
 
-// The pointers that are installed.
-QStringList pointers()
-{
-    QStringList names;
-    QStringList folders { QDir::homePath() + u"/.icons"_s };
-    for (const QString &folder : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
-        folders << folder + u"/icons"_s;
-    for (const QString &folder : std::as_const(folders))
-        for (const QString &name : QDir(folder).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
-            if (QFileInfo::exists(folder + u'/' + name + u"/cursors"_s) && !names.contains(name))
-                names << name;
-    names.sort(Qt::CaseInsensitive);
-    return names;
-}
-
 // The applications of the menu, with the command that opens them.
 QVariantList programs()
 {
@@ -77,22 +61,14 @@ QVariantList programs()
             const QString command = entry.value(u"Exec"_s).remove(field).replace(u"%%"_s, u"%"_s).trimmed();
             const QString name = entry.value(u"Name["_s + language + u']', entry.value(u"Name"_s));
             if (!command.isEmpty() && !name.isEmpty())
-                list << QVariantMap { { u"name"_s, name }, { u"command"_s, entry.value(u"Terminal"_s) == "true"_L1 ? QString() : command }, { u"id"_s, file.chopped(8) } };
+                list << QVariantMap { { u"name"_s, name }, { u"command"_s, entry.value(u"Terminal"_s) == "true"_L1 ? QString() : command }, { u"id"_s, file.chopped(8) },
+                    { u"icon"_s, entry.value(u"Icon"_s, file.chopped(8)) }, { u"class"_s, entry.value(u"StartupWMClass"_s) } };
         }
     list.removeIf([](const QVariant &app) { return app.toMap()[u"command"_s].toString().isEmpty(); });
     std::sort(list.begin(), list.end(), [](const QVariant &one, const QVariant &other) {
         return one.toMap()[u"name"_s].toString().localeAwareCompare(other.toMap()[u"name"_s].toString()) < 0;
     });
     return list;
-}
-
-QString exactly(const QString &text)
-{
-    if (text.isEmpty())
-        return text;
-    // Only the signs that mean something: the file stays easy to read.
-    static const QRegularExpression special(u"([\\\\^$.|?*+()\\[\\]{}])"_s);
-    return u'^' + QString(text).replace(special, u"\\\\1"_s) + u'$';
 }
 
 // The same windows.
@@ -120,11 +96,10 @@ Compositor::Catalog Compositor::describe(bool niri)
     const QJsonObject data = table();
     const QHash<QString, QJsonObject> known = niri ? QHash<QString, QJsonObject>() : schema();
     const QString own = niri ? u"niri"_s : u"umbriel"_s;
-    QSet<QString> shown;
 
     const auto numeric = [](const QString &type) { return type == "int"_L1 || type == "float"_L1; };
     const auto add = [&](const QString &page, const QString &group, const Setting &setting, const QVariantMap &more) {
-        QVariantMap entry { { u"id"_s, setting.id }, { u"group"_s, group }, { u"type"_s, setting.type }, { u"path"_s, setting.path.join(niri ? u" › "_s : u"."_s) } };
+        QVariantMap entry { { u"id"_s, setting.id }, { u"group"_s, group }, { u"type"_s, setting.type }, { u"percent"_s, false } };
         entry.insert(more);
         QVariantList list = catalog.pages[page].toList();
         catalog.pages[page] = list << entry;
@@ -157,9 +132,9 @@ Compositor::Catalog Compositor::describe(bool niri)
             const QJsonObject here = known.value(path);
             if (here.isEmpty()) // another version of Umbriel
                 continue;
-            shown.insert(path);
             setting.path = path.split(u'.');
-            setting.type = here["type"_L1].toString();
+            setting.kind = entry["kind"_L1].toString();
+            setting.type = setting.kind.isEmpty() ? here["type"_L1].toString() : u"float"_s;
             if (setting.type == "float_or_table"_L1)
                 setting.type = u"float"_s;
             if (setting.type == "string"_L1 && here.contains("values"_L1))
@@ -171,39 +146,25 @@ Compositor::Catalog Compositor::describe(bool niri)
         }
         if (setting.id == "cursorTheme"_L1)
             setting.type = u"enum"_s;
+        if (const QJsonArray usual = entry["values"_L1].toArray(); !usual.isEmpty()) { // the usual ones, any other is fine
+            setting.type = u"enum"_s;
+            choices = usual;
+            more[u"free"_s] = true;
+        }
+        if (setting.kind == "speed"_L1) { // in milliseconds
+            from = 80;
+            to = 1200;
+        }
+        if (entry["percent"_L1].toBool())
+            more[u"percent"_s] = true;
         if (numeric(setting.type)) {
             more[u"from"_s] = entry["least"_L1].toDouble(from);
             more[u"to"_s] = std::min(to, entry["most"_L1].toDouble(to));
             more[u"step"_s] = entry["step"_L1].toDouble(setting.type == "int"_L1 || to - from > 10 ? 1 : 0.05);
         }
         if (setting.type == "enum"_L1)
-            more[u"choices"_s] = setting.id == "cursorTheme"_L1 ? QVariant(pointers()) : choices.toVariantList();
+            more[u"choices"_s] = setting.id == "cursorTheme"_L1 ? QVariant(PointerImages::themes()) : choices.toVariantList();
         add(entry["page"_L1].toString(), entry["group"_L1].toString(), setting, more);
-    }
-
-    // All the others that have one value.
-    QStringList paths = known.keys();
-    paths.sort();
-    for (const QString &path : std::as_const(paths)) {
-        const QJsonObject here = known[path];
-        Setting setting;
-        setting.id = path;
-        setting.path = path.split(u'.');
-        setting.type = here["type"_L1].toString();
-        if (shown.contains(path) || path.contains(u'<') || path.contains(u'[') || !QStringList { u"bool"_s, u"int"_s, u"float"_s, u"enum"_s, u"string"_s, u"color"_s }.contains(setting.type))
-            continue;
-        if (setting.type == "string"_L1 && here.contains("values"_L1) && here["format"_L1].toString() != "path"_L1)
-            setting.type = u"enum"_s;
-        setting.fallback = here["default"_L1].toVariant();
-        QVariantMap more;
-        if (numeric(setting.type)) {
-            more[u"from"_s] = here["min"_L1].toDouble(0);
-            more[u"to"_s] = here["max"_L1].toDouble(100);
-            more[u"step"_s] = setting.type == "int"_L1 || here["max"_L1].toDouble(100) - here["min"_L1].toDouble(0) > 10 ? 1 : 0.05;
-        }
-        if (setting.type == "enum"_L1)
-            more[u"choices"_s] = here["values"_L1].toArray().toVariantList();
-        add(u"more"_s, setting.path.first(), setting, more);
     }
 
     for (const QJsonValue &value : data["rules"_L1].toArray()) {
@@ -220,7 +181,7 @@ Compositor::Catalog Compositor::describe(bool niri)
         setting.kind = here["kind"_L1].toString();
         setting.word = here["word"_L1].toString();
         catalog.rules << setting;
-        catalog.effects << QVariantMap { { u"id"_s, setting.id }, { u"type"_s, entry["type"_L1].toString() }, { u"from"_s, entry["min"_L1].toDouble() }, { u"to"_s, entry["max"_L1].toDouble(1) },
+        catalog.effects << QVariantMap { { u"id"_s, setting.id }, { u"group"_s, entry["group"_L1].toString() }, { u"percent"_s, entry["percent"_L1].toBool() }, { u"type"_s, entry["type"_L1].toString() }, { u"from"_s, entry["min"_L1].toDouble() }, { u"to"_s, entry["max"_L1].toDouble(1) },
             { u"step"_s, entry["step"_L1].toDouble(1) }, { u"choices"_s, entry["values"_L1].toArray().toVariantList() },
             { u"start"_s, entry.contains("start"_L1) ? entry["start"_L1].toVariant() : QVariant(true) },
             { u"against"_s, here["against"_L1].toString() } }; // cannot go in the same rule
@@ -232,8 +193,9 @@ Compositor::Catalog Compositor::describe(bool niri)
         if (action.isEmpty())
             continue;
         for (int i = std::min(1, count); i <= count; ++i)
-            catalog.actions << QVariantMap { { u"id"_s, value["id"_L1].toString() }, { u"number"_s, i }, { u"action"_s, count ? action.arg(i) : action } };
+            catalog.actions << QVariantMap { { u"id"_s, value["id"_L1].toString() }, { u"group"_s, value["group"_L1].toString() }, { u"number"_s, i }, { u"action"_s, count ? action.arg(i) : action } };
     }
+    catalog.commands = data["commands"_L1].toArray().toVariantList();
     catalog.apps = programs();
     return catalog;
 }
@@ -280,11 +242,13 @@ void Compositor::refresh()
         m_pages = catalog.pages;
         m_effects = catalog.effects;
         m_actions = catalog.actions;
+        m_commands = catalog.commands;
         m_apps = catalog.apps;
         m_settings = catalog.settings;
         m_ruleSettings = catalog.rules;
         m_state = state;
         m_problem = state.failed ? u"broken"_s : QString();
+        m_who.clear();
         m_loading = false;
         m_ready = true;
         emit loaded();
@@ -457,20 +421,35 @@ void Compositor::undo()
 
 void Compositor::set(const QString &id, const QVariant &value)
 {
-    const auto it = std::find_if(m_settings.cbegin(), m_settings.cend(), [&](const Setting &one) { return one.id == id; });
-    if (it == m_settings.cend() || m_state.values.value(id) == value)
+    setAll({ { id, value } });
+}
+
+// Several settings in one change, so in one step of "undo".
+void Compositor::setAll(const QVariantMap &values)
+{
+    QList<std::pair<Setting, QVariant>> list;
+    for (const Setting &setting : std::as_const(m_settings))
+        if (values.contains(setting.id) && m_state.values.value(setting.id) != values[setting.id]) {
+            list << std::make_pair(setting, values[setting.id]);
+            // Shown now, written right after.
+            m_state.values[setting.id] = values[setting.id];
+        }
+    if (list.isEmpty())
         return;
-    const Setting setting = *it;
-    // Shown now, written right after.
-    m_state.values[id] = value;
     emit changed();
-    change([setting, value](CompositorFile &file) { file.set(setting, setting.type == "bool"_L1 ? QVariant(value.toBool() != setting.opposite) : value); },
-        [setting, value](const State &state) {
+    change([list](CompositorFile &file) {
+        for (const auto &[setting, value] : list)
+            file.set(setting, setting.type == "bool"_L1 ? QVariant(value.toBool() != setting.opposite) : value);
+    }, [list](const State &state) {
+        return std::all_of(list.begin(), list.end(), [&state](const std::pair<Setting, QVariant> &one) {
+            const auto &[setting, value] = one;
             const QVariant now = state.values.value(setting.id);
+            // A speed is written as a stiffness, a whole number.
             if (setting.type == "int"_L1 || setting.type == "float"_L1)
-                return std::abs(now.toDouble() - value.toDouble()) < (setting.type == "int"_L1 ? 0.6 : 0.001);
+                return std::abs(now.toDouble() - value.toDouble()) < (setting.kind == "speed"_L1 ? 1 + value.toDouble() * 0.05 : setting.type == "int"_L1 ? 0.6 : 0.001);
             return now.toString() == value.toString();
         });
+    });
 }
 
 // ---- Rules ---- //
@@ -481,15 +460,15 @@ Setting Compositor::effect(const QString &id) const
     return it == m_ruleSettings.cend() ? Setting() : *it;
 }
 
-void Compositor::addRule(const QString &app, const QString &title, const QVariantMap &effects)
+void Compositor::addRule(const QStringList &apps, const QString &title, const QVariantMap &effects)
 {
     CompositorFile::Effects list;
     for (auto it = effects.cbegin(); it != effects.cend(); ++it)
         if (const Setting setting = effect(it.key()); !setting.path.isEmpty())
             list << qMakePair(setting, it.value());
-    if ((app.isEmpty() && title.isEmpty()) || list.isEmpty())
+    if ((apps.isEmpty() && title.isEmpty()) || list.isEmpty())
         return;
-    change([app = exactly(app), title = exactly(title), list](CompositorFile &file) { file.addRule(app, title, list); });
+    change([apps, title, list](CompositorFile &file) { file.addRule(apps, title, list); });
 }
 
 void Compositor::changeRule(int index, const QString &id, const QVariant &value)
@@ -507,16 +486,16 @@ void Compositor::changeRule(int index, const QString &id, const QVariant &value)
     change(index, [index, setting, value = gone ? QVariant() : value](CompositorFile &file) { file.changeRule(index, { { setting, value } }); });
 }
 
-void Compositor::matchRule(int index, const QString &app, const QString &title)
+void Compositor::matchRule(int index, const QStringList &apps, const QString &title)
 {
-    // A rule without conditions would be for all the windows.
-    if (app.isEmpty() && title.isEmpty())
-        return;
-    change(index, [index, app, title](CompositorFile &file) { file.matchRule(index, app, title); });
     if (index < 0 || index >= m_state.rules.size())
         return;
     QVariantMap rule = m_state.rules[index].toMap();
-    rule[u"apps"_s] = app.isEmpty() ? QStringList() : QStringList { app };
+    // A rule without conditions would be for all the windows.
+    if (apps.isEmpty() && title.isEmpty() && rule[u"other"_s].toStringList().isEmpty())
+        return;
+    change(index, [index, apps, title](CompositorFile &file) { file.matchRule(index, apps, title); });
+    rule[u"apps"_s] = apps;
     rule[u"titles"_s] = title.isEmpty() ? QStringList() : QStringList { title };
     m_state.rules[index] = rule;
 }
@@ -530,7 +509,7 @@ void Compositor::removeRule(int index)
 void Compositor::blurUs()
 {
     if (const Setting blur = effect(u"blur"_s); !blur.path.isEmpty())
-        change([blur](CompositorFile &file) { file.addRule(u"^nihility-[a-z]+$"_s, {}, { { blur, true } }); });
+        change([blur](CompositorFile &file) { file.addRule({ u"^nihility-[a-z]+$"_s }, {}, { { blur, true } }); });
 }
 
 bool Compositor::blurred() const
@@ -553,6 +532,25 @@ bool Compositor::blurs(const QString &app) const
     return blurred;
 }
 
+// The windows of an application have the name of its menu entry, or the one that this entry gives.
+QString Compositor::expression(const QStringList &names)
+{
+    // Only the signs that mean something: the file stays easy to read.
+    static const QRegularExpression special(u"([\\\\^$.|?*+()\\[\\]{}])"_s);
+    QStringList list = names;
+    list.removeAll(QString());
+    list.removeDuplicates();
+    for (QString &name : list)
+        name.replace(special, u"\\\\1"_s);
+    return list.isEmpty() ? QString() : list.size() == 1 ? u'^' + list.first() + u'$' : u"^("_s + list.join(u'|') + u")$"_s;
+}
+
+QString Compositor::containing(const QString &text)
+{
+    const QString all = expression({ text });
+    return all.sliced(all.isEmpty() ? 0 : 1).chopped(all.isEmpty() ? 0 : 1);
+}
+
 QString Compositor::plain(const QString &expression)
 {
     QString text = expression;
@@ -562,6 +560,52 @@ QString Compositor::plain(const QString &expression)
         text.chop(1);
     static const QRegularExpression escaped(u"\\\\([^A-Za-z0-9])"_s);
     return text.replace(escaped, u"\\1"_s);
+}
+
+// Who an expression is about: "name", "icon", and "known" when the menu has it.
+QVariantMap Compositor::who(const QString &expression)
+{
+    if (const auto it = m_who.constFind(expression); it != m_who.cend())
+        return *it;
+    QVariantMap found { { u"known"_s, false } };
+    const QRegularExpression pattern(expression, QRegularExpression::CaseInsensitiveOption);
+    QStringList names;
+    for (const QVariant &value : std::as_const(m_apps)) {
+        const QVariantMap app = value.toMap();
+        const QString other = app[u"class"_s].toString();
+        if (!pattern.isValid() || !(pattern.match(app[u"id"_s].toString()).hasMatch() || (!other.isEmpty() && pattern.match(other).hasMatch())))
+            continue;
+        if (names.isEmpty())
+            found[u"icon"_s] = app[u"icon"_s];
+        if (const QString name = app[u"name"_s].toString(); !names.contains(name))
+            names << name;
+    }
+    // With too many, it is not about one of them.
+    found[u"known"_s] = !names.isEmpty() && names.size() <= 6;
+    if (names.size() > 3)
+        names = names.first(3) << u"…"_s;
+    if (found[u"known"_s].toBool())
+        found[u"name"_s] = names.join(u", "_s);
+    else {
+        // The end of its name: "^org\\.kde\\.(dolphin|kate)$" is "Dolphin, kate".
+        QString text = plain(expression);
+        if (text.startsWith(u'(') && text.indexOf(u')') == text.size() - 1)
+            text = text.sliced(1).chopped(1);
+        QStringList parts = text.split(u'|');
+        static const QRegularExpression simple(u"^[\\w. -]+$"_s);
+        const bool easy = std::all_of(parts.begin(), parts.end(), [](const QString &part) { return simple.match(part).hasMatch(); });
+        if (easy)
+            for (QString &part : parts) {
+                const QString id = part;
+                part = part.section(u'.', part.endsWith(".exe"_L1) ? 0 : -1).chopped(part.endsWith(".exe"_L1) ? 4 : 0).replace(u'_', u' ').replace(u'-', u' ');
+                if (part.isEmpty())
+                    part = id;
+                part[0] = part[0].toUpper();
+            }
+        found[u"name"_s] = easy ? parts.join(u", "_s) : plain(expression);
+        found[u"icon"_s] = AppIcons::known(plain(expression));
+    }
+    return *m_who.insert(expression, found);
 }
 
 // ---- Session ---- //
@@ -618,9 +662,4 @@ QString Compositor::taken(const QString &keys) const
         if (CompositorFile::chord(shortcut.toMap()[u"keys"_s].toString()) == CompositorFile::chord(keys))
             return shortcut.toMap()[u"keys"_s].toString();
     return {};
-}
-
-void Compositor::openFolder() const
-{
-    QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(ConfigText::root(niri())).path()));
 }

@@ -92,15 +92,16 @@ private slots:
         QCOMPARE(rules[0].apps, QStringList(u"^underterm$"_s));
         QCOMPARE(rules[0].effects, QVariantMap({ { u"blur"_s, true } }));
         QCOMPARE(rules[0].hidden, 1);
-        QVERIFY(rules[0].single && !rules[1].single);
+        QVERIFY(rules[0].single && rules[1].single);
+        QCOMPARE(rules[1].other.size(), 1);
         QCOMPARE(rules[1].titles, QStringList(u"^A$"_s));
         QCOMPARE(rules[1].effects.value(u"size"_s).toString(), u"800x600"_s);
         QCOMPARE(rules[1].hidden, 0);
 
         file->changeRule(0, { { known[0], QVariant() }, { known[1], 0.5 } });
         file->changeRule(1, { { known[2], u"100x200"_s } });
-        file->matchRule(0, u"^foot$"_s, u"^T$"_s);
-        file->addRule(u"^nihility-center$"_s, {}, { { known[0], true } });
+        file->matchRule(0, { u"^foot$"_s }, u"^T$"_s);
+        file->addRule({ u"^nihility-center$"_s }, {}, { { known[0], true } });
         const QString text = after(*file, u"config.toml"_s);
         QVERIFY(text.startsWith(u"# Terminal\n[[window_rule]]\n"_s));
         QVERIFY(text.endsWith(u"[layout]\ngap = 3\n\n[[window_rule]]\nmatch.app_id = [\n  \"^nihility-center$\",\n]\n\nblur = true\n"_s));
@@ -209,8 +210,8 @@ private slots:
         QCOMPARE(rules[1].effects, QVariantMap({ { u"hidden"_s, true } }));
         file->changeRule(0, { { known[0], false }, { known[1], QVariant() }, { known[3], u"800x600"_s } });
         file->changeRule(1, { { known[2], QVariant() }, { known[0], true } });
-        file->matchRule(0, u"^c\\.d$"_s, {});
-        file->addRule(u"^e$"_s, u"^f$"_s, { { known[0], true }, { known[2], true } });
+        file->matchRule(0, { u"^c\\.d$"_s }, {});
+        file->addRule({ u"^e$"_s }, u"^f$"_s, { { known[0], true }, { known[2], true } });
         rules = file->rules(known);
         QCOMPARE(rules[0].apps, QStringList(u"^c\\.d$"_s));
         QCOMPARE(rules[0].effects, QVariantMap({ { u"blur"_s, false }, { u"size"_s, u"800x600"_s } }));
@@ -229,6 +230,56 @@ private slots:
         QVERIFY2(last.endsWith(u"binds {\n    Mod+T hotkey-overlay-title=\"T\" { spawn-sh \"foot -e \\\"x\\\"\"; }\n    Mod+Q { close-window; }\n}\n\nwindow-rule {\n    match app-id=\"^e$\" title=\"^f$\"\n"
                                 "    background-effect { blur true; }\n    block-out-from \"screencast\"\n}\n"_s), qPrintable(last));
         QVERIFY(!file->failed());
+    }
+
+    // One rule for several applications: the other conditions, the comments and the effects stay.
+    void severalApplications()
+    {
+        const QStringList apps { u"^a$"_s, u"^b\\.c$"_s, u"^d$"_s };
+        put(u"config.toml"_s, u"[[window_rule]]\nmatch.app_id = [\n  \"^a$\",\n]\nmatch.is_floating = true\nblur = true # soft\n"_s);
+        auto file = CompositorFile::open(false, path(u"config.toml"_s));
+        file->matchRule(0, apps, u"T"_s);
+        file->addRule(apps, {}, { { { u"blur"_s, u"bool"_s, { u"blur"_s }, {}, {}, {}, false }, true } });
+        const QString toml = after(*file, u"config.toml"_s);
+        QVERIFY2(toml.startsWith(u"[[window_rule]]\nmatch.app_id = [\n  \"^a$\",\n  "_s) && toml.contains(u"match.is_floating = true\n"_s) && toml.contains(u"blur = true # soft\n"_s), qPrintable(toml));
+        auto rules = CompositorFile::open(false, path(u"config.toml"_s))->rules({});
+        QVERIFY(rules[0].apps == apps && rules[0].titles == QStringList(u"T"_s) && rules[0].other.size() == 1 && rules[1].apps == apps);
+
+        const QString before = u"window-rule {\n    // mine\n    match app-id=\"^a$\" title=\"T\"\n    match app-id=\"^x$\" title=\"T\"\n    exclude title=\"no\"\n    opacity 0.9\n}\nwindow-rule {\n    match app-id=\"^a$\"\n    match title=\"T\"\n    opacity 0.9\n}\n"_s;
+        put(u"config.kdl"_s, before);
+        file = CompositorFile::open(true, path(u"config.kdl"_s));
+        rules = file->rules({});
+        QCOMPARE(rules[0].apps, QStringList({ u"^a$"_s, u"^x$"_s }));
+        QCOMPARE(rules[0].titles, QStringList(u"T"_s));
+        QVERIFY(!rules[1].single); // one or the other: not a list of applications
+        file->matchRule(0, apps, u"T"_s);
+        file->addRule(apps, {}, { { { u"opacity"_s, u"float"_s, { u"opacity"_s }, {}, {}, {}, false }, 0.5 } });
+        const QString kdl = after(*file, u"config.kdl"_s);
+        QVERIFY2(kdl.contains(u"    // mine\n    match app-id=\"^a$\" title=\"T\"\n    match app-id="_s) && kdl.contains(u"exclude title=\"no\"\n    opacity 0.9\n"_s), qPrintable(kdl));
+        rules = CompositorFile::open(true, path(u"config.kdl"_s))->rules({});
+        QVERIFY(rules.size() == 3 && rules[0].apps == apps && rules[0].titles == QStringList(u"T"_s) && rules[2].apps == apps && rules[2].single);
+    }
+
+    // A spring ignores the milliseconds: the speed is its stiffness.
+    void speed()
+    {
+        const auto at = [](const QString &event, const QString &kind, const QString &usual) { return Setting { kind, u"float"_s, { u"animation"_s, event, u"curve"_s }, kind, {}, usual, false }; };
+        put(u"config.toml"_s, u"[animation]\nduration_ms = 300\ncurve = \"spring:0.85,140\"\n[animation.border]\ncurve = \"ease_out\"\n"_s);
+        auto file = CompositorFile::open(false, path(u"config.toml"_s));
+        const Setting open = at(u"windows_in"_s, u"speed"_s, u"spring:1,900"_s);
+        const Setting border = at(u"border"_s, u"speed"_s, u"spring:1,900"_s);
+        QVERIFY(file->get(open).toDouble() > 400);
+        QCOMPARE(file->get(at(u"windows_in"_s, u"feel"_s, {})).toDouble(), 0.85);
+        QCOMPARE(file->get(border).toInt(), 300);
+        file->set(open, 200);
+        file->set(border, 120);
+        const QString text = after(*file, u"config.toml"_s);
+        QVERIFY2(text.contains(u"curve = \"ease_out\"\nduration_ms = 120"_s) && text.contains(u"spring:0.85,"_s), qPrintable(text));
+        file = CompositorFile::open(false, path(u"config.toml"_s));
+        QVERIFY(std::abs(file->get(open).toDouble() - 200) < 3);
+        QCOMPARE(file->get(border).toInt(), 120);
+        file->set(at(u"windows_in"_s, u"feel"_s, {}), 0.65);
+        QVERIFY(std::abs(file->get(open).toDouble() - 200) < 3); // as fast as before
     }
 };
 
