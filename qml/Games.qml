@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 // The games of Steam with their banner: a preset and a limit of FPS for one of them. Steam itself is not touched.
 TunePage {
     id: root
-    title: Tr.t("games")
+    title: Tr.t("myGames")
     text: Tr.t("gamesText")
     compositing: false
     ready: true
