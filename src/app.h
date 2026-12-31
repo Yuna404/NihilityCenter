@@ -22,6 +22,8 @@
 #include "suite.h"
 #include "theme.h"
 #include "templates.h"
+#include "iconthemes.h"
+#include "looks.h"
 #include "trial.h"
 #include "updates.h"
 #include "wizard.h"
@@ -108,6 +110,8 @@ private:
     Screens m_screens;
     Compositor m_compositor;
     Templates m_templates;
+    IconThemes m_iconThemes { m_templates.shell() };
+    Looks m_looks { m_templates.shell(), { m_compositor.name(), [this] { return m_compositor.look(); }, [this](const QVariantMap &values, bool foreign) { return m_compositor.wear(values, foreign); } } };
     Updates m_updates;
     Report m_report;
     Protons m_protons;

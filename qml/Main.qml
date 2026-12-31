@@ -14,7 +14,7 @@ ApplicationWindow {
     readonly property var pagesHere: ({
         "nihility-store": [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["appimages", "package"], ["installed", "check"]],
         "nihility-center": [["overview", "computer"]].concat(updates.available ? [["updates", "sync"]] : [], [["defaults", "open"], ["backup", "backup"], ["storage", "disk"]]),
-        "nihility-customisation": !compositor.available ? [] : [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["motion", "motion"]], templates.shell ? [["matugen", "palette"]] : []),
+        "nihility-customisation": !compositor.available ? [] : [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["motion", "motion"], ["iconset", "folder"], ["looks", "image"]], templates.shell ? [["matugen", "palette"]] : []),
         "nihility-gaming": [["protons", "package"], ["presets", "rocket"], ["games", "game"], ["variables", "settings"], ["shaders", "chip"]]
     })[app.id]
     readonly property var systemPages: inStore ? [["services", "power"], ["desktops", "desktop"]] : []
@@ -64,6 +64,15 @@ ApplicationWindow {
         });
         if (!taken)
             theme.choice = id;
+    }
+    // They are used as soon as they are there.
+    function installIcons(id, key, dark) {
+        saveFirst.ask(() => {
+            iconThemes.wishFor(id, dark);
+            if (!store.pending.some(change => change.key === key))
+                store.toggle(key);
+            store.apply();
+        }, { title: Tr.t("iconsetAdd").arg(Tr.iconName(id)), text: Tr.t("iconsetAddText") });
     }
     function openService(id) {
         go(services.items.find(item => item.id === id)?.group.match(/^(desktops|compositors|login)$/) ? "desktops" : "services");
@@ -398,7 +407,7 @@ ApplicationWindow {
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
                     active: window.page !== "" && (!window.inStore || window.ready || (["services", "desktops"].includes(window.page) && window.query === ""))
-                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "games" ? gamesPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
+                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "iconset" ? foldersPage : window.page === "looks" ? looksPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "games" ? gamesPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
                 }
                 Details {
                     id: details
@@ -428,6 +437,11 @@ ApplicationWindow {
         Component { id: rulesPage; Rules { } }
         Component { id: motionPage; Animations { } }
         Component { id: matugenPage; Matugen { } }
+        Component {
+            id: foldersPage
+            Folders { onInstallAsked: (id, key, dark) => window.installIcons(id, key, dark) }
+        }
+        Component { id: looksPage; Looks { onInstallAsked: (id, key, dark) => window.installIcons(id, key, dark) } }
         Component { id: protonsPage; Protons { } }
         Component { id: presetsPage; Presets { onProtonsAsked: window.go("protons") } }
         Component { id: gamesPage; Games { onProtonsAsked: window.go("protons") } }

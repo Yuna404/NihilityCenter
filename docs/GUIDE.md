@@ -100,6 +100,10 @@ This category has the name of the compositor that is running, and shows only wha
 - *Look*, *Windows* and *Keyboard and mouse* hold the common settings, with a drawing of the result. The rarer ones are only in the files, and stay as they are. The themes of the pointer are the ones in `~/.icons`, the `icons` folders of the system and `XCURSOR_PATH`.
 - *Window rules*: choose one or several applications, then what they do: blur, opacity, size, workspace... The rules for windows that are not in the menu are under *Special rules*. A condition that cannot be shown is kept, and an expression that was not touched is written back as it was.
 - *Animations*: the speed and the style of all the movements, or of one of them. With Umbriel the speed of a spring is its stiffness, so this is what changes; Niri has one speed for everything.
+- *Folders* (*Dossiers*): the theme of the icons of the whole computer, with what each one looks like. With DankMaterialShell it is a setting of the shell, that gives it to GTK and Qt. Otherwise the files of GTK, of qt5ct, qt6ct, KDE and qtengine are written, all of them or none. The themes to install are in `data/iconthemes.json`; their pictures in `data/folders` come from these themes, under their own licenses (GPL-3 or public domain).
+- *Full looks* (*Looks complets*): wallpaper, colors, folders, cursor, spaces and animations under one name, in `~/.local/share/nihility-center/looks`. What was there before the last one is in `before.json`, for the way back. The colors of the borders are left out: they follow the wallpaper.
+  - Shared as one `.nihility-look` file, a JSON with the picture inside. It never has a command, a path, the screens, the shortcuts or the applications. The picture is drawn again when it is sent and when it is received, so nothing hidden travels with it (place, date), and everything that is not a known kind of value is left out.
+  - With the other shell, a palette is replaced by the colors of the wallpaper. With the other compositor, the settings it does not have are left out.
 - *Shortcuts* are sorted by subject. The commands of DankMaterialShell, Noctalia and the usual tools are said in words, from the `commands` of `data/compositor.json`. *Startup* has the applications that open with the session, and the environment variables, read at the next login.
 - A change is written at once, only this value, where it already is, included files too. Comments and other settings stay. A file made by a theme is not touched: the value goes in the main file, which wins.
 - Niri or Umbriel checks the files after each change. With an error, they go back to what they were. *Undo the change* takes back the last ones, until the window is closed.
@@ -276,6 +280,8 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/compositor.cpp` | The other settings of Niri and Umbriel: writes, checks, takes back |
 | `src/compositorfile.cpp` | Changes settings, rules and shortcuts in the files of Niri and Umbriel |
 | `src/configtext.cpp` | Finds these files, and reads KDL and TOML |
+| `src/iconthemes.cpp` | The Folders page: finds the themes of icons, and puts one everywhere |
+| `src/looks.cpp` | The Full looks page: keeps, puts on, sends and receives a look. `clean()` decides what a file of somebody else can hold |
 | `src/templates.cpp` | The Matugen page: downloads the templates, turns them on and off |
 | `src/templatefile.cpp` | Reads a template of Noctalia and writes it for matugen |
 | `src/protons.cpp` | The Protons: versions, download, check and deletion |

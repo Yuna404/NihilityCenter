@@ -1,0 +1,14 @@
+[
+  {"id": "Papirus", "package": "papirus-icon-theme"},
+  {"id": "Tela-circle", "package": "tela-circle-icon-theme"},
+  {"id": "Tela", "package": "tela-icon-theme"},
+  {"id": "Colloid", "package": "colloid-icon-theme"},
+  {"id": "WhiteSur", "package": "whitesur-icon-theme"},
+  {"id": "Fluent", "package": "fluent-icon-theme"},
+  {"id": "kora", "package": "kora-icon-theme"},
+  {"id": "candy-icons", "package": "candy-icons"},
+  {"id": "BeautyLine", "package": "beauty-line-icon-theme"},
+  {"id": "Numix", "package": "numix-icon-theme"},
+  {"id": "Reversal", "package": "reversal-icon-theme"},
+  {"id": "Gruvbox-Plus", "package": "gruvbox-plus-icons"}
+]

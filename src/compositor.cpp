@@ -459,6 +459,80 @@ void Compositor::setAll(const QVariantMap &values)
     });
 }
 
+// ---- Looks ---- //
+
+QVariantList Compositor::lookSettings() const
+{
+    QVariantList list;
+    for (const auto page : { "look"_L1, "motion"_L1, "input"_L1 })
+        for (const QVariant &setting : m_pages.value(page).toList()) {
+            const QVariantMap about = setting.toMap();
+            const QString id = about[u"id"_s].toString();
+            if (about[u"type"_s] != "color"_L1 && (page != "input"_L1 || id == "cursorTheme"_L1 || id == "cursorSize"_L1))
+                list << about;
+        }
+    return list;
+}
+
+QVariantMap Compositor::look() const
+{
+    QVariantMap values;
+    for (const QVariant &setting : lookSettings())
+        if (const QString id = setting.toMap()[u"id"_s].toString(); m_state.values.value(id).isValid())
+            values[id] = m_state.values[id];
+    return values;
+}
+
+QStringList Compositor::wear(const QVariantMap &look, bool foreign)
+{
+    QStringList missed;
+    QVariantMap values;
+    QSet<QString> here;
+    for (const QVariant &setting : lookSettings()) {
+        const QVariantMap about = setting.toMap();
+        const QString id = about[u"id"_s].toString();
+        const QString type = about[u"type"_s].toString();
+        here << id;
+        if (!look.contains(id))
+            continue;
+        QVariant value = look[id];
+        const int kind = value.typeId();
+        const bool number = kind == QMetaType::Double || kind == QMetaType::Int || kind == QMetaType::LongLong;
+        if (type == "bool"_L1 ? kind != QMetaType::Bool : type == "int"_L1 || type == "float"_L1 ? !number : kind != QMetaType::QString && !number) {
+            missed << id;
+            continue;
+        }
+        if (number && about.contains(u"from"_s) && foreign)
+            value = std::clamp(value.toDouble(), about[u"from"_s].toDouble(), about[u"to"_s].toDouble());
+        if (type == "int"_L1)
+            value = value.toLongLong();
+        if (id == "cursorTheme"_L1 && (value.toString().isEmpty() || value == "default"_L1)) { // no choice at all
+            values[id] = m_state.values.value(id).toString().isEmpty() ? value : QVariant(u"default"_s);
+            continue;
+        }
+        if (const QVariantList choices = about[u"choices"_s].toList(); type == "enum"_L1 && !about[u"free"_s].toBool() && value != m_state.values.value(id)
+            && std::none_of(choices.begin(), choices.end(), [&](const QVariant &choice) { return choice.toString() == value.toString(); })) {
+            missed << id;
+            continue;
+        }
+        values[id] = value;
+    }
+    for (auto it = look.cbegin(); it != look.cend(); ++it)
+        if (!here.contains(it.key()))
+            missed << it.key();
+
+    QList<std::pair<Setting, QVariant>> list;
+    for (const Setting &setting : std::as_const(m_settings))
+        if (values.contains(setting.id) && m_state.values.value(setting.id) != values[setting.id])
+            list << std::make_pair(setting, setting.type == "bool"_L1 ? QVariant(values[setting.id].toBool() != setting.opposite) : values[setting.id]);
+    if (!list.isEmpty())
+        change([list](CompositorFile &file) {
+            for (const auto &[setting, value] : list)
+                file.set(setting, value);
+        });
+    return missed;
+}
+
 // ---- Rules ---- //
 
 Setting Compositor::effect(const QString &id) const
