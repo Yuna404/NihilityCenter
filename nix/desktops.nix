@@ -2,7 +2,6 @@
 {
   config,
   lib,
-  options,
   pkgs,
   wanted,
 }:
@@ -84,7 +83,6 @@ let
             pkgs.alacritty
             pkgs.fuzzel
             pkgs.swaylock
-            pkgs.waybar
           ])
         ];
     };
@@ -97,23 +95,50 @@ let
           # Umbriel asks for this priority to stay smooth when the processor is busy.
           systemd.services."user@".serviceConfig.LimitRTPRIO = lib.mkDefault 1;
         }
-        (basics box [ pkgs.kitty ])
-        # Its bar and its launcher. Only there: another desktop has its own.
-        (lib.optionalAttrs (options.programs ? noctalia) {
-          programs.noctalia = lib.mkIf (box "basics") {
-            enable = true;
-            systemd = {
-              enable = lib.mkDefault true;
-              target = lib.mkDefault "umbriel-session.target";
-            };
-          };
-        })
+        (basics box [
+          pkgs.kitty
+          pkgs.fuzzel
+        ])
+        # Its first settings ask Noctalia for everything. Only read without ~/.config/umbriel.
+        {
+          environment.etc."xdg/umbriel/config.toml" =
+            lib.mkIf (box "basics" && !isOn "programs.noctalia.enable")
+              {
+                source = lib.mkDefault (
+                  pkgs.runCommand "umbriel-config.toml" { } ''
+                    sed \
+                      -e '/^# Media, volume and brightness keys/,/^# https/c # Media, volume and brightness keys, also when the session is locked.' \
+                      -e 's|noctalia msg panel-toggle launcher|fuzzel|' \
+                      -e 's|noctalia msg volume-up|wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+|' \
+                      -e 's|noctalia msg volume-down|wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-|' \
+                      -e 's|noctalia msg volume-mute|wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle|' \
+                      -e 's|noctalia msg media toggle|playerctl play-pause|' \
+                      -e 's|noctalia msg media |playerctl |' \
+                      -e 's|noctalia msg brightness-up|brightnessctl set 5%+|' \
+                      -e 's|noctalia msg brightness-down|brightnessctl set 5%-|' \
+                      ${config.programs.umbriel.package}/share/umbriel/config.toml > $out
+                  ''
+                );
+              };
+        }
       ];
     };
     sway = {
       option = "programs.sway.enable";
       # Comes with its terminal and its launcher.
-      set = _: [ { programs.sway.enable = true; } ];
+      set = _: [
+        {
+          programs.sway.enable = true;
+          # For the media keys.
+          environment.systemPackages = [ pkgs.playerctl ];
+          # Its first settings, without the bar.
+          environment.etc."sway/config".source = lib.mkDefault (
+            pkgs.runCommand "sway-config" { } ''
+              sed -e '/^# Status Bar:/,/^}/d' ${config.programs.sway.package}/etc/sway/config > $out
+            ''
+          );
+        }
+      ];
     };
     labwc = {
       option = "programs.labwc.enable";
@@ -123,6 +148,20 @@ let
           pkgs.foot
           pkgs.fuzzel
         ])
+        # It has no shortcut for a launcher. Only read without ~/.config/labwc.
+        {
+          environment.etc."xdg/labwc/rc.xml" = lib.mkIf (box "basics") {
+            text = lib.mkDefault ''
+              <?xml version="1.0"?>
+              <labwc_config>
+                <keyboard>
+                  <default />
+                  <keybind key="W-space"><action name="Execute" command="fuzzel" /></keybind>
+                </keyboard>
+              </labwc_config>
+            '';
+          };
+        }
       ];
     };
     mango = {

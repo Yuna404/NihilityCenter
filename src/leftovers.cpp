@@ -40,7 +40,7 @@ bool shared(const QString &name)
     static const QSet<QString> names { u"applications"_s, u"autostart"_s, u"backgrounds"_s, u"bin"_s, u"cache"_s, u"config"_s, u"containers"_s,
         u"dbus1"_s, u"dconf"_s, u"desktop"_s, u"desktopdirectories"_s, u"direnv"_s, u"environmentd"_s, u"flatpak"_s, u"fontconfig"_s, u"fonts"_s,
         u"gnupg"_s, u"gtk20"_s, u"gtk30"_s, u"gtk40"_s, u"gvfsmetadata"_s, u"homemanager"_s, u"icons"_s, u"keyrings"_s, u"kwalletd"_s, u"local"_s,
-        u"menus"_s, u"mesashadercache"_s, u"mime"_s, u"nihilitycenter"_s, u"nix"_s, u"nixdefexpr"_s, u"nixos"_s, u"nixpkgs"_s, u"nixprofile"_s,
+        u"menus"_s, u"mesashadercache"_s, u"mime"_s, u"nihilitycenter"_s, u"nihilityos"_s, u"nix"_s, u"nixdefexpr"_s, u"nixos"_s, u"nixpkgs"_s, u"nixprofile"_s,
         u"passwordstore"_s, u"pki"_s, u"pulse"_s, u"qt5ct"_s, u"qt6ct"_s, u"sounds"_s, u"ssh"_s, u"state"_s, u"systemd"_s,
         u"themes"_s, u"thumbnails"_s, u"trash"_s, u"userdirs"_s, u"var"_s, u"wallpapers"_s, u"wireplumber"_s, u"xdgdesktopportal"_s };
     return names.contains(name);

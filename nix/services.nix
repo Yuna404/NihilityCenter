@@ -25,7 +25,6 @@ let
     inherit
       config
       lib
-      options
       pkgs
       wanted
       ;
@@ -350,7 +349,8 @@ let
 
   wanted = list.services or [ ];
   chosen = id: builtins.elem id wanted;
-  isOn = id: usable.${id}.ready or (lib.getAttrFromPath (lib.splitString "." usable.${id}.option) config);
+  isOn =
+    id: usable.${id}.ready or (lib.getAttrFromPath (lib.splitString "." usable.${id}.option) config);
 
   # A box that was not touched keeps its usual state.
   box =
@@ -373,9 +373,7 @@ in
   login = desktops.active;
 
   # Turned on by another file of the configuration.
-  provided = builtins.filter (
-    id: !(chosen id) && isOn id
-  ) (lib.attrNames usable);
+  provided = builtins.filter (id: !(chosen id) && isOn id) (lib.attrNames usable);
 
   config = lib.mkMerge (
     lib.mapAttrsToList (id: service: lib.mkIf (chosen id) (lib.mkMerge (service.set (box id)))) usable
