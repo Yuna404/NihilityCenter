@@ -243,6 +243,7 @@ void Application::open(const QString &page)
         { u"updates"_s, QVariant::fromValue<QObject *>(&m_updates) },
         { u"protons"_s, QVariant::fromValue<QObject *>(&m_protons) },
         { u"gaming"_s, QVariant::fromValue<QObject *>(&m_gaming) },
+        { u"shaders"_s, QVariant::fromValue<QObject *>(&m_shaders) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
         { u"computer"_s, QVariant::fromValue<QObject *>(&m_computer) },
         { u"defaults"_s, QVariant::fromValue<QObject *>(&m_defaults) },
@@ -331,7 +332,7 @@ void Application::restart()
 
 bool Application::working() const
 {
-    return m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_appImages.unsaved() || m_protons.busy() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring();
+    return m_store.pendingCount() > 0 || m_store.busy() || m_appImages.busy() || m_appImages.unsaved() || m_protons.busy() || m_shaders.busy() || m_backups.saving() || m_leftovers.erasing() || m_storage.measuring();
 }
 
 // ---- Family ---- //

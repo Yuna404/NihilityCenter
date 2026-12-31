@@ -40,6 +40,7 @@ qt_add_executable(nihility-center
   src/protons.cpp src/protons.h
   src/gaming.cpp src/gaming.h
   src/defaults.cpp src/defaults.h
+  src/shaders.cpp src/shaders.h
   src/wizard.cpp src/wizard.h
 )
 target_compile_definitions(nihility-center PRIVATE NIHILITY_CENTER_VERSION="${PROJECT_VERSION}" NIHILITY_CENTER_ADDRESS="${NIHILITY_CENTER_ADDRESS}")
@@ -93,7 +94,7 @@ if(BUILD_TESTING)
   qt_add_executable(test-ansitext tests/ansitext.cpp src/ansitext.cpp src/ansitext.h)
   target_link_libraries(test-ansitext PRIVATE Qt6::Test Qt6::Gui)
   add_test(NAME ansitext COMMAND test-ansitext)
-  qt_add_executable(test-gaming tests/gaming.cpp src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/configtext.cpp src/configtext.h)
+  qt_add_executable(test-gaming tests/gaming.cpp src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/shaders.cpp src/shaders.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-gaming PRIVATE Qt6::Test Qt6::Gui Qt6::Network)
   add_test(NAME gaming COMMAND test-gaming)
   qt_add_executable(test-defaults tests/defaults.cpp src/defaults.cpp src/defaults.h src/desktop.h src/configtext.cpp src/configtext.h)
