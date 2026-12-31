@@ -1167,6 +1167,7 @@ QtObject {
         "looksCompositor": ["Made with %1: what %2 does not have is left out.", "Fait avec %1 : ce que %2 n'a pas est laissé de côté."],
         "looksIcons": ["The %1 folders are not on your PC: yours stay.", "Les dossiers %1 ne sont pas sur ton PC : les tiens restent."],
         "looksPointer": ["The %1 cursor is not on your PC: yours stays.", "Le curseur %1 n'est pas sur ton PC : le tien reste."],
+        "looksDesk": ["Spaces, animations and cursor", "Espaces, animations et curseur"],
         "looksMissed": ["Almost everything is there", "Presque tout y est"],
         "looksMissed-wallpaper": ["The wallpaper could not be used.", "Le fond d'écran n'a pas pu être pris."],
         "looksMissed-colors": ["The colors are not exactly the same.", "Les couleurs ne sont pas exactement les mêmes."],

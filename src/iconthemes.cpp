@@ -261,12 +261,13 @@ QString IconThemes::use(const QString &shell, const QString &id, bool dark)
 
 void IconThemes::choose(const QString &id, bool dark)
 {
-    if (m_busy || version(folders(), id, dark).isEmpty())
+    const bool own = m_shell == "dms"_L1 && ofDms(id);
+    if (m_busy || (!own && version(folders(), id, dark).isEmpty()))
         return;
     m_wish.clear();
-    run([id, dark, shell = m_shell] { return use(shell, id, dark); }, [this, id, dark] {
+    run([id, dark, shell = m_shell] { return use(shell, id, dark); }, [this, id, dark, own] {
         m_current = id;
-        m_plain = !FolderPaint::known(version(folders(), id, dark));
+        m_plain = !own && !FolderPaint::known(version(folders(), id, dark));
     });
 }
 

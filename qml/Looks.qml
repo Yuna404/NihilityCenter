@@ -61,6 +61,7 @@ TunePage {
     actions: PushButton { kind: "soft"; enabled: root.idle; text: Tr.t(looks.busy === "import" ? "looksOpening" : "looksOpen"); onClicked: picker.ask("") }
 
     Note { visible: looks.problem !== ""; text: looks.problem ? Tr.t("looksProblem-" + looks.problem) : "" }
+    Note { visible: compositor.problem !== ""; title: Tr.t("looksDesk"); text: compositor.problem ? Tr.t("cmpProblem-" + compositor.problem).arg(compositor.name) : "" }
     Note { visible: looks.sent !== ""; good: true; title: Tr.t("looksSent"); text: looks.sent }
     Note { visible: looks.missed.length > 0; title: Tr.t("looksMissed"); text: [...new Set(looks.missed.map(part => ["wallpaper", "colors", "icons"].includes(part) ? part : part === "cursorTheme" ? "pointer" : "settings"))].map(part => Tr.t("looksMissed-" + part)).join("\n") }
     Note {

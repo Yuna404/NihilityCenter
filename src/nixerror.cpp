@@ -8,8 +8,8 @@ namespace {
 
 using Regex = QRegularExpression;
 
-// "firefox> cc: error: ..." is what a package says while it is built.
-const Regex builder(u"^[^\\s>]+> "_s);
+// "firefox> cc: error: ..." is what a package says while it is built, "       > cc: error: ..." when Nix repeats the end of it.
+const Regex builder(u"^\\s*[^\\s>]*> "_s);
 
 // The lines of Nix itself. A warning is not the reason: Nix tried again, or went on.
 QString ownLines(const QString &log)
@@ -129,21 +129,28 @@ QString NixError::excerpt(const QString &log)
 
 QString NixError::clean(const QString &text, const QStringList &names)
 {
+    static const QString secretWord = u"(?:passw(?:or)?d|passphrase|token|secret|api[_-]?key|private[_-]?key|shared[_-]?key|psk)"_s;
     static const std::pair<Regex, QString> rules[] {
         { Regex(u"-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)"_s), u"[secret]"_s },
         { Regex(u"(://)[^/\\s@]+@"_s), u"\\1[secret]@"_s },
         { Regex(u"([?&][\\w-]*(?:token|key|sig|signature|secret|password|auth)[\\w-]*=)[^&\\s'\"]+"_s, Regex::CaseInsensitiveOption), u"\\1[secret]"_s },
         { Regex(u"\\b(gh[a-z]_|github_pat_|glpat-|sk-|xox[a-z]-|AKIA|eyJ)[\\w.-]{12,}"_s), u"[secret]"_s },
         { Regex(u"\\b(bearer|basic)\\s+[\\w.+/=-]{8,}"_s, Regex::CaseInsensitiveOption), u"\\1 [secret]"_s },
-        // password = "..."; api_key: ...
-        { Regex(u"([\\w.-]*(?:passw(?:or)?d|passphrase|token|secret|api[_-]?key|private[_-]?key|psk)[\\w.-]*[\"']?\\s*[=:]\\s*)(?!\\[secret\\])(\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s;]+)"_s, Regex::CaseInsensitiveOption), u"\\1[secret]"_s },
+        // password = lib.mkForce "..."; api_key: ... All that follows on the line goes, then the lines of the same value that Nix shows ("  12|   ...").
+        { Regex(u"(?<![?&\\w.-])([\\w.'-]*"_s + secretWord + u"[\\w.'-]*[\"']?\\s*[=:](?!=)[ \\t]*)(?:(?:(?!'')[^\\n])*''(?:(?!'')[^\\n])*(?:\\n\\s*\\d*\\|(?:(?!'')[^\\n])*)*|[^\\n;]*(?:\\n\\s*\\d*\\|[^\\n;]*)*)[^\\n]*"_s, Regex::CaseInsensitiveOption), u"\\1[secret]"_s },
         { Regex(u"[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)*\\.[a-z]{2,}\\b"_s, Regex::CaseInsensitiveOption), u"[mail]"_s },
         { Regex(u"/home/[^/\\s'\":»]+"_s), u"~"_s },
         // An address of the network, or of a card. Not the version of a package: "chromium-1.2.3.4".
         { Regex(u"(?<![\\w.-])(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?![\\w.-]*\\w)"_s), u"[address]"_s },
         { Regex(u"(?<![\\w:])(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{1,4}(?![\\w:])"_s, Regex::CaseInsensitiveOption), u"[address]"_s },
+        { Regex(u"(?<![\\w:.])(?=[0-9a-f:]*\\d)[0-9a-f]{0,4}(?::[0-9a-f]{1,4}){0,6}::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![\\w:])"_s, Regex::CaseInsensitiveOption), u"[address]"_s },
     };
     QString result = text;
+    // An error about the option of a password shows the values it got.
+    static const Regex secretOption(u"option [`'][^'\\n]*"_s + secretWord, Regex::CaseInsensitiveOption);
+    static const Regex values(u"(- In [`'][^'\\n]*')[^\\n]*(?:\\n(?!\\s*- In )[^\\n]*\\S[^\\n]*)*"_s);
+    if (result.contains(secretOption))
+        result.replace(values, u"\\1: [secret]"_s);
     for (const auto &[pattern, other] : rules)
         result.replace(pattern, other);
     // These names are also words of NixOS: hiding them would hide the error.

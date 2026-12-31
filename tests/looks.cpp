@@ -67,6 +67,33 @@ private slots:
         QCOMPARE(QDir(Looks::folder()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 2);
     }
 
+    // A DMS that answers like the real one: its dump leaves out what still has the value it comes with.
+    void comesBackWithDms()
+    {
+        const QString bin = m_home.filePath(u"bin"_s);
+        const QString state = m_home.filePath(u"dms"_s);
+        QVERIFY(QDir().mkpath(bin) && QDir().mkpath(state));
+        QVERIFY(QFile::copy(QFINDTESTDATA("fake-dms.sh"), bin + u"/dms"_s));
+        QVERIFY(QFile::setPermissions(bin + u"/dms"_s, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("FAKE_DMS", state.toUtf8());
+        qputenv("PATH", bin.toUtf8() + ':' + qgetenv("PATH"));
+
+        QString id;
+        QCOMPARE(Looks::unpack(text({ { u"format"_s, 1 }, { u"name"_s, u"ami"_s }, { u"shell"_s, u"dms"_s }, { u"colors"_s, QJsonObject { { u"source"_s, u"builtin"_s }, { u"name"_s, u"green"_s }, { u"tuning"_s, QJsonObject { { u"matugenScheme"_s, u"scheme-rainbow"_s } } } } } }), &id), QString());
+        Looks looks(u"dms"_s, { u"Niri"_s, [] { return QVariantMap(); }, [](const QVariantMap &, bool) { return QStringList(); } });
+        const auto value = [&](const QString &key) { return ConfigText::readText(state + u"/set."_s + key).trimmed(); };
+        looks.apply(id);
+        QTRY_COMPARE_WITH_TIMEOUT(looks.busy(), QString(), 20000);
+        QCOMPARE(value(u"currentThemeName"_s), u"green"_s);
+        QCOMPARE(value(u"matugenScheme"_s), u"scheme-rainbow"_s);
+        looks.goBack();
+        QTRY_COMPARE_WITH_TIMEOUT(looks.busy(), QString(), 20000);
+        QCOMPARE(value(u"currentThemeName"_s), u"purple"_s);
+        QCOMPARE(value(u"matugenScheme"_s), u"scheme-tonal-spot"_s);
+        QCOMPARE(value(u"iconThemeDark"_s), u"System Default"_s);
+        QCOMPARE(looks.missed(), QStringList());
+    }
+
     void names()
     {
         QCOMPARE(Looks::fileName(u"Nuit / d'été"_s), u"Nuit  dété.nihility-look"_s);

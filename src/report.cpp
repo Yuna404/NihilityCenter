@@ -116,12 +116,12 @@ QString Report::text(const QString &shown) const
           << u"/nix: "_s + space(u"/nix"_s);
     if (QFileInfo::exists(u"/boot"_s))
         lines << u"/boot: "_s + space(u"/boot"_s);
-    if (const QString log = NixError::excerpt(said()); !log.isEmpty())
-        lines << QString() << u"```"_s << log << u"```"_s;
-
     QStringList names { qEnvironmentVariable("USER"), QSysInfo::machineHostName(), m_store->host() };
     if (const passwd *person = ::getpwuid(::getuid()))
         names << QString::fromLocal8Bit(person->pw_name) << QString::fromLocal8Bit(person->pw_gecos).section(u',', 0, 0).split(u' ');
+    // Cleaned before it is cut: half a key does not look like a key anymore.
+    if (const QString log = NixError::excerpt(NixError::clean(said(), names)); !log.isEmpty())
+        lines << QString() << u"```"_s << log << u"```"_s;
     return NixError::clean(lines.join(u'\n'), names) + u'\n';
 }
 
