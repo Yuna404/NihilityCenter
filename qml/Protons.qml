@@ -18,6 +18,8 @@ TunePage {
 
     Note { visible: !protons.steam; title: Tr.t("prNoSteam"); text: Tr.t("prNoSteamText") }
 
+    Note { visible: protons.steam && protons.twintail; good: true; text: Tr.t("prTwintail") }
+
     // The model is only the numbers, so an opened card stays open when the list changes.
     Repeater { model: root.places.first.length; ProtonCard { required property int index; first: true; family: protons.families[root.places.first[index]]; onRemoveAsked: folder => sheet.ask(folder) } }
     Repeater { model: root.places.good.length; ProtonCard { required property int index; family: protons.families[root.places.good[index]]; onRemoveAsked: folder => sheet.ask(folder) } }

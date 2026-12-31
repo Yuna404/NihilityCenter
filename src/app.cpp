@@ -97,7 +97,7 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
         if (m_engine || (state != "done"_L1 && state != "failed"_L1))
             return;
         if (state == "done"_L1)
-            m_tray.showMessage(m_self.name, text("Your Proton is installed. Restart Steam to see it.", "Ton Proton est installé. Redémarre Steam pour le voir."));
+            m_tray.showMessage(m_self.name, m_protons.renewing() ? text("Your Proton is up to date.", "Ton Proton est à jour.") : text("Your Proton is installed. Restart Steam to see it.", "Ton Proton est installé. Redémarre Steam pour le voir."));
         else
             m_tray.showMessage(m_self.name, text("The Proton could not be installed.", "Le Proton n'a pas pu être installé."), QSystemTrayIcon::Warning);
         QTimer::singleShot(15000, this, &Application::restart);

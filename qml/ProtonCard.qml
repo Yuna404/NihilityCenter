@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// One Proton: its newest version to install at once, and all the others behind "Versions".
+// One Proton: the button takes the latest version and keeps it so. All the others are behind "Versions".
 Rectangle {
     id: card
 
@@ -19,16 +19,19 @@ Rectangle {
     readonly property var builds: ["standard", "v2", "v3", "v4", "wow64"].filter(kind => (kind[0] !== "v" || kind === "v2" || kind === "v3" && protons.recent) && inChannel.some(version => file(version, kind)))
     readonly property var inChannel: versions.filter(version => version.preview === (channel === "nightly"))
     readonly property var shown: inChannel.filter(version => file(version, build))
-    // The version of the big button: always a finished one, in the usual build.
-    readonly property var newest: versions.find(version => !version.preview && !version.warned && file(version, "standard")) ?? versions.find(version => !version.preview && !version.warned) ?? null
-    readonly property var newestFile: newest ? file(newest, "standard") ?? newest.builds[0] : null
-    readonly property bool here: newest !== null && newest.builds.some(one => one.folder)
-    readonly property bool older: !here && (versions.some(version => version.builds.some(one => one.folder)) || (family.own ?? []).length > 0)
+    // The version of the big button, in the channel and the build that are chosen.
+    readonly property var newest: shown.find(version => !version.warned) ?? null
+    readonly property var followed: (family.follows ?? []).find(one => one.channel === channel && one.build === build) ?? null
+    readonly property bool here: followed ? !followed.late : newest !== null && !!file(newest, build)?.folder
+    readonly property string kindName: (channel === "nightly" ? "  ·  " + Tr.t("prChannel-nightly") : "") + (build !== "standard" ? "  ·  " + Tr.t("prBuild-" + build) : "")
+    readonly property bool older: !here && (followed !== null || versions.some(version => version.builds.some(one => one.folder)) || (family.own ?? []).length > 0)
     readonly property bool mine: protons.owner === family.id && protons.state !== "idle"
     readonly property bool working: ["downloading", "unpacking"].includes(protons.state)
     readonly property real mark: first ? 84 : plain ? 0 : 60
 
     function file(version, kind) { return version.builds.find(one => one.build === kind); }
+    // The card opens on the one that is already followed.
+    Component.onCompleted: if (family.follows?.length > 0) { channel = family.follows[0].channel; build = family.follows[0].build; }
     onBuildsChanged: if (builds.length > 0 && !builds.includes(build)) build = builds[0]
 
     width: parent?.width ?? 0
@@ -64,7 +67,7 @@ Rectangle {
                     visible: text !== ""
                     width: parent.width
                     topPadding: 1
-                    text: card.family.state === "loading" && !card.newest ? Tr.t("prLoading") : !card.newest ? "" : Tr.t(card.here ? "prHere" : card.older ? "prNewer" : "prNewest").arg(card.newest.name)
+                    text: card.family.state === "loading" && !card.newest ? Tr.t("prLoading") : !card.newest ? card.followed ? Tr.t("prInstalled") + " : " + card.followed.version + card.kindName : "" : Tr.t(card.here ? card.followed ? "prFollowed" : "prHere" : card.older ? "prNewer" : "prNewest").arg(card.newest.name) + card.kindName
                     color: card.here || card.older ? theme.colors.accent : theme.quiet
                     font.pixelSize: 12
                     font.weight: card.here || card.older ? Font.DemiBold : Font.Normal
@@ -76,12 +79,12 @@ Rectangle {
                 y: head.narrow ? words.height + 12 : (parent.height - height) / 2
                 spacing: 10
                 PushButton {
-                    visible: card.newest !== null && !card.here
+                    visible: card.newest !== null && !(card.here && card.followed)
                     enabled: protons.steam && !card.working
                     kind: card.plain ? "soft" : "primary"
-                    text: Tr.t("prInstall")
+                    text: Tr.t(card.followed ? "prRenew" : card.here || card.older ? "prFollow" : "prInstall")
                     Accessible.name: text + " " + Tr.t("pr-" + card.family.id)
-                    onClicked: protons.install(card.family.id, card.newestFile.file)
+                    onClicked: protons.follow(card.family.id, card.channel, card.build)
                 }
                 PushButton {
                     id: toggle
@@ -108,7 +111,7 @@ Rectangle {
                 visible: card.working
                 width: parent.width
                 height: 38
-                Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - stop.width - 14; elide: Text.ElideRight; text: protons.state === "unpacking" ? Tr.t("prUnpacking") : Tr.t("prDownloading").arg(Math.floor(protons.progress * 100)); color: theme.colors.text; font.pixelSize: 13 }
+                Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - stop.width - 14; elide: Text.ElideRight; text: protons.state === "unpacking" ? Tr.t("prUnpacking") : Tr.t(protons.renewing ? "prRenewing" : "prDownloading").arg(Math.floor(protons.progress * 100)); color: theme.colors.text; font.pixelSize: 13 }
                 Mini { id: stop; anchors { right: parent.right; verticalCenter: parent.verticalCenter } kind: "soft"; text: Tr.t("cancel"); onClicked: protons.cancel() }
             }
             Rectangle {
@@ -119,7 +122,7 @@ Rectangle {
                 color: theme.colors.surfaceAlt
                 Rectangle { width: parent.width * (protons.state === "unpacking" ? 1 : protons.progress); height: parent.height; radius: 3; color: theme.colors.accent }
             }
-            Note { visible: protons.state === "done"; good: true; title: Tr.t("prDone"); text: Tr.t("prDoneText"); Mini { kind: "soft"; text: Tr.t("prOk"); onClicked: protons.acknowledge() } }
+            Note { visible: protons.state === "done"; good: true; title: Tr.t(protons.renewing ? "prRenewed" : "prDone"); text: Tr.t(protons.renewing ? "prRenewedText" : "prDoneText"); Mini { kind: "soft"; text: Tr.t("prOk"); onClicked: protons.acknowledge() } }
             Note { visible: protons.state === "failed"; text: protons.problem ? Tr.t("prProblem-" + protons.problem) : ""; Mini { kind: "soft"; text: Tr.t("prOk"); onClicked: protons.acknowledge() } }
         }
 
@@ -145,6 +148,29 @@ Rectangle {
                 color: theme.quiet
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
+            }
+            // The one that stays on the latest version.
+            Rectangle {
+                visible: card.newest !== null || card.followed !== null
+                width: parent.width
+                height: Math.max(60, always.implicitHeight + 20)
+                radius: 12
+                color: theme.colors.accentSoft
+                Column {
+                    id: always
+                    anchors { left: parent.left; leftMargin: 14; right: alwaysButtons.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    spacing: 3
+                    Text { width: parent.width; text: Tr.t("prAlways") + (card.followed ? "  ·  " + card.followed.version : ""); color: theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Text { width: parent.width; text: Tr.t("prAlwaysText"); color: theme.colors.textMuted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                }
+                Row {
+                    id: alwaysButtons
+                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                    spacing: 10
+                    Badge { visible: card.followed !== null && !card.followed.late; anchors.verticalCenter: parent.verticalCenter; text: Tr.t("prInstalled") }
+                    Mini { visible: card.newest !== null && (card.followed === null || card.followed.late); enabled: protons.steam && !card.working; kind: "primary"; text: Tr.t(card.followed ? "prRenew" : "prInstall"); Accessible.name: text + " " + Tr.t("prAlways"); onClicked: protons.follow(card.family.id, card.channel, card.build) }
+                    Mini { visible: card.followed?.removable ?? false; enabled: !card.working; kind: "danger"; text: Tr.t("prRemove"); Accessible.name: text + " " + Tr.t("prAlways"); onClicked: card.removeAsked(card.followed.folder) }
+                }
             }
             Repeater {
                 model: card.more ? card.shown : card.shown.slice(0, 6)

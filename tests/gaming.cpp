@@ -166,6 +166,93 @@ private slots:
         QTRY_COMPARE(QDir(m_tools).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList());
     }
 
+    // The latest version keeps its folder and its name, and waits while a game uses it.
+    void follows()
+    {
+        const QTemporaryDir work;
+        Server server;
+        const QString base = server.address(u"/files/"_s);
+        QJsonArray releases;
+        const auto publish = [&](const QString &version, bool warned = false) {
+            QJsonArray assets;
+            for (const QString &kind : { u"x86_64"_s, u"x86_64_v3"_s }) {
+                const QString name = u"proton-two-%1-%2"_s.arg(version, kind);
+                write(work.filePath(name + u"/proton"_s), version.toUtf8());
+                write(work.filePath(name + u"/compatibilitytool.vdf"_s), "\"compatibilitytools\"\n{\n  \"compat_tools\"\n  {\n    \"" + name.toUtf8() + "\"\n    {\n      \"display_name\" \"Old\"\n    }\n  }\n}\n");
+                QCOMPARE(QProcess::execute(u"tar"_s, { u"-cJf"_s, work.filePath(name + u".tar.xz"_s), u"-C"_s, work.path(), name }), 0);
+                QFile archive(work.filePath(name + u".tar.xz"_s));
+                QVERIFY(archive.open(QIODevice::ReadOnly));
+                const QByteArray data = archive.readAll();
+                server.files[u"/files/"_s + name + u".tar.xz"_s] = data;
+                assets << asset(base, name + u".tar.xz"_s, data.size());
+            }
+            releases << QJsonObject { { u"tag_name"_s, version }, { u"name"_s, warned ? u"broken"_s : version }, { u"published_at"_s, u"2026-01-0%1T00:00:00Z"_s.arg(version) }, { u"assets"_s, assets } };
+            server.files[u"/list"_s] = QJsonDocument(releases).toJson();
+            QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + u"/nihility-center/protons/two.json"_s);
+        };
+        write(work.filePath(u"list.json"_s), QJsonDocument(QJsonArray { QJsonObject { { u"id"_s, u"two"_s }, { u"name"_s, u"Two"_s }, { u"place"_s, u"first"_s }, { u"releases"_s, server.address(u"/list"_s) }, { u"downloads"_s, base }, { u"folder"_s, u"^proton-two-"_s } } }).toJson());
+        const QString folder = m_tools + u"/proton-two-latest-v3"_s;
+        const auto text = [&](const QString &name) {
+            QFile file(folder + u'/' + name);
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+
+        const QString runners = m_home.filePath(u".local/share/twintaillauncher/compatibility/runners"_s);
+        write(runners + u"/proton-two-1-x86_64/mine"_s, "");
+        QVERIFY(QFile::link(m_tools + u"/gone"_s, runners + u"/gone"_s));
+        publish(u"1"_s);
+        Protons protons(nullptr, work.filePath(u"list.json"_s));
+        const auto family = [&] { return protons.families()[0].toMap(); };
+        protons.load({ u"first"_s });
+        QTRY_COMPARE(family()[u"state"_s].toString(), u"ready"_s);
+        protons.follow(u"two"_s, u"stable"_s, u"v3"_s);
+        QTRY_COMPARE(protons.state(), u"done"_s);
+        QVERIFY(!protons.renewing());
+        QCOMPARE(text(u"proton"_s), "1");
+        QVERIFY(text(u"compatibilitytool.vdf"_s).contains("\"proton-two-latest-v3\""));
+        QVERIFY(text(u"compatibilitytool.vdf"_s).contains("\"display_name\" \"Two Latest v3\""));
+        QCOMPARE(family()[u"follows"_s].toList().size(), 1);
+        QCOMPARE(family()[u"own"_s].toList().size(), 0);
+
+        // A fixed version stays where it is.
+        protons.install(u"two"_s, u"proton-two-1-x86_64.tar.xz"_s);
+        QTRY_COMPARE(protons.state(), u"done"_s);
+
+        // The next start of the application, while a game runs, then without it.
+        publish(u"2"_s);
+        publish(u"3"_s, true);
+        QProcess game;
+        game.start(u"sh"_s, { u"-c"_s, u"read x"_s, folder + u"/proton"_s });
+        QVERIFY(game.waitForStarted());
+        Protons again(nullptr, work.filePath(u"list.json"_s));
+        again.refresh();
+        QTRY_COMPARE(again.families()[0].toMap()[u"state"_s].toString(), u"ready"_s);
+        QTest::qWait(50);
+        QCOMPARE(again.state(), u"idle"_s);
+        QVERIFY(again.families()[0].toMap()[u"follows"_s].toList()[0].toMap()[u"late"_s].toBool());
+        game.closeWriteChannel();
+        QVERIFY(game.waitForFinished());
+        again.refresh();
+        QTRY_COMPARE(again.state(), u"done"_s);
+        QVERIFY(again.renewing());
+        QCOMPARE(text(u"proton"_s), "2");
+        const QVariantMap followed = again.families()[0].toMap()[u"follows"_s].toList()[0].toMap();
+        QCOMPARE(followed[u"version"_s].toString(), u"2"_s);
+        QVERIFY(!followed[u"late"_s].toBool());
+        QVERIFY(QFileInfo::exists(m_tools + u"/proton-two-1-x86_64/proton"_s));
+        QCOMPARE(QDir(m_tools).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).size(), 2);
+
+        // TwintailLauncher has it too, but keeps its own files.
+        QFile shared(runners + u"/proton-two-latest-v3/proton"_s);
+        QVERIFY(shared.open(QIODevice::ReadOnly));
+        QCOMPARE(shared.readAll(), "2");
+        QVERIFY(!QFileInfo(runners + u"/gone"_s).isSymLink());
+        again.remove(u"proton-two-latest-v3"_s);
+        again.remove(u"proton-two-1-x86_64"_s);
+        QCOMPARE(QDir(runners).entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot), QStringList { u"proton-two-1-x86_64"_s });
+        QVERIFY(QFileInfo::exists(runners + u"/proton-two-1-x86_64/mine"_s));
+    }
+
     void settings()
     {
         const QString text = u"# ---- Global ---- #\n[global]\n# Upscalers\nPROTON_UPSCALER_UPGRADE = 1\n\n[steam:1]\nPROTON_HUD = 3\n"_s;

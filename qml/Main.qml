@@ -41,6 +41,8 @@ ApplicationWindow {
     color: "transparent"
     onClosing: close => { close.accepted = false; app.closeWindow(); }
     Component.onCompleted: if (inStore) appimages.restoreAll()
+    // Also when the window comes back from the tray.
+    onVisibleChanged: if (visible && inGaming) protons.refresh()
     Connections { target: app; function onPageAsked(page) { if (window.has(page) && !window.held) window.go(page); } }
 
     // The second argument only makes the answer follow the changes of the list.

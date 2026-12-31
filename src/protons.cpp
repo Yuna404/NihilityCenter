@@ -78,6 +78,19 @@ bool removable(const QString &name)
     return !name.isEmpty() && !name.contains(u'/') && !name.startsWith(u'.') && !folder.isSymLink() && folder.isDir() && folder.isWritable() && QFileInfo::exists(folder.filePath() + u'/' + toolFile);
 }
 
+// The name that a Proton gives itself in its toolFile.
+const QRegularExpression &toolName()
+{
+    static const QRegularExpression name(u"\"compat_tools\"\\s*\\{\\s*(?://[^\\n]*\\n\\s*)*\"([^\"]+)\""_s);
+    return name;
+}
+
+// In the folder of Steam, for a Proton that stays on the latest version.
+QString followedFolder(const QString &id, const QString &channel, const QString &build)
+{
+    return u"proton-"_s + id + u"-latest"_s + (channel == "nightly"_L1 ? u"-nightly"_s : QString()) + (build == "standard"_L1 ? QString() : u'-' + build);
+}
+
 } // namespace
 
 Protons::Protons(QObject *parent, const QString &list)
@@ -86,7 +99,7 @@ Protons::Protons(QObject *parent, const QString &list)
 {
     const QJsonArray families = QJsonDocument::fromJson(content(list.isEmpty() ? qEnvironmentVariable("NIHILITY_CENTER_PROTONS", u":/qt/qml/NihilityCenter/data/protons.json"_s) : list)).array();
     for (const QJsonValue &one : families)
-        m_families << Family { one["id"_L1].toString(), one["place"_L1].toString(), one["page"_L1].toString(), QUrl(one["releases"_L1].toString()), one["downloads"_L1].toString(),
+        m_families << Family { one["id"_L1].toString(), one["name"_L1].toString(), one["place"_L1].toString(), one["page"_L1].toString(), QUrl(one["releases"_L1].toString()), one["downloads"_L1].toString(),
             QRegularExpression(one["strip"_L1].toString()), QRegularExpression(one["folder"_L1].toString(), QRegularExpression::CaseInsensitiveOption), {}, {} };
     m_network.setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
 }
@@ -115,6 +128,28 @@ QString Protons::toolsFolder()
     return steam.isEmpty() ? QString() : steam + u"/compatibilitytools.d"_s;
 }
 
+QString Protons::twintailFolder()
+{
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/twintaillauncher/compatibility/runners"_s;
+    return QFileInfo(folder).isDir() ? folder : QString();
+}
+
+// Links in the folder of TwintailLauncher to the Protons that this application installed: nothing is there twice.
+// What it downloaded itself is never touched.
+void Protons::share()
+{
+    const QString runners = twintailFolder();
+    const QString tools = toolsFolder();
+    if (runners.isEmpty() || tools.isEmpty())
+        return;
+    for (const QFileInfo &one : QDir(runners).entryInfoList(QDir::Dirs | QDir::Files | QDir::System | QDir::NoDotAndDotDot))
+        if (one.isSymLink() && !one.exists() && one.symLinkTarget().startsWith(tools + u'/'))
+            QFile::remove(one.filePath());
+    for (const QString &name : QDir(tools).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks))
+        if (QFileInfo::exists(tools + u'/' + name + u'/' + markFile))
+            QFile::link(tools + u'/' + name, runners + u'/' + name); // refuses when the name is taken
+}
+
 QVariantList Protons::own(const Family &family) const
 {
     QVariantList list;
@@ -127,9 +162,30 @@ QVariantList Protons::own(const Family &family) const
             continue;
         const QJsonObject mark = QJsonDocument::fromJson(content(folder + u'/' + markFile)).object();
         const QString from = mark["family"_L1].toString();
+        if (from == family.id && name == followedFolder(from, mark["channel"_L1].toString(), mark["build"_L1].toString()))
+            continue; // in follows()
         if (from.isEmpty() ? !family.folder.match(name).hasMatch() : from != family.id)
             continue;
         list << QVariantMap { { u"folder"_s, name }, { u"file"_s, mark["file"_L1].toString() }, { u"removable"_s, removable(name) } };
+    }
+    return list;
+}
+
+QVariantList Protons::follows(const Family &family) const
+{
+    QVariantList list;
+    const QString tools = toolsFolder();
+    if (tools.isEmpty())
+        return list;
+    for (const QString &name : QDir(tools).entryList({ followedFolder(family.id, {}, u"standard"_s) + u'*' }, QDir::Dirs | QDir::NoSymLinks, QDir::Name)) {
+        const QJsonObject mark = QJsonDocument::fromJson(content(tools + u'/' + name + u'/' + markFile)).object();
+        const QString channel = mark["channel"_L1].toString();
+        const QString build = mark["build"_L1].toString();
+        if (mark["family"_L1].toString() != family.id || name != followedFolder(family.id, channel, build))
+            continue;
+        const QVariantMap newest = latest(family, channel, build);
+        list << QVariantMap { { u"folder"_s, name }, { u"channel"_s, channel }, { u"build"_s, build }, { u"version"_s, mark["version"_L1].toString() }, { u"removable"_s, removable(name) },
+            { u"late"_s, !newest.isEmpty() && newest[u"file"_s] != mark["file"_L1].toString() } };
     }
     return list;
 }
@@ -167,7 +223,7 @@ QVariantList Protons::families() const
             version = map;
         }
         // "own": the ones that are not in the list anymore, or that another application installed.
-        list << QVariantMap { { u"id"_s, family.id }, { u"place"_s, family.place }, { u"page"_s, family.page }, { u"state"_s, family.state }, { u"versions"_s, versions }, { u"own"_s, mine } };
+        list << QVariantMap { { u"id"_s, family.id }, { u"place"_s, family.place }, { u"page"_s, family.page }, { u"state"_s, family.state }, { u"versions"_s, versions }, { u"follows"_s, follows(family) }, { u"own"_s, mine } };
     }
     return list;
 }
@@ -220,20 +276,36 @@ QVariantList Protons::read(const Family &family, const QByteArray &answer)
     return versions;
 }
 
+QVariantMap Protons::latest(const Family &family, const QString &channel, const QString &build)
+{
+    for (const QVariant &one : family.versions) {
+        const QVariantMap version = one.toMap();
+        if (version[u"preview"_s].toBool() != (channel == "nightly"_L1) || version[u"warned"_s].toBool())
+            continue;
+        for (const QVariant &file : version[u"builds"_s].toList())
+            if (QVariantMap found = file.toMap(); found[u"build"_s] == build) {
+                found[u"version"_s] = version[u"name"_s];
+                return found;
+            }
+    }
+    return {};
+}
+
 void Protons::load(const QStringList &places, bool again)
 {
     for (Family &family : m_families)
         if (places.contains(family.place) && family.state != "loading"_L1 && (again || family.state != "ready"_L1))
             fetch(&family);
     emit changed();
+    renew();
 }
 
-void Protons::fetch(Family *family)
+void Protons::fetch(Family *family, int seconds)
 {
     // GitHub answers 60 times an hour without an account.
     const QString cache = cacheFile(family->id);
     const QFileInfo kept(cache);
-    if (kept.exists() && kept.lastModified().secsTo(QDateTime::currentDateTime()) < 3600) {
+    if (kept.exists() && kept.lastModified().secsTo(QDateTime::currentDateTime()) < seconds) {
         family->versions = read(*family, content(cache));
         if (!family->versions.isEmpty()) {
             family->state = u"ready"_s;
@@ -260,7 +332,84 @@ void Protons::fetch(Family *family)
         family.versions = versions.isEmpty() ? read(family, content(cache)) : versions;
         family.state = versions.isEmpty() ? u"offline"_s : u"ready"_s;
         emit changed();
+        renew();
     });
+}
+
+// ---- Always the Latest ---- //
+
+void Protons::follow(const QString &id, const QString &channel, const QString &build)
+{
+    const auto family = std::ranges::find(m_families, id, &Family::id);
+    if (busy() || family == m_families.end())
+        return;
+    const QVariantMap wanted = latest(*family, channel, build);
+    if (!wanted.isEmpty())
+        start(id, wanted, { { u"channel"_s, channel }, { u"build"_s, build }, { u"folder"_s, followedFolder(id, channel, build) }, { u"version"_s, wanted[u"version"_s] } });
+}
+
+void Protons::refresh()
+{
+    m_checking = true;
+    share();
+    m_tried.clear();
+    for (Family &family : m_families)
+        if (family.state != "loading"_L1 && !follows(family).isEmpty())
+            fetch(&family, 300);
+    emit changed();
+    renew();
+}
+
+// One after the other.
+void Protons::renew()
+{
+    if (!m_checking || busy())
+        return;
+    for (const Family &family : std::as_const(m_families)) {
+        if (family.state != "ready"_L1)
+            continue;
+        for (const QVariant &one : follows(family)) {
+            const QVariantMap followed = one.toMap();
+            const QString folder = followed[u"folder"_s].toString();
+            if (!followed[u"late"_s].toBool() || m_tried.contains(folder) || used(folder))
+                continue;
+            m_tried << folder;
+            follow(family.id, followed[u"channel"_s].toString(), followed[u"build"_s].toString());
+            return;
+        }
+    }
+}
+
+// A game started with this Proton has a path in its folder among the words of one of its processes, or runs its Wine.
+// Only the name of the folder: TwintailLauncher has it under another path.
+bool Protons::used(const QString &folder)
+{
+    const QByteArray path = QFile::encodeName(u'/' + folder + u'/');
+    for (const QString &process : QDir(u"/proc"_s).entryList({ u"[0-9]*"_s }, QDir::Dirs))
+        if (QFile::encodeName(QFile::symLinkTarget(u"/proc/"_s + process + u"/exe"_s)).contains(path)
+            || std::ranges::any_of(content(u"/proc/"_s + process + u"/cmdline"_s).split('\0'), [&](const QByteArray &word) { return word.startsWith('/') && word.contains(path); }))
+            return true;
+    return false;
+}
+
+// The name that Steam keeps for each game, and the one that it shows.
+bool Protons::settle(const QString &folder) const
+{
+    const auto family = std::ranges::find(m_families, m_owner, &Family::id);
+    const QString channel = m_followed[u"channel"_s].toString();
+    const QString build = m_followed[u"build"_s].toString();
+    const QString shown = family->name + u" Latest"_s + (channel == "nightly"_L1 ? u" Nightly"_s : QString()) + (build == "standard"_L1 ? QString() : u' ' + build);
+    const QString path = folder + u'/' + toolFile;
+    QString text = QString::fromUtf8(content(path));
+    const QRegularExpressionMatch name = toolName().match(text);
+    if (!name.hasMatch())
+        return false;
+    text.replace(name.capturedStart(1), name.capturedLength(1), m_followed[u"folder"_s].toString());
+    static const QRegularExpression display(u"(\"display_name\"\\s*\")[^\"]*\""_s);
+    text.replace(display, u"\\1"_s + shown + u'"');
+    QSaveFile file(path);
+    const QByteArray data = text.toUtf8();
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
 }
 
 // ---- Install ---- //
@@ -277,12 +426,17 @@ void Protons::install(const QString &id, const QString &name)
         for (const QVariant &one : version.toMap()[u"builds"_s].toList())
             if (one.toMap()[u"file"_s] == name)
                 wanted = one.toMap();
-    if (wanted.isEmpty())
-        return;
+    if (!wanted.isEmpty())
+        start(id, wanted, {});
+}
 
+void Protons::start(const QString &id, const QVariantMap &wanted, const QVariantMap &followed)
+{
     clean();
     m_owner = id;
-    m_file = name;
+    m_followed = followed;
+    m_renewing = !followed.isEmpty() && QFileInfo::exists(toolsFolder() + u'/' + followed[u"folder"_s].toString());
+    m_file = wanted[u"file"_s].toString();
     m_url = QUrl(wanted[u"url"_s].toString());
     m_size = wanted[u"size"_s].toLongLong();
     m_expected = wanted[u"digest"_s].toString().toLatin1().toLower();
@@ -420,15 +574,30 @@ void Protons::place()
 {
     const QDir files(m_work->filePath(u"files"_s));
     const QStringList found = files.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
-    const QString name = found.size() == 1 ? found.first() : QString();
+    QString name = found.size() == 1 ? found.first() : QString();
     const QString fresh = files.filePath(name);
     if (name.isEmpty() || name.startsWith(u'.') || !QFileInfo::exists(fresh + u'/' + toolFile) || !QFileInfo::exists(fresh + u"/proton"_s)) {
         setState(u"failed"_s, u"unpack"_s);
         return;
     }
+    QJsonObject marks { { u"family"_s, m_owner }, { u"file"_s, m_file } };
+    if (!m_followed.isEmpty()) {
+        if (!settle(fresh)) {
+            setState(u"failed"_s, u"unpack"_s);
+            return;
+        }
+        name = m_followed[u"folder"_s].toString();
+        for (const QString &key : { u"channel"_s, u"build"_s, u"version"_s })
+            marks[key] = m_followed[key].toString();
+        // A game can have started during the download.
+        if (used(name)) {
+            setState(u"failed"_s, u"used"_s);
+            return;
+        }
+    }
     QFile mark(fresh + u'/' + markFile);
     if (mark.open(QIODevice::WriteOnly))
-        mark.write(QJsonDocument(QJsonObject { { u"family"_s, m_owner }, { u"file"_s, m_file } }).toJson(QJsonDocument::Compact));
+        mark.write(QJsonDocument(marks).toJson(QJsonDocument::Compact));
     mark.close();
 
     // The same one again: the old folder only leaves once the new one is there.
@@ -445,6 +614,7 @@ void Protons::place()
         setState(u"failed"_s, u"write"_s);
         return;
     }
+    share();
     setState(u"done"_s);
     emit changed();
 }
@@ -469,6 +639,8 @@ void Protons::setState(const QString &state, const QString &problem)
     if (!busy())
         clean();
     emit stateChanged();
+    if (m_state != "idle"_L1 && !busy())
+        QMetaObject::invokeMethod(this, &Protons::renew, Qt::QueuedConnection);
 }
 
 void Protons::clean()
@@ -495,9 +667,8 @@ void Protons::clean()
 int Protons::users(const QString &folder) const
 {
     // Steam writes the name that the Proton gives itself, usually the one of its folder.
-    static const QRegularExpression title(u"\"compat_tools\"\\s*\\{\\s*(?://[^\\n]*\\n\\s*)*\"([^\"]+)\""_s);
     const QString text = QString::fromUtf8(content(toolsFolder() + u'/' + folder + u'/' + toolFile));
-    const QString inside = title.match(text).captured(1);
+    const QString inside = toolName().match(text).captured(1);
     const QString name = inside.isEmpty() ? folder : inside;
     const QString settings = QString::fromUtf8(content(steamFolder() + u"/config/config.vdf"_s));
     const qsizetype start = settings.indexOf("\"CompatToolMapping\""_L1);
@@ -520,6 +691,7 @@ void Protons::remove(const QString &folder)
     const QString hidden = toolsFolder() + u"/.nihility-new-"_s + folder;
     if (!QDir().rename(toolsFolder() + u'/' + folder, hidden))
         return;
+    share();
     QThreadPool::globalInstance()->start([hidden] { removeFolder(hidden); });
     emit changed();
 }

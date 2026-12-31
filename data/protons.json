@@ -1,41 +1,41 @@
 [
     {
-        "id": "wineland", "place": "first", "strip": "^wineland-",
+        "id": "wineland", "name": "Proton Wineland", "place": "first", "strip": "^wineland-",
         "releases": "https://api.github.com/repos/nanomatters/proton-salkim/releases?per_page=40",
         "downloads": "https://github.com/nanomatters/proton-salkim/releases/download/",
         "page": "https://github.com/nanomatters/proton-salkim",
         "folder": "^proton-wineland-"
     },
     {
-        "id": "cachyos", "place": "good", "strip": "^cachyos-|-slr$|-nightly$",
+        "id": "cachyos", "name": "Proton CachyOS", "place": "good", "strip": "^cachyos-|-slr$|-nightly$",
         "releases": "https://api.github.com/repos/CachyOS/proton-cachyos/releases?per_page=60",
         "downloads": "https://github.com/CachyOS/proton-cachyos/releases/download/",
         "page": "https://github.com/CachyOS/proton-cachyos",
         "folder": "^proton-cachyos-"
     },
     {
-        "id": "ge", "place": "good", "strip": "^GE-Proton",
+        "id": "ge", "name": "Proton GE", "place": "good", "strip": "^GE-Proton",
         "releases": "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases?per_page=40",
         "downloads": "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/",
         "page": "https://github.com/GloriousEggroll/proton-ge-custom",
         "folder": "^GE-Proton"
     },
     {
-        "id": "dw", "place": "other", "strip": "^dwproton-",
+        "id": "dw", "name": "DW-Proton", "place": "other", "strip": "^dwproton-",
         "releases": "https://dawn.wine/api/v1/repos/dawn-winery/dwproton/releases?limit=30",
         "downloads": "https://dawn.wine/dawn-winery/dwproton/releases/download/",
         "page": "https://dawn.wine/dawn-winery/dwproton",
         "folder": "^dwproton-"
     },
     {
-        "id": "em", "place": "other", "strip": "^EM-",
+        "id": "em", "name": "Proton-EM", "place": "other", "strip": "^EM-",
         "releases": "https://api.github.com/repos/Etaash-mathamsetty/Proton/releases?per_page=30",
         "downloads": "https://github.com/Etaash-mathamsetty/Proton/releases/download/",
         "page": "https://github.com/Etaash-mathamsetty/Proton",
         "folder": "^proton-EM-"
     },
     {
-        "id": "rtsp", "place": "other", "strip": "^proton-rtsp-",
+        "id": "rtsp", "name": "Proton RTSP", "place": "other", "strip": "^proton-rtsp-",
         "releases": "https://api.github.com/repos/SpookySkeletons/proton-rtsp/releases?per_page=30",
         "downloads": "https://github.com/SpookySkeletons/proton-rtsp/releases/download/",
         "page": "https://github.com/SpookySkeletons/proton-rtsp",
