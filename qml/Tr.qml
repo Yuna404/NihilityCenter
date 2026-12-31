@@ -438,7 +438,7 @@ QtObject {
         "versionsOldText": ["%1 kept, to go back. The old ones take space.", "%1 gardées, pour revenir en arrière. Les vieilles prennent de la place."],
         "versionsManage": ["Manage", "Gérer"],
         "announce": ["Tell me when an update is there", "Me prévenir des mises à jour"],
-        "keepMost": ["Keep at most", "Garder au maximum"],
+        "keepMost": ["Keep at most", "Garder max."],
         "keepAll": ["All", "Toutes"],
         "keepSure": ["Keep %1 versions at most?", "Garder %1 versions au maximum ?"],
         "keepSureAll": ["Keep all the versions?", "Garder toutes les versions ?"],
