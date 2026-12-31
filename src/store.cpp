@@ -233,7 +233,7 @@ bool Store::occupied()
 {
     if (m_lock.held())
         return false;
-    const bool taken = !m_lock.take();
+    const bool taken = (QFile::exists(journal()) && installing()) || !m_lock.take();
     m_lock.release();
     return taken;
 }
@@ -299,7 +299,7 @@ bool Store::repair()
             if (const QString written = item["written"_L1].toString(); !written.isEmpty() && written != QLatin1StringView(hashOf(saved.last().path)) && content(saved.last().path) != saved.last().content)
                 edited = true;
         }
-        if (m_setup.valid() && (setup || started || edited)) {
+        if (started || (m_setup.valid() && (setup || edited))) {
             // The new system was started just before the interruption: the files are right.
             QFile::remove(journal());
         } else if (setup || (m_setup.valid() && !saved.isEmpty() && (saved.first().path == m_setup.file || saved.first().path == lockFile() || saved.first().path == choicesFile()))) {
@@ -418,7 +418,7 @@ bool Store::setExtra(const QString &part, const QJsonArray &content)
 {
     if (!m_setup.valid() || busy())
         return false;
-    if (!m_lock.take())
+    if ((QFile::exists(journal()) && installing()) || !m_lock.take())
         return false;
     const auto done = qScopeGuard([this] { m_lock.release(); });
     QJsonObject list;

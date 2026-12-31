@@ -204,11 +204,13 @@ Leftovers::Names Leftovers::names(const QString &key, const QString &packageName
     for (const QString &other : m_store->managed() + m_store->flakes()) {
         if (other == key || m_store->status(other, {}) == "removing"_L1 || other.startsWith("flathub:"_L1))
             continue;
-        names.others.insert(simple(called(other)));
+        names.claimed.insert(simple(called(other)));
     }
+    names.others = names.claimed;
     for (const QString &other : m_store->systemPackages())
         if (const QString name = simple(other); !own.contains(name))
             names.others.insert(name);
+    names.leaving = leaving;
     names.staying = m_store->packages();
     names.staying.removeIf([&](const QString &path) { return leaving.contains(path); });
     // The same program twice, from nixpkgs and from a flake: one of them stays.
@@ -352,20 +354,36 @@ void Leftovers::searchAll(const QVariantList &applications)
     watcher->setFuture(QtConcurrent::run([wanted]() mutable {
         Results results;
         QHash<QString, QStringList> programs; // by package
+        QStringList leaving;
         for (auto &[key, names] : wanted) {
-            // "emacs-pgtk" also uses the folder of "emacs": what the packages that stay start counts, not only their names.
-            for (const QString &path : std::as_const(names.staying)) {
+            for (const QString &path : std::as_const(names.staying))
                 if (!programs.contains(path)) {
                     QStringList words = QDir(path + u"/bin"_s).entryList(QDir::Files | QDir::System);
                     const QDir menu(path + u"/share/applications"_s);
                     for (const QString &file : menu.entryList({ u"*.desktop"_s }, QDir::Files))
                         words << entryNames(menu.filePath(file), false);
+                    for (QString &word : words)
+                        word = simple(word);
+                    words.removeIf([](const QString &word) { return word.isEmpty() || wrapper(word); });
                     programs[path] = words;
                 }
-                for (const QString &word : std::as_const(programs[path]))
-                    if (const QString name = simple(word); !name.isEmpty() && !wrapper(name))
-                        names.others.insert(name);
+            // The package of a flake can have another name than the flake: it is the only one with this program.
+            if (key.startsWith("flake:"_L1) && names.leaving.isEmpty()) {
+                QStringList same = names.staying;
+                same.removeIf([&](const QString &path) {
+                    return names.claimed.contains(simple(Store::packageName(path))) || std::ranges::none_of(programs[path], [&](const QString &word) { return names.exact.contains(word); });
+                });
+                if (same.size() == 1)
+                    names.leaving = same;
             }
+            leaving += names.leaving;
+        }
+        for (auto &[key, names] : wanted) {
+            // "emacs-pgtk" also uses the folder of "emacs": what the packages that stay start counts, not only their names.
+            for (const QString &path : std::as_const(names.staying))
+                if (!leaving.contains(path))
+                    for (const QString &word : std::as_const(programs[path]))
+                        names.others.insert(word);
             for (const Found &found : find(names))
                 results.append({ key, found });
         }

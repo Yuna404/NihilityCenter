@@ -119,6 +119,9 @@ finish() {
     # Git refuses to leave out a folder that it already ignores.
     [ -z "$ours" ] || git -C "$config" check-ignore -q backups || paths+=(':!backups')
     git -C "$config" add -AN -- "${paths[@]}"
+    git -C "$staging" ls-files -ci --exclude-standard -z | while IFS= read -r -d '' name; do
+      git -C "$config" add -fN -- "$name"
+    done
   fi
   rm -rf "$staging"
 }
