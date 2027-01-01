@@ -536,8 +536,6 @@ void AppImages::place()
     }
     m_work->setAutoRemove(false);
     m_work.reset();
-    if (!running(home + u"/app"_s))
-        removeFolder(old);
 
     // ---- Menu ---- //
     static const QRegularExpression kept(u"^(Name|GenericName|Comment|Keywords)(\\[.*\\])?$|^(Categories|MimeType|StartupWMClass|StartupNotify|Terminal)$"_s);
@@ -556,10 +554,14 @@ void AppImages::place()
     QSaveFile menu(menuFile(id));
     if (!menu.open(QIODevice::WriteOnly) || menu.write((lines.join(u'\n') + u'\n').toUtf8()) < 0 || !menu.commit()) {
         removeFolder(home);
+        if (replaced)
+            QDir().rename(old, home);
         reload();
         fail(u"write"_s);
         return;
     }
+    if (replaced && !running(home + u"/app"_s))
+        removeFolder(old);
     QProcess::startDetached(u"update-desktop-database"_s, { u"-q"_s, menuFolder() });
 
     m_subject = name;
