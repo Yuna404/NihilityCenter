@@ -23,6 +23,7 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property bool active: root.current === index
+                Accessible.name: label.text
                 implicitWidth: label.implicitWidth + 28
                 implicitHeight: 34
                 onClicked: {

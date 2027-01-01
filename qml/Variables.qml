@@ -92,7 +92,7 @@ Item {
         }
         Note { visible: root.everywhere && (!gaming.writable || gaming.failed); text: Tr.t("gmLocked") }
         Note { visible: root.everywhere; text: Tr.t("gmEverywhereWarning") }
-        Field { id: search; width: parent.width; placeholderText: Tr.t("gvSearch"); Accessible.name: Tr.t("gvSearch") }
+        Field { id: search; finder: true; width: parent.width; placeholderText: Tr.t("gvSearch"); Accessible.name: Tr.t("gvSearch") }
         Repeater {
             model: gaming.groups
             TuneCard {

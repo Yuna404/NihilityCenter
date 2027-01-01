@@ -53,6 +53,22 @@ ApplicationWindow {
     onVisibleChanged: if (visible && inGaming) protons.refresh()
     Connections { target: app; function onPageAsked(page) { if (window.has(page) && !window.held) window.go(page); } }
 
+    // With the keyboard, the page follows what is chosen.
+    onActiveFocusItemChanged: {
+        const item = activeFocusItem;
+        if (item && [Qt.TabFocusReason, Qt.BacktabFocusReason].includes(item.focusReason))
+            Qt.callLater(reveal, item);
+    }
+    function reveal(item) {
+        for (let page = item?.parent ?? null; page; page = page.parent) {
+            if (!(page instanceof Flickable) || !page.interactive || page.contentHeight <= page.height)
+                continue;
+            const margin = Math.max(0, Math.min(24, (page.height - item.height) / 2));
+            const top = item.mapToItem(page, 0, 0).y;
+            const move = top < margin ? top - margin : Math.max(0, Math.min(top - margin, top + item.height + margin - page.height));
+            page.contentY = Math.max(page.originY, Math.min(page.originY + page.contentHeight - page.height, page.contentY + move));
+        }
+    }
     // The second argument only makes the answer follow the changes of the list.
     function statusOf(item, revision) {
         if (!item)
@@ -110,8 +126,17 @@ ApplicationWindow {
         page = name;
     }
 
+    // The next page of the menu, or the one before.
+    function turn(step) {
+        const pages = pagesHere.concat(systemPages).map(entry => entry[0]);
+        if (pages.length > 0)
+            go(pages[(Math.max(0, pages.indexOf(page)) + step + pages.length) % pages.length]);
+    }
+
     Shortcut { sequences: [StandardKey.Find]; enabled: window.inStore && !wizard.needed; onActivated: search.forceActiveFocus() }
-    Shortcut { sequence: "Escape"; enabled: store.state === "idle"; onActivated: window.opened ? window.opened = "" : search.clear() }
+    Shortcut { sequence: "Escape"; enabled: store.state === "idle" && (window.opened !== "" || search.text !== ""); onActivated: window.opened ? window.opened = "" : search.clear() }
+    Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: !wizard.needed && !window.held; onActivated: window.turn(1) }
+    Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !wizard.needed && !window.held; onActivated: window.turn(-1) }
     Shortcut { sequences: [StandardKey.Close]; onActivated: app.closeWindow() }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: app.quit() }
 
@@ -349,7 +374,7 @@ ApplicationWindow {
                 enabled: !window.held
                 leftPadding: 44
                 rightPadding: 40
-                focus: true
+                focus: window.inStore
                 placeholderText: Tr.t("search")
                 placeholderTextColor: theme.colors.textMuted
                 color: theme.colors.text

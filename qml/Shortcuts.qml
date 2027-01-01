@@ -85,7 +85,7 @@ TunePage {
         Flow { id: place; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: Math.round(parent.width * 0.52); layoutDirection: Qt.RightToLeft; spacing: 4 }
     }
 
-    Field { width: Math.min(420, parent.width); placeholderText: Tr.t("keySearch"); onTextChanged: root.query = text.trim().toLowerCase() }
+    Field { finder: true; width: Math.min(420, parent.width); placeholderText: Tr.t("keySearch"); Accessible.name: placeholderText; onTextChanged: root.query = text.trim().toLowerCase() }
 
     Repeater {
         model: root.groups

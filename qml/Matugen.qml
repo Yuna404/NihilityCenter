@@ -79,7 +79,7 @@ TunePage {
         visible: templates.apps.length > 0
         width: parent.width
         spacing: 12
-        Field { id: search; width: parent.width - where.width - 12; placeholderText: Tr.t("tplSearch"); Accessible.name: Tr.t("tplSearch") }
+        Field { id: search; finder: true; width: parent.width - where.width - 12; placeholderText: Tr.t("tplSearch"); Accessible.name: Tr.t("tplSearch") }
         Segments { id: where; name: Tr.t("matugen"); values: ["here", "all"]; current: root.wanted !== "" ? "all" : root.show; label: value => Tr.t("tplShow-" + value); onPicked: value => { if (value === "here") search.clear(); root.show = value; } }
     }
     Text { visible: templates.state === "loading" && templates.apps.length === 0; width: parent.width; text: Tr.t("tplLoading") + " " + Tr.t("tplLoadingText"); color: theme.quiet; font.pixelSize: 14; wrapMode: Text.WordWrap }

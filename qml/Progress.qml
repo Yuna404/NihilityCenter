@@ -85,7 +85,7 @@ Rectangle {
                 id: reason
                 width: parent.width
                 visible: text !== ""
-                text: root.step === "failed" ? Tr.pick(root.kind, "problem-" + root.problem) : root.step === "cancelling" ? "" : Tr.pick(root.kind, root.step + (store.freed ? "Freed" : "Text")).arg(Tr.french ? store.freed.replace("iB", "io").replace(".", ",") : store.freed)
+                text: !root.step ? "" : root.step === "failed" ? Tr.pick(root.kind, "problem-" + root.problem) : root.step === "cancelling" ? "" : Tr.pick(root.kind, root.step + (store.freed ? "Freed" : "Text")).arg(Tr.french ? store.freed.replace("iB", "io").replace(".", ",") : store.freed)
                 color: theme.colors.textMuted
                 font.pixelSize: 14
                 wrapMode: Text.WordWrap

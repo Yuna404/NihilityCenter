@@ -18,7 +18,7 @@ TunePage {
 
     Note { visible: defaults.problem !== ""; text: defaults.problem ? Tr.t("dfProblem-" + defaults.problem) : "" }
 
-    Field { id: search; width: Math.min(parent.width, 420); implicitHeight: 42; placeholderText: Tr.t("dfSearch"); Accessible.name: placeholderText; Keys.onEscapePressed: clear() }
+    Field { id: search; finder: true; width: Math.min(parent.width, 420); implicitHeight: 42; placeholderText: Tr.t("dfSearch"); Accessible.name: placeholderText }
 
     TuneCard {
         visible: search.text.trim() !== ""
