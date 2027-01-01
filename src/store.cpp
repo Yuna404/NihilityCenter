@@ -214,6 +214,12 @@ bool Store::begin()
         setState(u"failed"_s, u"elsewhere"_s);
         return false;
     }
+    // The files of a backup still wait: a change built from the old ones would undo it.
+    if (const QString source = QJsonDocument::fromJson(content(journal()))["source"_L1].toString(); !source.isEmpty()) {
+        m_source = source;
+        setState(u"failed"_s, u"half"_s);
+        return false;
+    }
     if (QSet<QString> keys; readList(keys))
         m_installed = keys;
     return true;
@@ -286,9 +292,10 @@ bool Store::repair()
         const bool started = data.contains("system"_L1) && QFileInfo(systemProfile()).canonicalFilePath() == data["system"_L1].toString();
         // The system of a backup was started just before the interruption: its files follow.
         if (const QString source = data["source"_L1].toString(); !source.isEmpty() && m_setup.valid()) {
-            if (started)
-                QProcess::execute(backupHelper(), { m_setup.flake, u"finish"_s, source, data["backups"_L1].toString() });
-            QFile::remove(journal());
+            const bool copied = !started || QProcess::execute(backupHelper(), { m_setup.flake, u"finish"_s, source, data["backups"_L1].toString() }) == 0;
+            // A full disk, most often: it is tried again the next time, as long as there is something to copy.
+            if (copied || !QFile::exists(source + u"/flake.nix"_s))
+                QFile::remove(journal());
             return true;
         }
         const bool setup = data["setup"_L1].toBool();

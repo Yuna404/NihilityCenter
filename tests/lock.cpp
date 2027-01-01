@@ -270,6 +270,36 @@ private slots:
         store.apply();
         QTRY_COMPARE(store.state(), u"done"_s);
     }
+
+    // The system of a backup runs, but its files cannot be copied: no other change before they are.
+    void unfinishedRestore()
+    {
+        QFile::remove(path(u"wait"_s));
+        write(u"backup"_s, "#!/bin/sh\n[ -e \"$TEST_FOLDER/room\" ]\n", true);
+        qputenv("NIHILITY_CENTER_BACKUP", path(u"backup"_s).toLocal8Bit());
+        QVERIFY(QDir(m_folder.path()).mkpath(u"restore"_s));
+        write(u"restore/flake.nix"_s, "{}");
+        write(u"system"_s, {});
+        QFile::remove(path(u"profile"_s));
+        QVERIFY(QFile::link(path(u"system"_s), path(u"profile"_s)));
+        const QString system = QFileInfo(path(u"profile"_s)).canonicalFilePath();
+        write(u"state/nihility-center/unfinished.json"_s, QJsonDocument(QJsonObject { { u"source"_s, path(u"restore"_s) }, { u"system"_s, system } }).toJson());
+
+        Store store(setup());
+        store.recover();
+        store.toggle(u"nix:gimp"_s);
+        store.apply();
+        QCOMPARE(store.problem(), u"half"_s);
+        QVERIFY(store.restoring());
+        QCOMPARE(list(), QStringList({ u"vlc"_s }));
+        store.acknowledge();
+
+        write(u"room"_s, {});
+        store.apply();
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QVERIFY(!store.restoring());
+        qunsetenv("NIHILITY_CENTER_BACKUP");
+    }
 };
 
 int main(int argc, char *argv[])
