@@ -28,6 +28,7 @@ ApplicationWindow {
     property string page: updating && has("updates") ? "updates" : has(app.page) ? app.page : pagesHere[0]?.[0] ?? ""
     property string opened: ""
     property string wantedService: ""
+    property string wantedFlake: "" // a link typed in the search at the top
     readonly property string query: search.text.trim()
     readonly property bool ready: catalog.count > 0
     readonly property var tuned: ["look", "windows", "input"] // the pages of settings of Niri or Umbriel
@@ -103,6 +104,7 @@ ApplicationWindow {
     }
     function go(name) {
         wantedService = "";
+        wantedFlake = "";
         search.clear();
         opened = "";
         page = name;
@@ -453,7 +455,7 @@ ApplicationWindow {
         Component { id: browse; Browse { onOpened: key => window.opened = key } }
         Component { id: overview; Overview { } }
         Component { id: appImages; AppImages { } }
-        Component { id: flakesPage; Flakes { onServiceAsked: id => window.openService(id); onFlatpakRemoveAsked: removeFlatpak.open(); onApplyAsked: saveFirst.ask(() => store.apply()) } }
+        Component { id: flakesPage; Flakes { asked: window.wantedFlake; onServiceAsked: id => window.openService(id); onFlatpakRemoveAsked: removeFlatpak.open(); onApplyAsked: saveFirst.ask(() => store.apply()) } }
         Component { id: servicesPage; Services { wanted: window.wantedService; onFlatpakRemoveAsked: removeFlatpak.open() } }
         Component { id: desktopsPage; Desktops { wanted: window.wantedService } }
         Component { id: screensPage; Screens { } }
@@ -481,15 +483,22 @@ ApplicationWindow {
         Component {
             id: results
             Item {
+                id: answers
+                readonly property var exact: window.ready ? catalog.search(window.query) : []
+                readonly property bool link: flakes.address(window.query) !== ""
+                // Nothing with this name: a typing mistake, maybe.
+                readonly property var near: window.ready && exact.length === 0 && !link ? catalog.near(window.query) : []
                 Column {
                     id: hints
                     width: parent.width - 12
                     spacing: 10
-                    bottomPadding: found.count > 0 ? 14 : 0
+                    bottomPadding: found.count > 0 || answers.link || answers.near.length > 0 ? 14 : 0
                     Repeater { id: found; model: window.servicesFor(window.query); ServiceHint { required property var modelData; width: hints.width; service: modelData.id; onAsked: id => window.openService(id) } }
+                    Note { visible: answers.link; good: true; title: Tr.t("linkFlake"); text: Tr.t("linkFlakeText"); PushButton { text: Tr.t("linkFlakeOpen"); onClicked: { const link = window.query; window.go("flakes"); window.wantedFlake = link; } } }
+                    Text { visible: answers.near.length > 0; width: parent.width; bottomPadding: 4; text: Tr.t("nearly").arg(window.query); color: theme.quiet; font.pixelSize: 15; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
                 }
-                AppGrid { id: grid; anchors { top: hints.bottom; left: parent.left; right: parent.right; bottom: parent.bottom } apps: catalog.count > 0 ? catalog.search(window.query) : []; onOpened: key => window.opened = key }
-                Message { visible: grid.count === 0 && found.count === 0; icon: "search"; title: Tr.t("nothing"); text: store.flathubProblem ? Tr.t("flathubHidden") + "\n" + Tr.t(store.flathubProblem) : Tr.t("nothingText") }
+                AppGrid { id: grid; anchors { top: hints.bottom; left: parent.left; right: parent.right; bottom: parent.bottom } apps: answers.exact.length > 0 ? answers.exact : answers.near; onOpened: key => window.opened = key }
+                Message { visible: grid.count === 0 && found.count === 0 && !answers.link; icon: "search"; title: Tr.t("nothing"); text: store.flathubProblem ? Tr.t("flathubHidden") + "\n" + Tr.t(store.flathubProblem) : Tr.t("nothingText") }
             }
         }
         Component { id: installed; Installed { onOpened: key => window.opened = key } }

@@ -19,6 +19,7 @@
 #include <QtConcurrent>
 
 #include <algorithm>
+#include <numeric>
 #include <tuple>
 #include <utility>
 #include <malloc.h>
@@ -27,6 +28,25 @@
 using namespace Qt::StringLiterals;
 
 namespace {
+
+// Without capitals nor accents: "Éditeur" is found with "editeur".
+QString simple(const QString &text)
+{
+    const QString lower = text.toLower();
+    if (std::all_of(lower.begin(), lower.end(), [](QChar c) { return c.unicode() < 128; }))
+        return lower;
+    QString plain = lower.normalized(QString::NormalizationForm_D);
+    plain.removeIf([](QChar c) { return c.category() == QChar::Mark_NonSpacing; });
+    return plain;
+}
+
+// "VS Code", "vs-code" and "vscode" are the same name.
+QString tight(const QString &name)
+{
+    QString word = name.toLower();
+    word.removeIf([](QChar c) { return c == u' ' || c == u'-' || c == u'_'; });
+    return word;
+}
 
 const QString flathubUrl = u"https://dl.flathub.org/repo/appstream/x86_64/"_s;
 
@@ -453,7 +473,7 @@ Index buildIndex(QList<App> nix, const QList<App> &flathub)
     for (int i = 0; i < index.apps.size(); ++i) {
         App &app = index.apps[i];
         app.featured = highlights.contains(app.flatpak) || highlights.contains(app.attribute);
-        app.haystack = QStringList { app.name, app.attribute, app.flatpak, app.summary }.join(u'\n').toLower();
+        app.haystack = simple(QStringList { app.name, app.attribute, app.flatpak, app.summary }.join(u'\n')) + u'\n' + tight(app.name);
         app.kind = kindOf(app);
         app.englishSummary.clear();
         app.englishDescription.clear();
@@ -469,23 +489,53 @@ Index buildIndex(QList<App> nix, const QList<App> &flathub)
     return index;
 }
 
+// How many letters to add, remove, change or swap between two words. Stops above "most".
+int distance(const QString &one, const QString &other, int most)
+{
+    if (std::abs(one.size() - other.size()) > most)
+        return most + 1;
+    QList<int> before(other.size() + 1);
+    QList<int> last(other.size() + 1);
+    QList<int> now(other.size() + 1);
+    std::iota(last.begin(), last.end(), 0);
+    for (qsizetype i = 1; i <= one.size(); ++i) {
+        now[0] = int(i);
+        for (qsizetype j = 1; j <= other.size(); ++j) {
+            const bool same = one[i - 1] == other[j - 1];
+            now[j] = std::min({ last[j] + 1, now[j - 1] + 1, last[j - 1] + !same });
+            if (i > 1 && j > 1 && one[i - 1] == other[j - 2] && one[i - 2] == other[j - 1])
+                now[j] = std::min(now[j], before[j - 2] + 1);
+        }
+        if (*std::min_element(now.cbegin(), now.cend()) > most)
+            return most + 1;
+        before = last;
+        last = now;
+    }
+    return last.last();
+}
+
 int score(const App &app, const QString &query, const QStringList &tokens)
 {
     for (const QString &token : tokens)
         if (!app.haystack.contains(token))
             return 0;
 
-    const QString name = app.name.toLower();
+    const QString name = simple(app.name);
     const QString attribute = app.attribute.toLower();
+    const QString together = tight(query);
     int points = 70; // more than what a long name takes away: 0 means not found
-    if (name == query || attribute == query)
+    if (name == query || attribute == query || tight(name) == together || tight(attribute) == together)
         points += 1000;
+    else if (attribute == query + "-desktop"_L1) // the application itself, before its tools
+        points += 600;
     else if (name.startsWith(query) || attribute.startsWith(query))
         points += 400;
     else if (name.contains(u' ' + query) || attribute.contains(u'-' + query))
         points += 250;
     else if (name.contains(query) || attribute.contains(query))
         points += 150;
+    else if (tokens.size() > 1 && app.haystack.contains(query))
+        points += 60;
     if (!app.flatpak.isEmpty())
         points += 200;
     if (app.featured)
@@ -800,7 +850,7 @@ QVariantMap Catalog::toMap(const App &app)
 
 QVariantList Catalog::search(const QString &text, int limit) const
 {
-    const QString query = text.toLower().simplified();
+    const QString query = simple(text).simplified();
     if (query.isEmpty())
         return {};
     const QStringList tokens = query.split(u' ');
@@ -823,6 +873,32 @@ QVariantList Catalog::search(const QString &text, int limit) const
     QVariantList result;
     for (int i = 0; i < size; ++i)
         result << toMap(m_index.apps[found[i].second]);
+    return result;
+}
+
+QVariantList Catalog::near(const QString &text, int limit) const
+{
+    const QString query = tight(simple(text));
+    if (query.size() < 4)
+        return {};
+    int most = query.size() < 6 ? 1 : 2;
+    QList<std::pair<int, int>> found;
+    for (int i = 0; i < m_index.apps.size(); ++i) {
+        const App &app = m_index.apps[i];
+        if (!app.parent.isEmpty() || !usable(app))
+            continue;
+        const int far = std::min(distance(query, tight(simple(app.name)), most), distance(query, tight(app.attribute.toLower()), most));
+        // Only the nearest ones, and the most known one first.
+        if (far < most)
+            found.clear();
+        if (far <= most)
+            found.append({ -score(app, {}, {}), i });
+        most = std::min(most, far);
+    }
+    std::sort(found.begin(), found.end());
+    QVariantList result;
+    for (const auto &[points, i] : found.first(std::min<qsizetype>(limit, found.size())))
+        result << toMap(m_index.apps[i]);
     return result;
 }
 

@@ -72,6 +72,12 @@ private slots:
         QCOMPARE(names(catalog.search(u"firefox esr"_s)), QStringList({ u"firefox-esr"_s }));
         QCOMPARE(names(catalog.search(u"gimp"_s)), QStringList({ u"gimp"_s }));
         QCOMPARE(names(catalog.search(u"gimp3"_s)), QStringList({ u"gimp3"_s, u"gimp3-with-plugins"_s }));
+        QCOMPARE(names(catalog.search(u"Back in Time"_s)), QStringList({ u"backintime"_s }));
+        QCOMPARE(names(catalog.search(u"embeddâble"_s)), QStringList({ u"guile"_s }));
+        QCOMPARE(names(catalog.search(u"fierfox"_s)), QStringList());
+        QCOMPARE(names(catalog.near(u"fierfox"_s)), QStringList({ u"firefox"_s }));
+        QCOMPARE(names(catalog.near(u"gmip"_s)), QStringList({ u"gimp"_s }));
+        QCOMPARE(names(catalog.near(u"zzzzzz"_s)), QStringList());
         QCOMPARE(names(catalog.search(u"backintime"_s)), QStringList({ u"backintime"_s }));
         QCOMPARE(names(catalog.search(u"guile"_s)), QStringList({ u"guile"_s, u"guile-git"_s }));
         QCOMPARE(names(catalog.app(u"nix:firefox"_s)[u"editions"_s].toList()), QStringList({ u"firefox-beta-bin"_s, u"firefox-beta-unwrapped"_s, u"firefox-bin"_s, u"firefox-esr"_s }));

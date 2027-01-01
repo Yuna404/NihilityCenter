@@ -160,7 +160,7 @@ void Flakes::findFolder(const QString &flake)
             readAll(flake);
             return;
         }
-        setState(u"failed"_s, code == 403 || code == 429 ? u"github"_s : u"no-flake"_s);
+        setState(u"failed"_s, code == 403 || code == 429 ? u"github"_s : code == 0 ? u"network"_s : u"no-flake"_s);
     });
 }
 
@@ -242,8 +242,10 @@ void Flakes::readChannels(const QString &project)
     git->setStandardInputFile(QProcess::nullDevice());
     connect(git, &QProcess::finished, m_channelRound, [this, git, project](int code) {
         git->deleteLater();
-        if (code != 0)
+        if (code != 0) {
+            m_channelsOf.clear(); // asked again the next time
             return;
+        }
         // "ref: refs/heads/main<tab>HEAD", then "<commit><tab>refs/heads/stable"
         for (const QString &line : QString::fromUtf8(git->readAllStandardOutput()).split(u'\n')) {
             const QString name = line.section(u'\t', 1);

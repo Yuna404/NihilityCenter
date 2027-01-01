@@ -25,7 +25,7 @@ struct App {
     QString nixVersion;
     QString flatpak;
     QString flatpakVersion;
-    QString haystack; // lower case text used by the search
+    QString haystack; // the text used by the search, without capitals nor accents
     QStringList categories;
     QStringList screenshots;
     bool verified = false;
@@ -78,6 +78,8 @@ public:
     void unload();
     void translate();
     Q_INVOKABLE QVariantList search(const QString &text, int limit = 80) const;
+    // For a word with a typing mistake: the applications with nearly this name.
+    Q_INVOKABLE QVariantList near(const QString &text, int limit = 6) const;
     Q_INVOKABLE QVariantList category(const QString &name, int limit = 300) const;
     Q_INVOKABLE QVariantList featured() const;
     Q_INVOKABLE QVariantMap app(const QString &key) const;
