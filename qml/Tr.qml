@@ -1135,7 +1135,7 @@ QtObject {
         "rule-tearingText": ["Less delay in games, but the picture can be cut.", "Moins de retard en jeu, mais l'image peut être coupée."],
         "rule-pointer": ["Keep the pointer inside", "Garder le pointeur dedans"],
         "startApps": ["Opened with the session", "Ouvert avec la session"],
-        "startGone": ["This program is not on your computer: nothing opens.", "Ce programme n'est pas sur ton PC : rien ne s'ouvre."],
+        "startGone": ["Not on your computer: nothing opens.", "Pas sur ton PC : rien ne s'ouvre."],
         "startHello": ["Only for a person who never saw it.", "Seulement pour quelqu'un qui ne l'a jamais vu."],
         "startNone": ["Nothing yet.", "Rien pour l'instant."],
         "startAdd": ["Add an application", "Ajouter une appli"],

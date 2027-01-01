@@ -121,15 +121,15 @@ Item {
             anchors { left: parent.left; leftMargin: 40; right: tryOut.visible ? tryOut.left : action.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
             spacing: 3
             Badge { visible: source.advised; text: Tr.t("advised"); tone: theme.colors.accent; fill: theme.colors.accentSoft }
-            Row {
+            // The list goes below when the version has no room beside it.
+            Flow {
                 width: parent.width
-                height: picker.visible ? picker.height + 4 : name.height
-                spacing: 12
-                Text { id: name; anchors.verticalCenter: parent.verticalCenter; text: source.title + (source.version ? "  " + source.version : ""); color: theme.colors.text; font.pixelSize: 15; font.weight: Font.Medium; elide: Text.ElideRight; width: Math.min(implicitWidth, parent.width - (picker.visible ? picker.width + 12 : 0)) }
+                bottomPadding: picker.visible ? 4 : 0
+                spacing: picker.visible ? 12 : 0
+                Text { id: name; height: picker.visible ? picker.height : implicitHeight; verticalAlignment: Text.AlignVCenter; text: source.title + (source.version ? "  " + source.version : ""); color: theme.colors.text; font.pixelSize: 15; font.weight: Font.Medium; elide: Text.ElideRight; width: Math.min(implicitWidth, parent.width) }
                 ChannelPicker {
                     id: picker
                     visible: source.nix && !root.fixed && source.status !== "removing" && channels.available.length > 1
-                    anchors.verticalCenter: parent.verticalCenter
                     enabled: !["building", "activating", "password"].includes(store.state)
                     current: root.wanted || root.channel
                     onPicked: channel => root.pick(channel)
