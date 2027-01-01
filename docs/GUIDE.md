@@ -182,6 +182,16 @@ This page only exists on NihilityOS: a configuration whose `flake.lock` has an i
 - *Download in advance*, in the gear, gets the next version before the click: never during a game, up to 10 GB until the update is installed. NihilityOS does it alone every 3 hours (`prepare-update`). It is off at first.
 - A message on the desktop tells once that a new version is there (`nihility-center --news`, started by a timer of the session: soon after the login, then every 6 hours). A click opens this page. It is turned off from the message itself, or from the gear.
 
+## The Health Of The Computer
+
+The top of *Overview* says if the computer is fine, or what to look at, each with the button that helps. It reads, without a password and without changing anything (`src/health.cpp`):
+
+- the room left on the disks; what the disks say of themselves (SMART, by UDisks2); the errors btrfs counted;
+- the services that stopped with an error, of the system and of the person; the applications that crashed three times in a week;
+- the wear of the battery, a restart that waits, an update of NihilityOS, and whether the configuration has a backup.
+
+*I know* hides one of them until it gets worse. What cannot be read is not shown, never said to be fine.
+
 ## Versions Of The System
 
 The box *Versions* of that page lists the generations, and *See all* also deletes the old ones. On any other NixOS, the window opens from *Storage*.

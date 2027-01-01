@@ -591,7 +591,7 @@ ApplicationWindow {
 
         Component { id: discover; Discover { onServiceAsked: id => window.openService(id); onOpened: key => window.opened = key; onBrowse: window.go("browse") } }
         Component { id: browse; Browse { onOpened: key => window.opened = key } }
-        Component { id: overview; Overview { } }
+        Component { id: overview; Overview { onPageAsked: page => window.go(page) } }
         Component { id: appImages; AppImages { } }
         Component { id: flakesPage; Flakes { asked: window.wantedFlake; onServiceAsked: id => window.openService(id); onFlatpakRemoveAsked: removeFlatpak.open(); onApplyAsked: saveFirst.apply() } }
         Component { id: servicesPage; Services { wanted: window.wantedService; onFlatpakRemoveAsked: removeFlatpak.open() } }

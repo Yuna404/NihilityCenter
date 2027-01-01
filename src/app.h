@@ -13,6 +13,7 @@
 #include "keeper.h"
 #include "recap.h"
 #include "shaders.h"
+#include "health.h"
 #include "leftovers.h"
 #include "news.h"
 #include "permissions.h"
@@ -133,6 +134,7 @@ private:
     Wizard m_wizard;
     Theme m_theme;
     Computer m_computer;
+    Health m_health;
     Defaults m_defaults;
     Keeper m_keeper;
     Storage m_storage;

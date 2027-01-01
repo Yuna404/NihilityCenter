@@ -285,6 +285,7 @@ void Application::open(const QString &page)
         { u"shaders"_s, QVariant::fromValue<QObject *>(&m_shaders) },
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
         { u"computer"_s, QVariant::fromValue<QObject *>(&m_computer) },
+        { u"health"_s, QVariant::fromValue<QObject *>(&m_health) },
         { u"defaults"_s, QVariant::fromValue<QObject *>(&m_defaults) },
         { u"keeper"_s, QVariant::fromValue<QObject *>(&m_keeper) },
         { u"theme"_s, QVariant::fromValue<QObject *>(&m_theme) },

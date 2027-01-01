@@ -24,7 +24,7 @@ qt_add_executable(nihility-center
   src/permissions.cpp src/permissions.h
   src/services.cpp src/services.h
   src/theme.cpp src/theme.h src/ansitext.cpp src/ansitext.h
-  src/computer.cpp src/computer.h
+  src/computer.cpp src/computer.h src/health.cpp src/health.h
   src/leftovers.cpp src/leftovers.h
   src/storage.cpp src/storage.h
   src/flakefile.cpp src/flakefile.h
@@ -130,6 +130,9 @@ if(BUILD_TESTING)
   qt_add_executable(test-ansitext tests/ansitext.cpp src/ansitext.cpp src/ansitext.h)
   target_link_libraries(test-ansitext PRIVATE Qt6::Test Qt6::Gui)
   add_test(NAME ansitext COMMAND test-ansitext)
+  qt_add_executable(test-health tests/health.cpp src/health.cpp src/health.h)
+  target_link_libraries(test-health PRIVATE Qt6::Test Qt6::DBus Qt6::Concurrent)
+  add_test(NAME health COMMAND test-health)
   qt_add_executable(test-gaming tests/gaming.cpp src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/shaders.cpp src/shaders.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-gaming PRIVATE Qt6::Test Qt6::Gui Qt6::Network)
   add_test(NAME gaming COMMAND test-gaming)

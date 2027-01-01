@@ -5,6 +5,8 @@ import QtQuick.Controls.Basic
 Flickable {
     id: root
 
+    signal pageAsked(string page)
+
     readonly property var info: computer.read()
     readonly property var parts: report.parts()
     readonly property int columns: Math.max(1, Math.min(3, Math.floor(width / 205)))
@@ -47,14 +49,7 @@ Flickable {
             }
         }
 
-        Rectangle {
-            visible: root.info.restart
-            width: parent.width
-            height: 40
-            radius: 12
-            color: theme.colors.warningSoft
-            Text { anchors { fill: parent; leftMargin: 16; rightMargin: 16 } text: Tr.t("restart"); color: theme.colors.warning; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-        }
+        HealthCard { restart: root.info.restart; onPageAsked: page => root.pageAsked(page) }
 
         Grid {
             id: grid
