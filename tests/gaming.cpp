@@ -367,6 +367,18 @@ private slots:
         QVERIFY(!game(u"100"_s)[u"wineland"_s].toBool() && game(u"200"_s)[u"wineland"_s].toBool());
         QVERIFY(game(u"200"_s)[u"banner"_s].toString().endsWith(u"/200/0123abcd/library_header.jpg"_s));
         QCOMPARE(game(u"100"_s)[u"banner"_s].toString(), QString());
+
+        // Started by Steam. Only a game of the list.
+        const QString steamLine = m_home.filePath(u"steam-line"_s);
+        write(m_home.filePath(u"bin/steam"_s), "#!/bin/sh\necho \"$1\" > \"" + steamLine.toUtf8() + "\"\n");
+        QFile::setPermissions(m_home.filePath(u"bin/steam"_s), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", m_home.filePath(u"bin"_s).toUtf8() + ':' + path);
+        QVERIFY(!gaming.play(u"300"_s));
+        QVERIFY(gaming.play(u"200"_s));
+        QTRY_COMPARE(QFileInfo(steamLine).size(), qint64(sizeof "steam://rungameid/200"));
+        qputenv("PATH", path);
+
         gaming.setGame(u"200"_s, { { u"PROTON_FRAME_RATE"_s, u"90"_s } });
         gaming.setGame(u"2]"_s, { { u"BAD"_s, u"1"_s } });
         QCOMPARE(game(u"200"_s)[u"variables"_s].toMap(), (QVariantMap { { u"PROTON_FRAME_RATE"_s, u"90"_s } }));

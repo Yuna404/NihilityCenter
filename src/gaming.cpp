@@ -3,6 +3,7 @@
 #include "configtext.h"
 #include "protons.h"
 #include "shaders.h"
+#include "desktop.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -270,6 +271,12 @@ void Gaming::findGames()
         return;
     m_games = games;
     emit changed();
+}
+
+bool Gaming::play(const QString &id) const
+{
+    const bool known = std::ranges::any_of(m_games, [&](const QVariant &game) { return game.toMap()[u"id"_s] == id; });
+    return known && launchLine({ u"steam"_s, u"steam://rungameid/"_s + id });
 }
 
 // ---- Performance ---- //

@@ -662,7 +662,7 @@ void AppImages::remove(const QString &id)
 
 bool AppImages::open(const QString &id) const
 {
-    return validId(id) && Trial::launch(Trial::line(menuFile(id)));
+    return validId(id) && launchLine(Trial::line(menuFile(id)));
 }
 
 // ---- State ---- //

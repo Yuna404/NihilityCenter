@@ -79,7 +79,9 @@ TunePage {
         readonly property string style: PresetList.styleOf(found.variables)
         readonly property string limit: found.variables.PROTON_FRAME_RATE ?? ""
         readonly property bool empty: Object.keys(PresetList.cards[root.card]).length === 0
-        function ask(id) { game = id; open(); }
+        property string started: ""
+        function ask(id) { game = id; started = ""; open(); }
+        Timer { id: again; interval: 8000; onTriggered: sheet.started = "" }
         contentItem: Column {
             spacing: 14
             Row {
@@ -88,11 +90,13 @@ TunePage {
                 Banner { id: small; width: 200; height: 94; game: sheet.found }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - small.width - 18
+                    width: parent.width - small.width - play.width - 36
                     spacing: 5
                     Text { width: parent.width; text: sheet.found.name; color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; textFormat: Text.PlainText }
-                    Text { width: parent.width; text: Tr.t("gaNext"); color: theme.colors.textMuted; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                    Text { width: parent.width; text: Tr.t(sheet.started || "gaNext"); color: theme.colors.textMuted; font.pixelSize: 13; wrapMode: Text.WordWrap }
                 }
+                // Two clicks would start it twice.
+                PushButton { id: play; anchors.verticalCenter: parent.verticalCenter; enabled: !again.running; text: Tr.t("gaPlay"); onClicked: { const good = gaming.play(sheet.game); sheet.started = good ? "gaPlaying" : "gaPlayFailed"; if (good) again.restart(); } }
             }
             Note { visible: !sheet.found.wineland; title: Tr.t("gaOtherProton"); text: Tr.t("gaOtherProtonText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: { sheet.close(); root.protonsAsked(); } } }
             Column {

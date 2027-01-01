@@ -2,6 +2,7 @@
 #include "channels.h"
 #include "forge.h"
 #include "services.h"
+#include "desktop.h"
 #include "trial.h"
 
 #include <QCoreApplication>
@@ -829,7 +830,7 @@ QStringList Store::line(const QString &key, const QString &packageName) const
 
 bool Store::open(const QString &key, const QString &packageName) const
 {
-    return Trial::launch(line(key, packageName));
+    return launchLine(line(key, packageName));
 }
 
 // ---- Changes ---- //

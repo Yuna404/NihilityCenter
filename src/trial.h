@@ -26,8 +26,6 @@ public:
     static QStringList command(const QStringList &packages);
     // What a .desktop file starts, looked for in this folder first.
     static QStringList line(const QString &file, const QString &programs = {});
-    // On its own: closing Nihility Center does not close it.
-    static bool launch(QStringList line);
 
 signals:
     void changed();

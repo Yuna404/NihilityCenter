@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMap>
+#include <QProcess>
 #include <QString>
 #include <QStringList>
 
@@ -38,4 +39,25 @@ inline bool removeFolder(const QString &path)
     while (folders.hasNext())
         QFile::setPermissions(folders.next(), owner);
     return QDir(path).removeRecursively();
+}
+
+// On its own: closing Nihility Center does not close it.
+inline bool launchLine(QStringList line)
+{
+    using namespace Qt::StringLiterals;
+    if (line.isEmpty())
+        return false;
+    QProcess application;
+    // The libraries of Nihility Center are not the ones of the application.
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    for (const QString &name : { u"QT_PLUGIN_PATH"_s, u"QML2_IMPORT_PATH"_s, u"NIXPKGS_QT6_QML_IMPORT_PATH"_s, u"QSG_USE_SIMPLE_ANIMATION_DRIVER"_s })
+        environment.remove(name);
+    application.setProcessEnvironment(environment);
+    application.setProgram(line.takeFirst());
+    application.setArguments(line);
+    application.setWorkingDirectory(QDir::homePath());
+    application.setStandardInputFile(QProcess::nullDevice());
+    application.setStandardOutputFile(QProcess::nullDevice());
+    application.setStandardErrorFile(QProcess::nullDevice());
+    return application.startDetached();
 }

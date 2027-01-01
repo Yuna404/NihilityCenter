@@ -40,6 +40,8 @@ public:
     Q_INVOKABLE void findGames();
     // The same for one game of Steam, by its number. It wins over the ones of every game.
     Q_INVOKABLE void setGame(const QString &id, const QVariantMap &variables);
+    // Steam starts it, and opens first when it is closed. False without Steam.
+    Q_INVOKABLE bool play(const QString &id) const;
     // The service of NihilityOS sees the change by itself. "always" takes the file away.
     Q_INVOKABLE void setPerformance(const QString &when);
     Q_INVOKABLE void copy(const QString &text);
