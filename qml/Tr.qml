@@ -454,7 +454,7 @@ QtObject {
         "updBackDone": ["This version is back, and it stays. An update takes you to the newest one again.", "Cette version est revenue, et elle reste. Une mise à jour te ramène à la plus récente."],
         "updBackOnce": ["This version is back. Your next change will bring the newer one again.", "Cette version est revenue. Ton prochain changement ramènera la plus récente."],
         "goback-doneText": ["This version of your system is back.", "Cette version de ton système est revenue."],
-        "goback-activating": ["Changing the version...", "Changement de version..."],
+        "goback-activating": ["Switching...", "Changement..."],
         "goback-problem-activation": ["This version could not be started. You keep your current one.", "Cette version n'a pas pu être activée. Tu gardes ta version actuelle."],
         "goback-password": ["Change the version", "Changer de version"],
         "goback-passwordText": ["Enter your password to change the version of your system.", "Entre ton mot de passe pour changer la version de ton système."],
