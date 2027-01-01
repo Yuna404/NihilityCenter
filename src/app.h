@@ -6,6 +6,7 @@
 #include "channels.h"
 #include "compositor.h"
 #include "computer.h"
+#include "crash.h"
 #include "defaults.h"
 #include "flakes.h"
 #include "gaming.h"
@@ -126,6 +127,7 @@ private:
     Protons m_protons;
     Gaming m_gaming;
     Recap m_recap;
+    Crash m_crash;
     Shaders m_shaders;
     Wizard m_wizard;
     Theme m_theme;

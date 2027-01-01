@@ -139,7 +139,16 @@ TunePage {
                 }
                 Text { visible: sheet.limit === "" && !!gaming.everywhere.PROTON_FRAME_RATE; text: Tr.t("gaLimitAll").arg(root.limitName(gaming.everywhere.PROTON_FRAME_RATE)); color: theme.colors.textMuted; font.pixelSize: 12 }
             }
-            PushButton { anchors.right: parent.right; text: Tr.t("gaDone"); onClicked: { forceActiveFocus(); sheet.close(); } }
+            Item {
+                width: parent.width
+                height: 38
+                PushButton { kind: "soft"; text: Tr.t("crAsk"); onClicked: { sheet.close(); doctor.ask(sheet.found); } }
+                PushButton { anchors.right: parent.right; text: Tr.t("gaDone"); onClicked: { forceActiveFocus(); sheet.close(); } }
+            }
         }
+    }
+    GameCrash {
+        id: doctor
+        Connections { target: gaming; function onChanged() { doctor.game = gaming.games.find(one => one.id === doctor.game.id) ?? doctor.game; } }
     }
 }

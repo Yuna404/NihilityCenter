@@ -43,7 +43,7 @@ qt_add_executable(nihility-center
   src/report.cpp src/report.h
   src/updates.cpp src/updates.h src/news.cpp src/news.h
   src/protons.cpp src/protons.h
-  src/gaming.cpp src/gaming.h src/recap.cpp src/recap.h
+  src/gaming.cpp src/gaming.h src/recap.cpp src/recap.h src/crash.cpp src/crash.h
   src/defaults.cpp src/defaults.h
   src/shaders.cpp src/shaders.h
   src/wizard.cpp src/wizard.h
@@ -132,6 +132,9 @@ if(BUILD_TESTING)
   qt_add_executable(test-gaming tests/gaming.cpp src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/shaders.cpp src/shaders.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-gaming PRIVATE Qt6::Test Qt6::Gui Qt6::Network)
   add_test(NAME gaming COMMAND test-gaming)
+  qt_add_executable(test-crash tests/crash.cpp src/crash.cpp src/crash.h src/nixerror.cpp src/nixerror.h src/protons.cpp src/protons.h src/shaders.cpp src/shaders.h src/configtext.cpp src/configtext.h)
+  target_link_libraries(test-crash PRIVATE Qt6::Test Qt6::Gui Qt6::Network Qt6::Concurrent)
+  add_test(NAME crash COMMAND test-crash)
   qt_add_executable(test-recap tests/recap.cpp src/recap.cpp src/recap.h src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/shaders.cpp src/shaders.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-recap PRIVATE Qt6::Test Qt6::Gui Qt6::Network)
   add_test(NAME recap COMMAND test-recap)

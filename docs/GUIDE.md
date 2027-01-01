@@ -7,7 +7,7 @@ Every page of the five applications, and what it writes:
 | Nihility Store | Search nixpkgs and Flathub, press *Install*, done. Flakes. AppImages, from a file or a link. Services: Tailscale, virtual machines, printers. Desktops: install another one, remove the old one, choose the login screen |
 | Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Default apps: what opens each kind of file. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
 | Nihility Customisation | Only in a session of Niri or Umbriel: look, windows, window rules, keyboard and mouse, shortcuts, startup, screens, and all the other settings |
-| Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS, the main screen and the performance mode. Games: a preset and a limit of FPS for one of them. Variables: what each one does, for one game or for all. Graphics cache: its size, and how to empty it |
+| Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS, the main screen and the performance mode. Games: a preset and a limit of FPS for one of them, and why it crashes. Variables: what each one does, for one game or for all. Graphics cache: its size, and how to empty it |
 | Nihility Hello | The first start of the desktop: the main keys, then a tour to try them |
 
 ## One Program, Five Names
@@ -305,6 +305,7 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/templatefile.cpp` | Reads a template of Noctalia and writes it for matugen |
 | `src/protons.cpp` | The Protons: versions, download, check and deletion |
 | `src/gaming.cpp` | The graphics card, and the variables for every game |
+| `src/crash.cpp` | Why a game crashes: the log of Proton, the logs of the system, the launch options of Steam. The words are `cr-` in `qml/Tr.qml` |
 | `src/shaders.cpp` | The shader caches: size and deletion |
 | `src/screenfile.cpp` | Changes the settings of a screen in the files of Niri and Umbriel |
 | `src/pictures.cpp` | Searches the picture of a flake or of an application |
