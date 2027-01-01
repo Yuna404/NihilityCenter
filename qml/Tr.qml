@@ -1158,6 +1158,7 @@ QtObject {
         "tplLoading": ["Fetching the list...", "Je récupère la liste..."],
         "tplLoadingText": ["The first time takes a few seconds.", "La première fois prend quelques secondes."],
         "tplOffline": ["The list cannot be reached. Is the internet working?", "Impossible de récupérer la liste. Internet marche bien ?"],
+        "unitsFailed": ["These services did not start: %1. All the rest is in place.", "Ces services n'ont pas démarré : %1. Tout le reste est en place."],
         "tplAgain": ["Try again", "Réessayer"],
         "tplProblem-locked": ["This folder cannot be changed from here: NixOS writes it itself. Nothing was changed.", "Ce dossier ne peut pas être modifié d'ici : c'est NixOS qui l'écrit. Rien n'a changé."],
         "tplProblem-refused": ["matugen does not accept this template. Nothing was changed.", "matugen n'accepte pas ce template. Rien n'a changé."],

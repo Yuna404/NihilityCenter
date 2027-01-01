@@ -22,8 +22,11 @@ Rectangle {
     // The only application that was added: it can be opened at once.
     property var added: ({})
     readonly property bool openable: { store.revision; return step === "done" && !!added.key && store.canOpen(added.key, added.packageName ?? ""); }
+    // The applications can be tried again at once, when the next try can go better.
+    readonly property bool again: step === "failed" && !kind && ["build", "download", "password"].includes(problem) && store.pendingCount > 0
+    property string units: "" // the services that did not start: the new system is there all the same
     // There is nothing to look into when the password was not given.
-    readonly property bool reported: step === "failed" ? !["password", "not-admin", "elsewhere"].includes(problem) : ["done", "reboot"].includes(step) && store.skipped.length > 0
+    readonly property bool reported: step === "failed" ? !["password", "not-admin", "elsewhere"].includes(problem) : ["done", "reboot"].includes(step) && (store.skipped.length > 0 || units !== "")
     readonly property string kind: settingUp ? "setup-" : restoring ? "restore-" : task ? task + "-" : ""
     function follow() {
         if (open) {
@@ -33,6 +36,8 @@ Rectangle {
             restoring = store.restoring;
             task = store.task;
             cause = report.cause();
+            const parts = store.log.split("the following units failed: ");
+            units = ["done", "reboot"].includes(step) && parts.length > 1 ? parts.pop().split("\n")[0].replace(/\.service\b/g, "") : "";
             if (step === "building") {
                 const coming = store.pending.filter(change => change.adding);
                 added = coming.length === 1 && !kind && /^(nix|flathub):/.test(coming[0].key) ? { key: coming[0].key, packageName: catalog.app(coming[0].key).packageName } : {};
@@ -118,6 +123,15 @@ Rectangle {
                 color: theme.colors.warning
                 font.pixelSize: 14
                 wrapMode: Text.WordWrap
+            }
+            Text {
+                width: parent.width
+                visible: root.units !== ""
+                text: Tr.t("unitsFailed").arg(root.units)
+                color: theme.colors.warning
+                font.pixelSize: 14
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
             }
             DataReport { width: parent.width; visible: text !== "" && (root.step === "done" || root.step === "reboot") }
             Rectangle {
@@ -217,6 +231,12 @@ Rectangle {
                 }
                 PushButton {
                     anchors { right: end.left; rightMargin: 10 }
+                    visible: root.again
+                    text: Tr.t("tplAgain")
+                    onClicked: { root.showLog = false; store.acknowledge(); store.apply(); }
+                }
+                PushButton {
+                    anchors { right: end.left; rightMargin: 10 }
                     visible: root.openable
                     text: Tr.t("openApp")
                     onClicked: { store.open(root.added.key, root.added.packageName ?? ""); end.clicked(); }
@@ -225,7 +245,7 @@ Rectangle {
                     id: end
                     anchors.right: parent.right
                     visible: !root.asking && (root.stoppable || !root.working)
-                    kind: root.stoppable || root.openable ? "soft" : "primary"
+                    kind: root.stoppable || root.openable || root.again ? "soft" : "primary"
                     enabled: root.stoppable || !leftovers.erasing
                     text: Tr.t(root.stoppable ? "cancel" : root.settingUp && root.step === "done" ? "openStore" : "close")
                     onClicked: {
