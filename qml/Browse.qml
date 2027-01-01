@@ -63,5 +63,6 @@ Item {
             onOpened: key => root.opened(key)
             Entrance { id: change; page: grid; dy: 10 }
         }
+        Message { visible: catalog.nixReady && catalog.count > 0 && grid.apps.length === 0; icon: "grid"; title: Tr.t("browseEmpty"); text: Tr.t("browseEmptyText") }
     }
 }

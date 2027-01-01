@@ -801,7 +801,9 @@ void Flakes::readSearch(QNetworkReply *reply)
         const QString project = item["full_name"_L1].toString();
         if (address(project).isEmpty() || personal.match(project).hasMatch())
             continue;
-        const QVariantMap result { { u"project"_s, project }, { u"description"_s, item["description"_L1].toString().simplified() }, { u"stars"_s, item["stargazers_count"_L1].toInt() } };
+        // ":heart:" is a drawing on GitHub only.
+        static const QRegularExpression drawing(u":[a-z][a-z0-9_+-]*:"_s);
+        const QVariantMap result { { u"project"_s, project }, { u"description"_s, item["description"_L1].toString().remove(drawing).simplified() }, { u"stars"_s, item["stargazers_count"_L1].toInt() } };
         QNetworkRequest request(QUrl(u"https://raw.githubusercontent.com/"_s + project + u"/HEAD/flake.nix"_s));
         request.setTransferTimeout(8000);
         QNetworkReply *check = m_network.head(request);

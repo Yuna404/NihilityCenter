@@ -223,6 +223,8 @@ Item {
             text: Tr.t("channelOld").arg(newer.old.map(channel => channel === "stable" ? channels.number : channel).join(", "))
             color: theme.colors.text
             font.pixelSize: 14
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
             elide: Text.ElideRight
         }
         PushButton { id: newerButton; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } text: Tr.t("update"); enabled: store.state === "idle"; onClicked: store.updateChannels() }

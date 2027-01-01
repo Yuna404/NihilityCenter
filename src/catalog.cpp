@@ -916,6 +916,15 @@ QVariantList Catalog::category(const QString &name, int limit) const
         return a->name.localeAwareCompare(b->name) < 0;
     });
 
+    // Only Flathub sorts its applications. Without it, the chosen ones.
+    if (found.isEmpty() && !m_flathubReady) {
+        static const QHash<QString, QString> titles { { u"WebBrowser"_s, u"browsers"_s }, { u"InstantMessaging"_s, u"chat"_s }, { u"Game"_s, u"games"_s },
+            { u"Audio"_s, u"music"_s }, { u"Video"_s, u"video"_s }, { u"Graphics"_s, u"creation"_s }, { u"Office"_s, u"office"_s }, { u"Utility"_s, u"tools"_s } };
+        for (const QVariant &section : featured())
+            if (section.toMap()[u"title"_s] == titles.value(name))
+                return section.toMap()[u"apps"_s].toList();
+    }
+
     QVariantList result;
     for (const App *app : found.first(std::min<int>(limit, found.size())))
         result << toMap(*app);
@@ -926,10 +935,15 @@ QVariantList Catalog::featured() const
 {
     QVariantList result;
     const QJsonObject data = readObject(u":/qt/qml/NihilityCenter/data/featured.json"_s);
+    const QJsonObject known = readObject(u":/qt/qml/NihilityCenter/data/matches.json"_s);
     for (const QJsonValue &section : data["sections"_L1].toArray()) {
         QVariantList apps;
         for (const QJsonValue &item : section["apps"_L1].toArray()) {
-            const int index = m_index.byFlatpak.value(item.toString(), m_index.byAttribute.value(item.toString(), -1));
+            const QString id = item.toString();
+            int index = m_index.byFlatpak.value(id, m_index.byAttribute.value(id, -1));
+            // Without Flathub, the same application of nixpkgs.
+            if (index < 0 && !m_flathubReady)
+                index = m_index.byAttribute.value(known.contains(id) ? known[id].toString() : id.section(u'.', -1).toLower(), -1);
             if (index >= 0 && usable(m_index.apps[index]))
                 apps << toMap(m_index.apps[index]);
         }

@@ -202,7 +202,7 @@ QtObject {
         "gmLimitText": ["Less heat and noise, and a steadier image. For the games that use Proton Wineland, at their next start.", "Moins de chaleur et de bruit, et une image plus régulière. Pour les jeux qui utilisent Proton Wineland, à leur prochain lancement."],
         "gmNoLimit": ["None", "Aucune"],
         "gmOther": ["Other", "Autre"],
-        "recap": ["My Steam year", "Ma rétro"],
+        "recap": ["My Steam year", "Ta rétro"],
         "reText": ["Your hours on Steam on one picture, to keep or to show.", "Tes heures sur Steam en une image, à garder ou à montrer."],
         "reEver": ["Since the beginning", "Depuis toujours"],
         "reAsk": ["Your hours of %1", "Tes heures de %1"],
@@ -263,7 +263,7 @@ QtObject {
         "shFreed": ["Done: %1 freed.", "C'est fait : %1 libérés."],
         "shSure": ["Empty this cache?", "Vider ce cache ?"],
         "shSureText": ["Expect stutters in your games the first times, and longer loading times. It goes away as you play. Your games and your saves do not change.", "Attends-toi à des saccades dans tes jeux les premières fois, et à des chargements plus longs. Ça passe en jouant. Tes jeux et tes sauvegardes ne bougent pas."],
-        "myGames": ["My games", "Mes jeux"],
+        "myGames": ["My games", "Tes jeux"],
         "gamesText": ["Click a game to give it a preset (settings that are ready) or an FPS limit. Nothing to paste in Steam.", "Clique sur un jeu pour lui donner un preset (des réglages tout prêts) ou une limite de FPS. Rien à coller dans Steam."],
         "gaOnlyWinelandText": ["These settings only work for the games that run with the Proton of Salkim. They do nothing with the others.", "Ces réglages marchent seulement pour les jeux lancés avec le Proton de Salkim. Ils ne font rien avec les autres."],
         "gaNone": ["No game yet", "Pas encore de jeu"],
@@ -1953,7 +1953,9 @@ QtObject {
         "tryAgain": ["Try again", "Réessayer"],
         "error-no-nixpkgs": ["No nixpkgs found in the flake.lock of your configuration.",
                              "Aucun nixpkgs trouvé dans le flake.lock de ta config."],
-        "error-flathub": ["Flathub cannot be reached.", "Flathub est injoignable."]
+        "browseEmpty": ["Nothing to show here", "Rien à montrer ici"],
+        "browseEmptyText": ["Flathub sorts the applications, and it does not answer. The search at the top still finds all the ones of Nix.", "C'est Flathub qui trie les applis, et il ne répond pas. La recherche en haut trouve toujours toutes celles de Nix."],
+        "error-flathub": ["Flathub does not answer: Nix applications only.", "Flathub ne répond pas : applis Nix seulement."]
     })
 
     // The title and the advice for an error, from report.cause().

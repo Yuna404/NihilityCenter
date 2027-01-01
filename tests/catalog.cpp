@@ -80,6 +80,11 @@ private slots:
         QCOMPARE(names(catalog.near(u"zzzzzz"_s)), QStringList());
         QCOMPARE(names(catalog.search(u"backintime"_s)), QStringList({ u"backintime"_s }));
         QCOMPARE(names(catalog.search(u"guile"_s)), QStringList({ u"guile"_s, u"guile-git"_s }));
+        // Flathub sorts the applications: without it, the known ones of nixpkgs are still shown.
+        QCOMPARE(catalog.featured().size(), 2);
+        QCOMPARE(names(catalog.category(u"WebBrowser"_s)), QStringList({ u"firefox"_s }));
+        QCOMPARE(names(catalog.category(u"Graphics"_s)), QStringList({ u"gimp"_s }));
+        QCOMPARE(names(catalog.category(u"Education"_s)), QStringList());
         QCOMPARE(names(catalog.app(u"nix:firefox"_s)[u"editions"_s].toList()), QStringList({ u"firefox-beta-bin"_s, u"firefox-beta-unwrapped"_s, u"firefox-bin"_s, u"firefox-esr"_s }));
         QCOMPARE(names(catalog.app(u"nix:gimp"_s)[u"editions"_s].toList()), QStringList({ u"gimp3"_s, u"gimp3-with-plugins"_s }));
         QCOMPARE(catalog.app(u"nix:firefox-esr"_s)[u"edition"_s].toString(), u"calm"_s);

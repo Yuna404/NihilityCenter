@@ -70,11 +70,12 @@ TunePage {
             Line { required property var modelData; name: modelData.name; detail: modelData.value; onRemoved: compositor.removeEnvironment(modelData.name) }
         }
         Setting {
+            id: environment
             name: Tr.t("envAdd")
             Row {
                 spacing: 10
-                Field { id: variable; width: 190; placeholderText: Tr.t("cmpExample").arg("MANGOHUD"); Accessible.name: Tr.t("envName"); validator: RegularExpressionValidator { regularExpression: /[A-Za-z_][A-Za-z0-9_]*/ } }
-                Field { id: content; width: 150; placeholderText: Tr.t("cmpExample").arg("1"); Accessible.name: Tr.t("envValue"); onAccepted: keep.clicked() }
+                Field { id: variable; width: Math.min(190, (environment.width - keep.width - 20) * 0.55); placeholderText: Tr.t("cmpExample").arg("MANGOHUD"); Accessible.name: Tr.t("envName"); validator: RegularExpressionValidator { regularExpression: /[A-Za-z_][A-Za-z0-9_]*/ } }
+                Field { id: content; width: Math.min(150, (environment.width - keep.width - 20) * 0.45); placeholderText: Tr.t("cmpExample").arg("1"); Accessible.name: Tr.t("envValue"); onAccepted: keep.clicked() }
                 PushButton { id: keep; enabled: variable.acceptableInput; text: Tr.t("cmpAdd"); onClicked: { compositor.setEnvironment(variable.text, content.text); variable.clear(); content.clear(); } }
             }
         }
