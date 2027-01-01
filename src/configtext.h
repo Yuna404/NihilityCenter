@@ -27,6 +27,16 @@ QString root(bool niri);
 // What a new main file must contain to keep the settings of the system. Null when there are none.
 QString seed(bool niri);
 
+// Braces inside braces without an end, in a damaged file, would fill the memory of the thread.
+struct Depth {
+    Depth(int *at, bool *failed) : m_at(at) { *failed |= ++*at > 100; }
+    ~Depth() { --*m_at; }
+    Q_DISABLE_COPY_MOVE(Depth)
+
+private:
+    int *m_at;
+};
+
 // ---- KDL ---- //
 
 struct Node {
@@ -58,6 +68,7 @@ private:
 
     const QString m_text;
     qsizetype m_at = 0;
+    int m_depth = 0;
 };
 
 // ---- TOML ---- //
@@ -95,6 +106,7 @@ private:
 
     const QString m_text;
     qsizetype m_at = 0;
+    int m_depth = 0;
 };
 
 // The files, in the order Umbriel puts them together: the last one wins.

@@ -144,6 +144,30 @@ private slots:
         QCOMPARE(after(*file, u"config.toml"_s), u"[keybinds]\n\"Mod+Q\" = { action = \"spawn files\", locked = true, repeat = false }\n\"Mod+V\" = { action = \"spawn quieter\", locked = true }\n"_s);
     }
 
+    // A file is read while someone writes it: any part of it must do no harm.
+    void cutFiles()
+    {
+        const QString toml = u"[a]\nb = { c = \"d\\u00e9\", \"e f\" = { g = [1, 2] } }\n[[window_rule]]\nmatch.app_id = [\n  \"^x$\",\n]\nh = \"\"\"\n\\\n  i\"\"\"\n"_s;
+        const QString kdl = u"/* a */ b r#\"c\"# (d)e=1 \\\n f { g \"h\\n\"; /-i { j; } }\n"_s;
+        QVERIFY(!(ConfigText::Toml(toml).lines().isEmpty()));
+        for (qsizetype size = 0; size <= std::max(toml.size(), kdl.size()); ++size) {
+            ConfigText::Toml one(toml.left(size));
+            for (const ConfigText::Line &line : one.lines())
+                QVERIFY(one.failed || (line.start < line.end && line.end <= size && (line.section || line.value < line.end)));
+            ConfigText::Kdl other(kdl.left(size));
+            for (const ConfigText::Node &node : other.nodes(0))
+                QVERIFY(other.failed || (node.start < node.end && node.end <= size));
+        }
+        for (const QString &open : { u"a = ["_s, u"a = {"_s, u"[ a."_s, u"a = { a = "_s }) {
+            put(u"config.toml"_s, open.repeated(20000));
+            CompositorFile::open(false, path(u"config.toml"_s))->shortcuts();
+            ConfigText::Toml::read(open.sliced(4).repeated(20000));
+        }
+        ConfigText::Kdl deep(u"a { "_s.repeated(20000));
+        deep.nodes(0);
+        QVERIFY(deep.failed);
+    }
+
     void niriSettings()
     {
         put(u"config.kdl"_s, u"// Mine\ninput {\n    mouse {\n        accel-speed 0.2 // slow\n    }\n    /-touchpad { tap; }\n}\nlayout {\n    gaps 16\n    border {\n        off\n        width 4\n    }\n    default-column-width { fixed 800; }\n}\ninclude \"dms/colors.kdl\"\ninclude optional=true \"no.kdl\"\nwindow-rule {\n    match app-id=\"a\"\n    opacity 0.9\n}\n"_s);
