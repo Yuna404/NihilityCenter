@@ -361,6 +361,9 @@ private slots:
         };
         QVERIFY(game(u"300"_s).isEmpty());
         QCOMPARE(gaming.games().last().toMap()[u"name"_s].toString(), u"Zed"_s);
+        install(u"100"_s, "Zed\"\n\"LastPlayed\"\t\t\"1767000000");
+        gaming.findGames();
+        QCOMPARE(gaming.games().first().toMap()[u"name"_s].toString(), u"Zed"_s);
         QVERIFY(!game(u"100"_s)[u"wineland"_s].toBool() && game(u"200"_s)[u"wineland"_s].toBool());
         QVERIFY(game(u"200"_s)[u"banner"_s].toString().endsWith(u"/200/0123abcd/library_header.jpg"_s));
         QCOMPARE(game(u"100"_s)[u"banner"_s].toString(), QString());

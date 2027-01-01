@@ -239,22 +239,33 @@ void Gaming::findGames()
         }
 
     QMap<QString, QVariantMap> found;
+    QHash<QString, qint64> played; // when, for the last time
+    static const QRegularExpression last(u"\"LastPlayed\"\\s*\"(\\d+)\""_s, QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression manifest(u"^appmanifest_([1-9]\\d*)\\.acf$"_s);
     static const QRegularExpression title(u"\"name\"\\s*\"([^\"]*)\""_s);
     static const QRegularExpression notGame(u"^(Proton( |$)|Steam Linux Runtime|Steamworks Common)"_s);
     for (const QString &library : Shaders::libraries())
         for (const QString &file : QDir(library).entryList({ u"appmanifest_*.acf"_s }, QDir::Files)) {
             const QString id = manifest.match(file).captured(1);
-            const QString name = title.match(ConfigText::readText(library + u'/' + file)).captured(1);
+            const QString text = ConfigText::readText(library + u'/' + file);
+            const QString name = title.match(text).captured(1);
             if (id.isEmpty() || name.isEmpty() || notGame.match(name).hasMatch())
                 continue;
+            played[id] = last.match(text).captured(1).toLongLong();
             const QString own = tools.value(id);
             found[id] = { { u"id"_s, id }, { u"name"_s, name }, { u"banner"_s, banner(steam, id) }, { u"wineland"_s, (own.isEmpty() ? tools.value(u"0"_s) : own).contains("wineland"_L1, Qt::CaseInsensitive) } };
         }
     QVariantList games;
     for (const QVariantMap &game : std::as_const(found))
         games << game;
-    std::ranges::sort(games, [](const QVariant &one, const QVariant &other) { return one.toMap()[u"name"_s].toString().compare(other.toMap()[u"name"_s].toString(), Qt::CaseInsensitive) < 0; });
+    // The ones of these days first, then by name.
+    std::ranges::sort(games, [&](const QVariant &one, const QVariant &other) {
+        const QVariantMap a = one.toMap();
+        const QVariantMap b = other.toMap();
+        const qint64 before = played[a[u"id"_s].toString()];
+        const qint64 after = played[b[u"id"_s].toString()];
+        return before != after ? before > after : a[u"name"_s].toString().compare(b[u"name"_s].toString(), Qt::CaseInsensitive) < 0;
+    });
     if (games == m_games)
         return;
     m_games = games;

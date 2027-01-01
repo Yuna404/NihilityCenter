@@ -60,6 +60,9 @@ QVariantList Storage::disks() const
         const QByteArray device = disk.device();
         if (!disk.isValid() || !disk.isReady() || disk.bytesTotal() <= 0 || !device.startsWith("/dev/") || device.startsWith("/dev/loop"))
             continue;
+        // A DVD, or the picture of a disc: always full, nothing to free there.
+        if (disk.isReadOnly() && disk.bytesAvailable() <= 0)
+            continue;
         // One disk can be mounted at many places: the shortest path is the best known.
         if (!found.contains(device) || disk.rootPath().size() < found[device].rootPath().size())
             found.insert(device, disk);

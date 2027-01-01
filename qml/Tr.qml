@@ -1174,7 +1174,7 @@ QtObject {
         "tplHere": ["Found on this PC", "Trouvées sur ton PC"],
         "tplNone": ["No application was found. Look under All.", "Aucune appli trouvée. Regarde dans Toutes."],
         "tplNothing": ["Nothing with this name", "Rien à ce nom"],
-        "tplScript": ["Script", "Script"],
+        "tplScript": ["Runs a script", "Lance un script"],
         "tplStale": ["New version", "Nouvelle version"],
         "tplStatus-shell": ["DankMaterialShell already does it by itself", "DankMaterialShell le fait déjà tout seul"],
         "tplStatus-also": ["DankMaterialShell already colors it, this is another style", "DankMaterialShell le colore déjà, ceci est un autre style"],
