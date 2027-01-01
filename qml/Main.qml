@@ -422,7 +422,7 @@ ApplicationWindow {
                 enabled: store.configured && store.state === "idle"
                 text: Tr.t("rebuild")
                 Accessible.name: text
-                onClicked: store.pendingCount > 0 ? saveFirst.ask(() => store.apply()) : store.rebuild()
+                onClicked: store.pendingCount > 0 ? saveFirst.apply() : store.rebuild()
                 contentItem: Row {
                     spacing: 10
                     Icon { anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; name: "build"; color: rebuild.ink }
@@ -492,7 +492,7 @@ ApplicationWindow {
         Component { id: browse; Browse { onOpened: key => window.opened = key } }
         Component { id: overview; Overview { } }
         Component { id: appImages; AppImages { } }
-        Component { id: flakesPage; Flakes { asked: window.wantedFlake; onServiceAsked: id => window.openService(id); onFlatpakRemoveAsked: removeFlatpak.open(); onApplyAsked: saveFirst.ask(() => store.apply()) } }
+        Component { id: flakesPage; Flakes { asked: window.wantedFlake; onServiceAsked: id => window.openService(id); onFlatpakRemoveAsked: removeFlatpak.open(); onApplyAsked: saveFirst.apply() } }
         Component { id: servicesPage; Services { wanted: window.wantedService; onFlatpakRemoveAsked: removeFlatpak.open() } }
         Component { id: desktopsPage; Desktops { wanted: window.wantedService } }
         Component { id: screensPage; Screens { } }
@@ -565,7 +565,7 @@ ApplicationWindow {
                 anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
                 spacing: 10
                 PushButton { kind: "soft"; text: Tr.t("cancel"); onClicked: store.clearPending() }
-                PushButton { text: Tr.t("apply"); onClicked: saveFirst.ask(() => store.apply()) }
+                PushButton { text: Tr.t("apply"); onClicked: saveFirst.apply() }
             }
         }
 

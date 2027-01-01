@@ -106,6 +106,7 @@ Item {
         readonly property bool nix: key.startsWith("nix:")
         readonly property bool moving: { store.revision; return nix && store.moving(key); }
         readonly property string status: { store.revision; return store.status(key, packageName); }
+        readonly property bool openable: { store.revision; return ["installed", "system"].includes(status) && store.canOpen(key, packageName); }
 
         width: parent.width
         height: Math.max(picker.visible ? 84 : 74, about.implicitHeight + 28)
@@ -148,12 +149,12 @@ Item {
         }
         PushButton {
             id: tryOut
-            visible: source.key.startsWith("nix:") && source.status === "" && !source.problem
+            visible: source.openable || (source.nix && source.status === "" && !source.problem)
             anchors { right: action.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            kind: "soft"
-            text: Tr.t("try")
-            enabled: trial.state !== "getting"
-            onClicked: trial.start(store.flake, store.address(root.channel), root.app.attribute)
+            kind: source.openable ? "primary" : "soft"
+            text: Tr.t(source.openable ? "openApp" : "try")
+            enabled: source.openable || trial.state !== "getting"
+            onClicked: source.openable ? store.open(source.key, source.packageName) : trial.start(store.flake, store.address(root.channel), root.app.attribute)
         }
         PushButton {
             id: action

@@ -17,8 +17,24 @@ Sheet {
         failed = false;
         name.clear();
         pinned.checked = false;
+        never.checked = false;
+        never.visible = false;
         open();
         name.forceActiveFocus();
+    }
+    // Before the list of applications changes. Not asked again when the person said so, except for a service or a desktop.
+    function apply() {
+        const light = store.pending.every(change => !change.key.startsWith("service:"));
+        if (light && !theme.offerSave) {
+            store.apply();
+            return;
+        }
+        ask(() => {
+            if (light && never.checked)
+                theme.offerSave = false;
+            store.apply();
+        });
+        never.visible = light;
     }
     function save() {
         failed = false;
@@ -75,6 +91,7 @@ Sheet {
         }
         Check { id: pinned; width: parent.width; enabled: !root.waiting; text: Tr.t("savePin") }
         Text { width: parent.width; text: Tr.t("savePinText"); color: theme.quiet; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
+        Check { id: never; width: parent.width; enabled: !root.waiting; text: Tr.t("saveNever") }
         Text { visible: root.failed; width: parent.width; text: backups.reachable ? Tr.t(backups.full() ? "saveFull" : "saveFailed") : Tr.t("backupAway").arg(backups.shown(backups.folder)); color: theme.colors.danger; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
         Flow {
             width: parent.width

@@ -205,6 +205,7 @@ Flickable {
                         id: buttons
                         anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
                         spacing: 8
+                        PushButton { visible: !row.modelData.missing; text: Tr.t("openApp"); onClicked: appimages.open(row.modelData.id) }
                         PushButton {
                             visible: !!row.modelData.link
                             kind: row.modelData.missing ? "primary" : "soft"

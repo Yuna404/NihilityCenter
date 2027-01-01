@@ -19,6 +19,9 @@ Rectangle {
     property bool restoring: false
     property string task: ""
     property var cause: ({}) // why it failed, see report.cause()
+    // The only application that was added: it can be opened at once.
+    property var added: ({})
+    readonly property bool openable: { store.revision; return step === "done" && !!added.key && store.canOpen(added.key, added.packageName ?? ""); }
     // There is nothing to look into when the password was not given.
     readonly property bool reported: step === "failed" ? !["password", "not-admin", "elsewhere"].includes(problem) : ["done", "reboot"].includes(step) && store.skipped.length > 0
     readonly property string kind: settingUp ? "setup-" : restoring ? "restore-" : task ? task + "-" : ""
@@ -30,6 +33,10 @@ Rectangle {
             restoring = store.restoring;
             task = store.task;
             cause = report.cause();
+            if (step === "building") {
+                const coming = store.pending.filter(change => change.adding);
+                added = coming.length === 1 && !kind && /^(nix|flathub):/.test(coming[0].key) ? { key: coming[0].key, packageName: catalog.app(coming[0].key).packageName } : {};
+            }
         }
     }
     Component.onCompleted: follow()
@@ -209,9 +216,16 @@ Rectangle {
                     PushButton { text: Tr.pick(root.kind, "continue"); enabled: password.text !== "" && !store.checking; onClicked: root.send() }
                 }
                 PushButton {
+                    anchors { right: end.left; rightMargin: 10 }
+                    visible: root.openable
+                    text: Tr.t("openApp")
+                    onClicked: { store.open(root.added.key, root.added.packageName ?? ""); end.clicked(); }
+                }
+                PushButton {
+                    id: end
                     anchors.right: parent.right
                     visible: !root.asking && (root.stoppable || !root.working)
-                    kind: root.stoppable ? "soft" : "primary"
+                    kind: root.stoppable || root.openable ? "soft" : "primary"
                     enabled: root.stoppable || !leftovers.erasing
                     text: Tr.t(root.stoppable ? "cancel" : root.settingUp && root.step === "done" ? "openStore" : "close")
                     onClicked: {

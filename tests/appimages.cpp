@@ -86,6 +86,10 @@ private slots:
         QCOMPARE(list()[0]["id"_L1].toString(), u"my-tool"_s);
         QCOMPARE(hidden(), QStringList());
 
+        write(at(u"bin/appimage-run"_s), "#!/bin/sh\necho \"$DARK $*\" > \"$HOME/opened\"\n");
+        QVERIFY(m_apps->open(u"my-tool"_s) && !m_apps->open(u"../other"_s));
+        QTRY_COMPARE(read(at(u"opened"_s)), u"1 -w "_s + home(u"my-tool"_s) + u"/app -- --new\n"_s);
+
         m_apps->remove(u"my-tool"_s);
         QVERIFY(!QFileInfo::exists(home(u"my-tool"_s)) && !QFileInfo::exists(menu(u"my-tool"_s)));
         QVERIFY(QFileInfo::exists(at(u"data/applications/other.desktop"_s)));

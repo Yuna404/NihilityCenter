@@ -196,6 +196,9 @@ public:
 
     // What the system has under these names, and the names of all it has. A path of the Nix store gives its name.
     QStringList packages(const QStringList &names) const;
+    // An application that is installed and has a window.
+    Q_INVOKABLE bool canOpen(const QString &key, const QString &packageName) const { return !line(key, packageName).isEmpty(); }
+    Q_INVOKABLE bool open(const QString &key, const QString &packageName) const;
     QStringList packages() const { return m_systemPaths.values(); }
     QSet<QString> systemPackages() const { return m_systemPackages; }
     // The applications of the last lists, some of them are gone.
@@ -240,6 +243,7 @@ private:
     void declare(const QString &path) const;
     void saveHistory(const QByteArray &content) const;
     void readSystem();
+    QStringList line(const QString &key, const QString &packageName) const;
     void readProfiles(const QStringList &profiles, const QSet<QString> &known);
     void startGroup(const QString &program, const QStringList &arguments, const std::function<void(bool, const QString &)> &done);
     void build();

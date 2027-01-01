@@ -128,6 +128,14 @@ AbstractButton {
             }
 
             Check {
+                visible: app.id === "nihility-store"
+                width: parent.width
+                font.pixelSize: 13
+                text: Tr.t("saveOffer")
+                checked: theme.offerSave
+                onToggled: { theme.offerSave = checked; checked = Qt.binding(() => theme.offerSave); }
+            }
+            Check {
                 visible: app.id === "nihility-center" && updates.available
                 width: parent.width
                 font.pixelSize: 13

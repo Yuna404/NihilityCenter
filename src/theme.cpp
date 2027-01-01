@@ -76,6 +76,10 @@ void Theme::readSettings()
         m_announce = announce;
         emit announceChanged();
     }
+    if (const bool offer = settings.value("offerSave", true).toBool(); offer != m_offerSave) {
+        m_offerSave = offer;
+        emit offerSaveChanged();
+    }
     if (const QStringList hidden = settings.value("hidden").toStringList(); hidden != m_hidden) {
         m_hidden = hidden;
         emit hiddenChanged();
@@ -157,6 +161,15 @@ void Theme::setAnnounce(bool on)
     m_announce = on;
     QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("announce", on);
     emit announceChanged();
+}
+
+void Theme::setOfferSave(bool on)
+{
+    if (on == m_offerSave)
+        return;
+    m_offerSave = on;
+    QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("offerSave", on);
+    emit offerSaveChanged();
 }
 
 // Closes an open category, or opens a closed one.

@@ -1,5 +1,6 @@
 #include "appimages.h"
 #include "desktop.h"
+#include "trial.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -657,6 +658,11 @@ void AppImages::remove(const QString &id)
     m_items.removeIf([&id](const QVariant &item) { return item.toMap()[u"id"_s] == id; });
     record();
     emit changed();
+}
+
+bool AppImages::open(const QString &id) const
+{
+    return validId(id) && Trial::launch(Trial::line(menuFile(id)));
 }
 
 // ---- State ---- //
