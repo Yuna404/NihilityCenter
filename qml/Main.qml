@@ -538,7 +538,7 @@ ApplicationWindow {
                 Message { visible: grid.count === 0 && found.count === 0 && !answers.link; icon: "search"; title: Tr.t("nothing"); text: store.flathubProblem ? Tr.t("flathubHidden") + "\n" + Tr.t(store.flathubProblem) : Tr.t("nothingText") }
             }
         }
-        Component { id: installed; Installed { onOpened: key => window.opened = key } }
+        Component { id: installed; Installed { onOpened: key => window.opened = key; onBrowse: window.go("discover") } }
 
         Rectangle {
             id: footer

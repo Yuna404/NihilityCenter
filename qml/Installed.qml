@@ -8,6 +8,7 @@ Item {
 
     property string result: ""
     signal opened(string key)
+    signal browse()
 
     readonly property bool personal: { store.revision; return store.flakes.some(key => store.settings(key).length > 0); }
 
@@ -236,5 +237,10 @@ Item {
         apps: { catalog.count; return store.managed.map(key => Object.assign(catalog.app(key), { entry: key })); } // the catalog puts Nix and Flathub under one key
         onOpened: key => root.opened(key)
     }
-    Message { visible: mine.count === 0; icon: "check"; text: Tr.t("nothingInstalled") }
+    Message {
+        visible: mine.count === 0
+        icon: "check"
+        text: Tr.t("nothingInstalled")
+        PushButton { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t("heroButton"); onClicked: root.browse() }
+    }
 }
