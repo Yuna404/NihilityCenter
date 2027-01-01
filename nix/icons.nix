@@ -1,5 +1,5 @@
 # The pictures of the installed flakes, taken from what they build, else from their files.
-# { "github:owner/project/commit#package": { "icon": "/nix/store/...", "terminal": true, "name": "...", "homepage": "..." } }
+# { "github:owner/project/commit#package": { "icon": "/nix/store/...", "terminal": true, "name": "...", "homepage": "...", "package": "/nix/store/..." } }
 {
   lib,
   runCommand,
@@ -41,7 +41,8 @@ runCommand "nihility-center-icons" { nativeBuildInputs = [ jq ]; } ''
             name=$(grep -Ls '^NoDisplay=true' ${lib.head packages}/share/applications/*.desktop | awk '{ print length, $0 }' | sort -n | cut -d ' ' -f 2- | head -n 1 | xargs -r -d '\n' sed -n '/^\[Desktop Entry\]/,/^\[Desktop Action/s/^Name=//p' | head -n 1 || true)
           ''}
           jq -n --arg key ${lib.escapeShellArg key} --arg icon "$icon" --argjson terminal "$terminal" --arg name "$name" --arg homepage ${lib.escapeShellArg homepage} \
-            '{ $key, value: { $icon, $terminal, $name, $homepage } }'
+            --arg package ${lib.escapeShellArg (if packages == [ ] then "" else "${lib.head packages}")} \
+            '{ $key, value: { $icon, $terminal, $name, $homepage, $package } }'
         ''
       ) flakes
     )}

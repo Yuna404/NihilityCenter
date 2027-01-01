@@ -821,6 +821,10 @@ QStringList Store::line(const QString &key, const QString &packageName) const
     const QString name = key.section(u':', 1);
     if (key.startsWith("nix:"_L1))
         return packageName.isEmpty() ? QStringList() : Trial::command(packages({ packageName }));
+    if (key.startsWith("flake:"_L1)) {
+        const QString package = picture(key)[u"package"_s].toString();
+        return package.isEmpty() ? QStringList() : Trial::command({ package });
+    }
     const QString flatpak = QStandardPaths::findExecutable(u"flatpak"_s);
     if (!key.startsWith("flathub:"_L1) || flatpak.isEmpty() || !m_systemFlatpaks.contains(name)
         || QStandardPaths::locate(QStandardPaths::ApplicationsLocation, name + u".desktop"_s).isEmpty())

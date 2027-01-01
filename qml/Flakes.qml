@@ -63,7 +63,7 @@ Item {
     }
     function called(key) {
         const one = parts(key);
-        return one.label === "default" ? one.name : store.picture(key).name || one.label;
+        return store.picture(key).name || (one.label === "default" ? one.name : one.label);
     }
     function remove(key) {
         removal.ask(key, called(key), "", paths => { store.toggle(key); leftovers.plan(key, paths); });

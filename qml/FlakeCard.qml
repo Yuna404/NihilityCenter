@@ -17,9 +17,10 @@ Rectangle {
     readonly property bool gone: flakes.gone.includes(key)
     readonly property bool idle: { store.revision; return store.services(key).length > 0 && !store.settings(key).some(setting => setting.path[0] === "start"); }
     // "nvidia" says nothing about the application: its own name does, and the label goes below.
-    readonly property bool named: flake.label !== "default" && !!picture.name
+    readonly property bool named: !!picture.name
     readonly property string title: named ? picture.name : flake.label === "default" ? flake.name : flake.label
-    readonly property bool variant: named && !plain(title).includes(plain(flake.label)) && !plain(flake.label).includes(plain(title))
+    readonly property bool variant: named && flake.label !== "default" && !plain(title).includes(plain(flake.label)) && !plain(flake.label).includes(plain(title))
+    readonly property bool openable: { store.revision; return installed && store.canOpen(key, ""); }
     function plain(text) { return text.toLowerCase().replace(/[^a-z0-9]/g, ""); }
     signal updateAsked()
     signal settingsAsked()
@@ -125,7 +126,7 @@ Rectangle {
     // ---- The Big Button ---- //
     Text {
         visible: root.gone && root.installed
-        anchors { left: parent.left; right: parent.right; margins: 16; bottom: parent.bottom; bottomMargin: 16 }
+        anchors { left: start.visible ? start.right : parent.left; leftMargin: start.visible ? 10 : 16; right: parent.right; rightMargin: 16; bottom: parent.bottom; bottomMargin: 16 }
         height: 38
         verticalAlignment: Text.AlignVCenter
         text: Tr.t("flakeGone")
@@ -144,8 +145,18 @@ Rectangle {
         wrapMode: Text.WordWrap
     }
     PushButton {
+        id: start
+        visible: root.openable
+        anchors { left: parent.left; leftMargin: 16; bottom: parent.bottom; bottomMargin: 16 }
+        width: (parent.width - 42) / 2
+        kind: "soft"
+        text: Tr.t("openApp")
+        Accessible.name: text + " " + root.title
+        onClicked: store.open(root.key, "")
+    }
+    PushButton {
         visible: root.installed ? !root.gone && !root.fixed : true
-        anchors { left: parent.left; right: parent.right; margins: 16; bottom: parent.bottom; bottomMargin: 16 }
+        anchors { left: start.visible ? start.right : parent.left; leftMargin: start.visible ? 10 : 16; right: parent.right; rightMargin: 16; bottom: parent.bottom; bottomMargin: 16 }
         enabled: !root.installed || flakes.updatesLeft === 0
         kind: root.installed && root.fresh ? "primary" : "soft"
         text: Tr.t(!root.installed ? "cancel" : root.checking ? "flakeChecking" : "update")
