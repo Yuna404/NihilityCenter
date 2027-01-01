@@ -7,6 +7,7 @@ TunePage {
     title: Tr.t("myGames")
     text: Tr.t("gamesText")
     compositing: false
+    problem: !gaming.writable || gaming.failed ? Tr.t("gmLocked") : ""
     ready: true
     signal protonsAsked()
     property string query: ""
@@ -35,7 +36,6 @@ TunePage {
     }
 
     Note { visible: gaming.games.some(game => !game.wineland); title: Tr.t("gmOnlyWineland"); text: Tr.t("gaOnlyWinelandText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: root.protonsAsked() } }
-    Note { visible: !gaming.writable || gaming.failed; text: Tr.t("gmLocked") }
     Note { visible: gaming.games.length === 0; good: true; title: Tr.t("gaNone"); text: Tr.t("gaNoneText") }
     Field { finder: true; visible: gaming.games.length > 8; width: parent.width; placeholderText: Tr.t("gaSearch"); Accessible.name: placeholderText; onTextChanged: root.query = text }
 

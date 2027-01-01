@@ -7,6 +7,7 @@ TunePage {
     title: Tr.t("defaults")
     text: Tr.t("dfText")
     compositing: false
+    problem: defaults.problem ? Tr.t("dfProblem-" + defaults.problem) : ""
     ready: true
     actions: PushButton { visible: defaults.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: defaults.undo() }
 
@@ -16,7 +17,6 @@ TunePage {
     // An application can be installed, or chosen elsewhere, while the page is open.
     Connections { target: Qt.application; function onStateChanged() { if (Qt.application.state === Qt.ApplicationActive) defaults.refresh(); } }
 
-    Note { visible: defaults.problem !== ""; text: defaults.problem ? Tr.t("dfProblem-" + defaults.problem) : "" }
 
     Field { id: search; finder: true; width: Math.min(parent.width, 420); implicitHeight: 42; placeholderText: Tr.t("dfSearch"); Accessible.name: placeholderText }
 

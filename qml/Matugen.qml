@@ -7,6 +7,7 @@ TunePage {
     title: Tr.t("matugen")
     text: Tr.t("matugenText")
     compositing: false
+    problem: templates.problem ? Tr.t("tplProblem-" + templates.problem) : ""
     ready: true
     Component.onCompleted: templates.load()
     // It can have changed in the settings of the shell meanwhile.
@@ -71,7 +72,6 @@ TunePage {
         }
     }
 
-    Note { visible: templates.problem !== ""; text: templates.problem ? Tr.t("tplProblem-" + templates.problem) : "" }
     Note { visible: templates.waits; good: true; text: Tr.t("tplWaits") }
     Note { visible: templates.state === "offline"; text: Tr.t("tplOffline"); PushButton { kind: "soft"; text: Tr.t("tplAgain"); onClicked: templates.load() } }
 

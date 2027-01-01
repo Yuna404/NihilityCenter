@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// A page of settings of Niri or Umbriel: its title, the way back, what went wrong, then its content.
+// A page of settings of Niri or Umbriel: its title, the way back, its content, and what went wrong.
 Item {
     id: root
 
@@ -12,6 +12,8 @@ Item {
     property alias view: page
     property bool ready: compositor.ready
     property bool compositing: true // false for a page that is not about the compositor
+    // What went wrong. At the bottom of the window: always in sight, and nothing moves under the pointer.
+    property string problem: compositing && compositor.problem ? Tr.t("cmpProblem-" + compositor.problem).arg(compositor.name) : ""
 
     Component.onCompleted: if (compositing) compositor.refresh()
     onTitleChanged: page.contentY = 0
@@ -20,7 +22,7 @@ Item {
         id: page
         anchors.fill: parent
         clip: true
-        contentHeight: all.implicitHeight + 24
+        contentHeight: all.implicitHeight + 24 + (root.problem ? trouble.height : 0)
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { }
 
@@ -51,15 +53,6 @@ Item {
                 Text { visible: text !== ""; width: parent.width; text: root.text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
             }
 
-            Rectangle {
-                visible: root.compositing && compositor.problem !== ""
-                width: parent.width
-                height: trouble.implicitHeight + 24
-                radius: 12
-                color: theme.colors.warningSoft
-                Text { id: trouble; anchors { left: parent.left; right: parent.right; margins: 16; verticalCenter: parent.verticalCenter } text: compositor.problem ? Tr.t("cmpProblem-" + compositor.problem).arg(compositor.name) : ""; color: theme.colors.warning; font.pixelSize: 13; wrapMode: Text.WordWrap }
-            }
-
             Column {
                 id: content
                 visible: root.ready
@@ -67,6 +60,16 @@ Item {
                 spacing: 18
             }
         }
+    }
+    Rectangle {
+        id: trouble
+        anchors.bottom: parent.bottom
+        width: all.width
+        height: words.height
+        radius: words.radius
+        visible: root.problem !== ""
+        color: theme.colors.surface // the page does not show through
+        Note { id: words; text: root.problem }
     }
     Message { visible: !root.ready; icon: "settings"; title: Tr.t("cmpLoading") }
 }

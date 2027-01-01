@@ -43,6 +43,7 @@ Item {
             }
 
             Rectangle {
+                onVisibleChanged: if (visible) page.contentY = 0
                 visible: screens.problem !== ""
                 width: parent.width
                 height: trouble.implicitHeight + 24

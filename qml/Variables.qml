@@ -82,6 +82,7 @@ Item {
         title: Tr.t("variables")
         text: Tr.t("variablesText")
         compositing: false
+        problem: root.everywhere && (!gaming.writable || gaming.failed) ? Tr.t("gmLocked") : ""
         ready: true
 
         TuneCard {
@@ -90,7 +91,6 @@ Item {
             Setting { name: Tr.t("gvTarget"); note: Tr.t(root.proton !== "wineland" ? "gvTargetOnly" : root.everywhere ? "gvTargetText-all" : "gvTargetText-one"); Segments { name: Tr.t("gvTarget"); values: root.proton === "wineland" ? ["one", "all"] : ["one"]; current: root.target; label: value => Tr.t("gvTarget-" + value); onPicked: value => root.target = value } }
             Setting { visible: gaming.card !== ""; name: Tr.t("gvEveryCard"); note: Tr.t("gvEveryCardText"); Check { width: 24; height: 38; checked: root.everyCard; Accessible.name: Tr.t("gvEveryCard"); nextCheckState: () => checkState; onClicked: root.everyCard = !root.everyCard } }
         }
-        Note { visible: root.everywhere && (!gaming.writable || gaming.failed); text: Tr.t("gmLocked") }
         Note { visible: root.everywhere; text: Tr.t("gmEverywhereWarning") }
         Field { id: search; finder: true; width: parent.width; placeholderText: Tr.t("gvSearch"); Accessible.name: Tr.t("gvSearch") }
         Repeater {

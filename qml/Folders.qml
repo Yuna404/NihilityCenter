@@ -7,6 +7,7 @@ TunePage {
     title: Tr.t("iconset")
     text: Tr.t("iconsetText")
     compositing: false
+    problem: iconThemes.problem ? Tr.t("iconsetProblem-" + iconThemes.problem) : ""
     ready: true
     Component.onCompleted: { iconThemes.refresh(); first = iconThemes.current; }
 
@@ -69,7 +70,6 @@ TunePage {
         }
     }
 
-    Note { visible: iconThemes.problem !== ""; text: iconThemes.problem ? Tr.t("iconsetProblem-" + iconThemes.problem) : "" }
     TuneCard {
         visible: iconThemes.canPaint
         Setting {

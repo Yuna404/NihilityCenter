@@ -7,6 +7,7 @@ TunePage {
     title: Tr.t("presets")
     text: Tr.t("presetsText")
     compositing: false
+    problem: !gaming.writable || gaming.failed ? Tr.t("gmLocked") : ""
     ready: true
     signal protonsAsked()
     signal gamesAsked()
@@ -25,7 +26,6 @@ TunePage {
     function turn(on) { const all = {}; names.forEach(name => all[name] = on ? preset[name] ?? "" : ""); gaming.set(all); }
 
     Note { title: Tr.t("gmOnlyWineland"); text: Tr.t("gmOnlyWinelandText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: root.protonsAsked() } }
-    Note { visible: !gaming.writable || gaming.failed; text: Tr.t("gmLocked") }
 
     TuneCard {
         title: Tr.t("gmCard")
