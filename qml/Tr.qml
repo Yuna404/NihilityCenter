@@ -456,6 +456,7 @@ QtObject {
         "er-rule": ["NixOS refuses this configuration", "NixOS refuse cette config"],
         "erText-rule": ["It says: %1", "Il dit : %1"],
         "er-collision": ["Two applications bring the same file", "Deux applis apportent le même fichier"],
+        "erText-restore": ["This backup needs it. Try a more recent backup.", "Cette sauvegarde en a besoin. Essaie une sauvegarde plus récente."],
         "erText-collision": ["They cannot be installed together. Take off the one you just added.", "Elles ne peuvent pas être installées ensemble. Retire celle que tu viens d'ajouter."],
         "updates": ["Updates", "Mises à jour"],
         "updVersion": ["NihilityOS of %1", "NihilityOS du %1"],
@@ -556,6 +557,7 @@ QtObject {
         "backupRestoreText": ["Your system is built with this backup first. If that fails, nothing changes. If it works, your configuration of now is saved too, then replaced.",
                               "Ton système est d'abord construit avec cette sauvegarde. Si ça échoue, rien ne change. Si ça marche, ta config actuelle est sauvegardée aussi, puis remplacée."],
         "backupAgree": ["I want to go back to this configuration", "Je veux revenir à cette config"],
+        "backupShowShort": ["Folder", "Dossier"],
         "backupShow": ["Open the folder", "Ouvrir le dossier"],
         "backupWhere": ["Backups go to %1", "Les sauvegardes vont dans %1"],
         "backupIn": ["Kept in %1", "Rangée dans %1"],
@@ -2003,11 +2005,12 @@ QtObject {
         return parts.length > 1 ? parts.pop().split("\n")[0].replace(/\.service\b/g, "") : "";
     }
     // The title and the advice for an error, from report.cause().
-    function trouble(cause) {
+    // A package cannot be taken off a backup: another backup is the way out.
+    function trouble(cause, restoring = false) {
         const fill = key => words[key][french ? 1 : 0].split("%1").join(cause.subject);
         const place = (cause.place ?? "").split(":");
         const where = !place[0] ? "" : place[1] ? " " + t("er-placeLine").arg(place[0]).arg(place[1]) : " " + t("er-place").arg(place[0]);
-        return cause.key ? { title: fill("er-" + cause.key), text: fill("erText-" + cause.key) + where } : { title: "", text: "" };
+        return cause.key ? { title: fill("er-" + cause.key), text: restoring && ["gone", "hash", "build", "insecure", "broken", "platform", "collision"].includes(cause.key) ? t("erText-restore") : fill("erText-" + cause.key) + where } : { title: "", text: "" };
     }
 
     // The first start and the backups have their own version of some texts.

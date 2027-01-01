@@ -309,11 +309,10 @@ Item {
                     spacing: 4
                     Text { width: parent.width; text: root.current ? root.titleOf(root.current) : ""; color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                     Text { width: parent.width; text: root.current ? root.when(root.current.date, true) : ""; color: theme.quiet; font.pixelSize: 14; wrapMode: Text.WordWrap }
-                    Text { width: parent.width; text: Tr.t("backupIn").arg(backups.shown(root.chosen)); color: theme.colors.textMuted; font.pixelSize: 12; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                     Text { visible: root.current?.pinned ?? false; width: parent.width; text: Tr.t("backupPinned"); color: theme.colors.accent; font.pixelSize: 13; wrapMode: Text.WordWrap }
                 }
                 Text { width: parent.width; text: Tr.t("backupConfigText"); color: theme.quiet; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
-                Text { visible: !(root.current?.center ?? true); width: parent.width; text: Tr.t("backupOld"); color: theme.colors.warning; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
+                Text { visible: !(root.current?.center ?? true) && !(root.found?.failed ?? false); width: parent.width; text: Tr.t("backupOld"); color: theme.colors.warning; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
                 Rectangle { width: parent.width; height: 1; color: theme.colors.border }
                 Text {
                     width: parent.width
@@ -337,24 +336,27 @@ Item {
                         names: (root.found?.files ?? []).filter(file => file.kind === modelData[0]).map(file => file.name === "flake.lock" ? file.name + "  ·  " + Tr.t("backupLock") : file.name)
                     }
                 }
+                Text { width: parent.width; text: Tr.t("backupIn").arg(backups.shown(root.chosen)); color: theme.colors.textMuted; font.pixelSize: 12; wrapMode: Text.Wrap; textFormat: Text.PlainText }
             }
         }
         Column {
             id: buttons
+            readonly property bool small: width < 280
             visible: !!root.current
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 20 }
             spacing: 10
             Text { visible: store.pendingCount > 0; width: parent.width; text: Tr.t("historyBusy"); color: theme.colors.warning; font.pixelSize: 13; wrapMode: Text.WordWrap }
             Flow {
                 width: parent.width
-                spacing: 10
-                PushButton {
+                spacing: buttons.small ? 8 : 10
+                component Act: PushButton { implicitHeight: buttons.small ? 32 : 38; leftPadding: buttons.small ? 13 : 18; rightPadding: leftPadding; font.pixelSize: buttons.small ? 13 : 14 }
+                Act {
                     enabled: root.free && root.ready && !root.same && !(root.found?.failed ?? false)
                     text: Tr.t("restore")
                     onClicked: confirm.open()
                 }
-                PushButton { kind: "soft"; text: Tr.t("backupShow"); onClicked: backups.show(root.chosen) }
-                PushButton { enabled: !(root.current?.pinned ?? false) && !backups.saving; kind: "danger"; text: Tr.t("delete"); onClicked: erase.open() }
+                Act { kind: "soft"; text: Tr.t(buttons.small ? "backupShowShort" : "backupShow"); Accessible.name: Tr.t("backupShow"); onClicked: backups.show(root.chosen) }
+                Act { enabled: !(root.current?.pinned ?? false) && !backups.saving; kind: "danger"; text: Tr.t("delete"); onClicked: erase.open() }
             }
         }
         Message { visible: !root.current; icon: "backup"; text: Tr.t("backupConfigText") }

@@ -115,8 +115,8 @@ Rectangle {
                     id: why
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
                     spacing: 5
-                    Text { width: parent.width; text: Tr.trouble(root.cause).title; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-                    Text { width: parent.width; text: Tr.trouble(root.cause).text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    Text { width: parent.width; text: Tr.trouble(root.cause, root.restoring).title; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    Text { width: parent.width; text: Tr.trouble(root.cause, root.restoring).text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                 }
             }
             Text {
@@ -223,7 +223,7 @@ Rectangle {
                 Row {
                     spacing: 10
                     PushButton { kind: "soft"; text: Tr.t("details"); visible: store.log !== ""; onClicked: root.showLog = !root.showLog }
-                    CopyReport { id: copier; tip: false; visible: root.reported; shown: [headline.text, reason.text, root.cause.key ? Tr.trouble(root.cause).title : ""].filter(part => part).join("\n") }
+                    CopyReport { id: copier; tip: false; visible: root.reported; shown: [headline.text, reason.text, root.cause.key ? Tr.trouble(root.cause, root.restoring).title : ""].filter(part => part).join("\n") }
                 }
                 Row {
                     anchors.right: parent.right
