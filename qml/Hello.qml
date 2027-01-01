@@ -107,8 +107,8 @@ ApplicationWindow {
     Connections { target: app; function onPageAsked(page) { if (window.pages.includes(page)) window.go(page); } }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: app.quit() }
 
-    component Title: Text { width: parent.width; color: theme.colors.text; font.pixelSize: 29; font.weight: Font.Bold; wrapMode: Text.WordWrap }
-    component Words: Text { width: parent.width; color: theme.quiet; font.pixelSize: 15; lineHeight: 1.25; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
+    component Title: Text { Accessible.role: Accessible.StaticText; Accessible.name: text; width: parent.width; color: theme.colors.text; font.pixelSize: 29; font.weight: Font.Bold; wrapMode: Text.WordWrap }
+    component Words: Text { Accessible.role: Accessible.StaticText; Accessible.name: text; width: parent.width; color: theme.quiet; font.pixelSize: 15; lineHeight: 1.25; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
 
     Rectangle {
         id: scene

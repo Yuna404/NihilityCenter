@@ -364,6 +364,7 @@ Item {
                     leftPadding: 18
                     rightPadding: 18
                     placeholderText: Tr.t("flakeField")
+                    Accessible.name: placeholderText
                     placeholderTextColor: theme.colors.textMuted
                     color: theme.colors.text
                     selectionColor: theme.colors.accent

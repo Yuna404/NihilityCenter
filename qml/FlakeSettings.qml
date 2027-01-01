@@ -181,6 +181,7 @@ Popup {
                 leftPadding: 18
                 rightPadding: 18
                 placeholderText: Tr.t("setSearch").arg(root.options.length)
+                Accessible.name: placeholderText
                 placeholderTextColor: theme.colors.textMuted
                 color: theme.colors.text
                 selectionColor: theme.colors.accent

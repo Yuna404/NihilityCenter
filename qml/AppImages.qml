@@ -94,6 +94,7 @@ Flickable {
                         rightPadding: 18
                         enabled: !root.busy
                         placeholderText: Tr.t("appimageLink")
+                        Accessible.name: placeholderText
                         placeholderTextColor: theme.colors.textMuted
                         color: theme.colors.text
                         selectionColor: theme.colors.accent

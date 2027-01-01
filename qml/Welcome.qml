@@ -9,6 +9,8 @@ Rectangle {
     color: Qt.alpha(theme.colors.window, 1 - theme.transparency)
 
     component Title: Text {
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
         color: theme.colors.text
         font.pixelSize: 15
         font.weight: Font.DemiBold
@@ -24,6 +26,8 @@ Rectangle {
         Column { id: inside; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 } spacing: 10 }
     }
     component Paragraph: Text {
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
         width: parent.width
         color: theme.colors.textMuted
         font.pixelSize: 13

@@ -177,6 +177,7 @@ Rectangle {
                     echoMode: TextInput.Password
                     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                     placeholderText: Tr.t("passwordField")
+                    Accessible.name: placeholderText
                     placeholderTextColor: theme.colors.textMuted
                     color: theme.colors.text
                     selectionColor: theme.colors.accent

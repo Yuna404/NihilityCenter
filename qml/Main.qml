@@ -387,6 +387,7 @@ ApplicationWindow {
                 rightPadding: 40
                 focus: window.inStore
                 placeholderText: Tr.t("search")
+                Accessible.name: placeholderText
                 placeholderTextColor: theme.colors.textMuted
                 color: theme.colors.text
                 selectionColor: theme.colors.accent

@@ -75,6 +75,7 @@ Sheet {
             maximumLength: 60
             enabled: !root.waiting
             placeholderText: Tr.t("saveName")
+            Accessible.name: placeholderText
             placeholderTextColor: theme.colors.textMuted
             color: theme.colors.text
             selectionColor: theme.colors.accent
