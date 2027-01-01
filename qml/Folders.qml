@@ -60,7 +60,7 @@ TunePage {
                         spacing: 8
                         Repeater {
                             model: ["folder", "folder-download", "folder-pictures", "utilities-terminal"]
-                            Image { required property string modelData; width: 42; height: 42; asynchronous: true; source: "image://folders/" + encodeURIComponent(tile.modelData.id) + "/" + modelData; sourceSize: Qt.size(84, 84); fillMode: Image.PreserveAspectFit }
+                            Image { required property string modelData; visible: status !== Image.Error; width: 42; height: 42; asynchronous: true; source: "image://folders/" + encodeURIComponent(tile.modelData.id) + "/" + modelData; sourceSize: Qt.size(84, 84); fillMode: Image.PreserveAspectFit }
                         }
                     }
                     Text { visible: !!tile.modelData.own; anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 26 } text: tile.modelData.id === "dux-icons" ? Tr.t("iconsetOwn") : Tr.t("pointerGone"); color: theme.quiet; font.pixelSize: 12 }
