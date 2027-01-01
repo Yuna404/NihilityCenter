@@ -9,6 +9,7 @@
 #include "defaults.h"
 #include "flakes.h"
 #include "gaming.h"
+#include "recap.h"
 #include "shaders.h"
 #include "leftovers.h"
 #include "permissions.h"
@@ -116,6 +117,7 @@ private:
     Report m_report;
     Protons m_protons;
     Gaming m_gaming;
+    Recap m_recap;
     Shaders m_shaders;
     Wizard m_wizard;
     Theme m_theme;

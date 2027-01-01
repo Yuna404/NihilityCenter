@@ -1582,11 +1582,15 @@ void Store::activate(const QString &system)
 void Store::runAsRoot(const QStringList &command)
 {
     m_command = command;
+    m_asking = true;
     setState(u"activating"_s);
     startHelper(qEnvironmentVariable("NIHILITY_CENTER_PKEXEC", u"pkexec"_s), QStringList { u"--disable-internal-agent"_s } + command,
         [this](int code) {
+            m_asking = false;
             // Refused by the user or by the rules: the answer is no. Any other 127 means that pkexec could not ask.
-            if (code == 126 || (code == 127 && m_answer.contains("Not authorized")))
+            if (m_state == "cancelling"_L1)
+                finish(u"idle"_s);
+            else if (code == 126 || (code == 127 && m_answer.contains("Not authorized")))
                 finish(u"failed"_s, u"password"_s);
             else if (code == 127)
                 askPassword();
@@ -1647,6 +1651,10 @@ QProcess *Store::startHelper(const QString &program, const QStringList &argument
         m_answer += data;
         appendLog(QByteArray(data).replace("nihility-center-activate: start\n", "nihility-center: installing\n"));
         // The first line of the helper: the password was right.
+        if (m_asking && m_answer.contains("nihility-center-activate: start")) {
+            m_asking = false;
+            emit stateChanged();
+        }
         if (m_checking && m_answer.contains("nihility-center-activate: start")) {
             m_checking = false;
             m_lastLine.clear();
@@ -1696,6 +1704,12 @@ void Store::cancel()
 {
     if (m_state == "password"_L1 && !m_checking) {
         finish(u"idle"_s);
+        return;
+    }
+    // Once the password is right, pkexec belongs to root and this is refused: a change that started is never cut.
+    if (m_asking && m_process && m_state == "activating"_L1) {
+        if (::kill(m_process->processId(), SIGTERM) == 0)
+            setState(u"cancelling"_s);
         return;
     }
     if (m_state != "building"_L1 || !m_process)

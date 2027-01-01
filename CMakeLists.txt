@@ -42,7 +42,7 @@ qt_add_executable(nihility-center
   src/report.cpp src/report.h
   src/updates.cpp src/updates.h src/news.cpp src/news.h
   src/protons.cpp src/protons.h
-  src/gaming.cpp src/gaming.h
+  src/gaming.cpp src/gaming.h src/recap.cpp src/recap.h
   src/defaults.cpp src/defaults.h
   src/shaders.cpp src/shaders.h
   src/wizard.cpp src/wizard.h
@@ -112,6 +112,9 @@ if(BUILD_TESTING)
   qt_add_executable(test-gaming tests/gaming.cpp src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/shaders.cpp src/shaders.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-gaming PRIVATE Qt6::Test Qt6::Gui Qt6::Network)
   add_test(NAME gaming COMMAND test-gaming)
+  qt_add_executable(test-recap tests/recap.cpp src/recap.cpp src/recap.h src/protons.cpp src/protons.h src/gaming.cpp src/gaming.h src/shaders.cpp src/shaders.h src/configtext.cpp src/configtext.h)
+  target_link_libraries(test-recap PRIVATE Qt6::Test Qt6::Gui Qt6::Network)
+  add_test(NAME recap COMMAND test-recap)
   qt_add_executable(test-defaults tests/defaults.cpp src/defaults.cpp src/defaults.h src/desktop.h src/configtext.cpp src/configtext.h)
   qt_add_resources(test-defaults groups PREFIX /qt/qml/NihilityCenter FILES data/filetypes.json)
   target_link_libraries(test-defaults PRIVATE Qt6::Test)

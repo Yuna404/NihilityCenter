@@ -40,27 +40,6 @@ uint number(const QString &path)
     return file.open(QIODevice::ReadOnly) ? QString::fromLatin1(file.readAll()).trimmed().toUInt(nullptr, 16) : 0;
 }
 
-// The wide picture of a game: the one that the person chose in Steam, or the one that Steam keeps, sometimes one folder deeper.
-QString banner(const QString &steam, const QString &id)
-{
-    QStringList places;
-    for (const QString &person : QDir(steam + u"/userdata"_s).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
-        for (const auto end : { ".png"_L1, ".jpg"_L1 })
-            places << steam + u"/userdata/"_s + person + u"/config/grid/"_s + id + end;
-    const QString cache = steam + u"/appcache/librarycache/"_s;
-    const QStringList deeper = QDir(cache + id).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-    for (const auto name : { "header.jpg"_L1, "library_header.jpg"_L1, "library_hero.jpg"_L1 }) {
-        places << cache + id + u'/' + name;
-        for (const QString &folder : deeper)
-            places << cache + id + u'/' + folder + u'/' + name;
-        places << cache + id + u'_' + name; // before 2025
-    }
-    for (const QString &place : std::as_const(places))
-        if (QFileInfo(place).isFile())
-            return QUrl::fromLocalFile(place).toString();
-    return {};
-}
-
 // The best card of this computer: a processor often has a small one of its own.
 QString findCard()
 {
@@ -207,6 +186,26 @@ void Gaming::write(const QString &part, const QVariantMap &variables)
 }
 
 // ---- One game ---- //
+
+QString Gaming::banner(const QString &steam, const QString &id)
+{
+    QStringList places;
+    for (const QString &person : QDir(steam + u"/userdata"_s).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+        for (const auto end : { ".png"_L1, ".jpg"_L1 })
+            places << steam + u"/userdata/"_s + person + u"/config/grid/"_s + id + end;
+    const QString cache = steam + u"/appcache/librarycache/"_s;
+    const QStringList deeper = QDir(cache + id).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const auto name : { "header.jpg"_L1, "library_header.jpg"_L1, "library_hero.jpg"_L1 }) {
+        places << cache + id + u'/' + name;
+        for (const QString &folder : deeper)
+            places << cache + id + u'/' + folder + u'/' + name;
+        places << cache + id + u'_' + name; // before 2025
+    }
+    for (const QString &place : std::as_const(places))
+        if (QFileInfo(place).isFile())
+            return QUrl::fromLocalFile(place).toString();
+    return {};
+}
 
 void Gaming::setGame(const QString &id, const QVariantMap &variables)
 {

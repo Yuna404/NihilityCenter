@@ -55,7 +55,7 @@ private slots:
         QVERIFY(QDir(m_folder.path()).mkpath(u"flake"_s) && QDir(m_folder.path()).mkpath(u"bin"_s));
         // A build lasts as long as the file "wait" is there.
         write(u"bin/nix"_s, "#!/bin/sh\ntouch \"$TEST_FOLDER/building\"\nwhile [ -e \"$TEST_FOLDER/wait\" ]; do sleep 0.05; done\n[ ! -e \"$TEST_FOLDER/broken\" ] || exit 1\necho \"${TEST_SYSTEM:-/nix/store/fake}\"\n", true);
-        write(u"bin/pkexec"_s, "#!/bin/sh\necho 'nihility-center-activate: start'\nwhile [ -e \"$TEST_FOLDER/hang\" ]; do touch \"$TEST_FOLDER/installing\"; sleep 0.05; done\n", true);
+        write(u"bin/pkexec"_s, "#!/bin/sh\n[ ! -e \"$TEST_FOLDER/silent\" ] || exec sleep 30\necho 'nihility-center-activate: start'\nwhile [ -e \"$TEST_FOLDER/hang\" ]; do touch \"$TEST_FOLDER/installing\"; sleep 0.05; done\n", true);
         write(u"bin/nihilityos-shell"_s, "#!/bin/sh\nsed -i \"s/shell = .*/shell = \\\"$1\\\";/\" \"$2/vars.nix\"\n", true);
         qputenv("TEST_FOLDER", m_folder.path().toLocal8Bit());
         qputenv("NIHILITY_CENTER_PROFILE", path(u"profile"_s).toLocal8Bit());
@@ -144,6 +144,34 @@ private slots:
             store.recover();
             QCOMPARE(list(), started ? QStringList({ u"htop"_s, u"vlc"_s }) : QStringList({ u"vlc"_s }));
         }
+    }
+
+    // The password window went away without an answer: a cancel puts everything back, and the next try works.
+    void cancelsThePassword()
+    {
+        QFile::remove(path(u"wait"_s));
+        write(u"silent"_s, {});
+        Store store(setup());
+        store.recover();
+        store.toggle(u"nix:gimp"_s);
+        store.apply();
+        QTRY_COMPARE(store.state(), u"activating"_s);
+        QVERIFY(store.asking());
+        store.cancel();
+        QTRY_COMPARE(store.state(), u"idle"_s);
+        QVERIFY(!store.asking());
+        QCOMPARE(list(), QStringList({ u"vlc"_s }));
+        QCOMPARE(store.pendingCount(), 1);
+
+        QFile::remove(path(u"silent"_s));
+        write(u"hang"_s, {});
+        store.apply();
+        QTRY_VERIFY(store.state() == "activating"_L1 && !store.asking());
+        store.cancel(); // too late
+        QCOMPARE(store.state(), u"activating"_s);
+        QFile::remove(path(u"hang"_s));
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QCOMPARE(list(), QStringList({ u"gimp"_s, u"vlc"_s }));
     }
 
     // The helper goes on after a crash: nothing moves before its end.

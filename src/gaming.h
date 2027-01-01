@@ -45,6 +45,8 @@ public:
     Q_INVOKABLE void copy(const QString &text);
 
     static QString file();
+    // The wide picture of a game: the one that the person chose in Steam, or the one that Steam keeps, sometimes one folder deeper.
+    static QString banner(const QString &steam, const QString &id);
     static QVariantMap read(const QString &text, const QString &wanted = QStringLiteral("global"));
     // Only touches the lines of these variables in [global], or in the part of a game.
     static QString edit(const QString &text, const QVariantMap &variables, const QString &wanted = QStringLiteral("global"));

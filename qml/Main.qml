@@ -15,7 +15,7 @@ ApplicationWindow {
         "nihility-store": [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["appimages", "package"], ["installed", "check"]],
         "nihility-center": [["overview", "computer"]].concat(updates.available ? [["updates", "sync"]] : [], [["defaults", "open"], ["backup", "backup"], ["storage", "disk"]]),
         "nihility-customisation": !compositor.available ? [] : [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["motion", "motion"], ["iconset", "folder"], ["looks", "image"]], templates.shell ? [["matugen", "palette"]] : []),
-        "nihility-gaming": [["protons", "package"], ["presets", "rocket"], ["games", "game"], ["variables", "settings"], ["shaders", "chip"]]
+        "nihility-gaming": [["protons", "package"], ["presets", "rocket"], ["games", "game"], ["variables", "settings"], ["shaders", "chip"], ["recap", "star"]]
     })[app.id]
     readonly property var systemPages: inStore ? [["services", "power"], ["desktops", "desktop"]] : []
     function has(name) { return pagesHere.concat(systemPages).some(entry => entry[0] === name); }
@@ -32,15 +32,22 @@ ApplicationWindow {
     readonly property bool ready: catalog.count > 0
     readonly property var tuned: ["look", "windows", "input"] // the pages of settings of Niri or Umbriel
 
-    width: 1180
-    height: 780
+    // On a small screen, room is left for the bar. Never below the minimum: without a screen, its size is 0.
+    width: Math.max(minimumWidth, Math.min(1280, Screen.width - 40))
+    height: Math.max(minimumHeight, Math.min(800, Screen.height - 100))
     minimumWidth: 760
     minimumHeight: 520
     visible: true
     title: app.name
     color: "transparent"
     onClosing: close => { close.accepted = false; app.closeWindow(); }
-    Component.onCompleted: if (inStore) appimages.restoreAll()
+    Component.onCompleted: {
+        // Chosen once: a screen that leaves or comes does not change the window.
+        width = width;
+        height = height;
+        if (inStore)
+            appimages.restoreAll();
+    }
     // Also when the window comes back from the tray.
     onVisibleChanged: if (visible && inGaming) protons.refresh()
     Connections { target: app; function onPageAsked(page) { if (window.has(page) && !window.held) window.go(page); } }
@@ -417,7 +424,7 @@ ApplicationWindow {
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
                     active: window.page !== "" && (!window.inStore || window.ready || (["services", "desktops"].concat(catalog.error ? ["installed", "flakes", "appimages"] : []).includes(window.page) && window.query === ""))
-                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "iconset" ? foldersPage : window.page === "looks" ? looksPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "games" ? gamesPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
+                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "iconset" ? foldersPage : window.page === "looks" ? looksPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "games" ? gamesPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "recap" ? recapPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
                 }
                 Details {
                     id: details
@@ -463,6 +470,7 @@ ApplicationWindow {
         Component { id: gamesPage; Games { onProtonsAsked: window.go("protons") } }
         Component { id: variablesPage; Variables { } }
         Component { id: shadersPage; Shaders { } }
+        Component { id: recapPage; Recap { } }
         Component { id: startupPage; Startup { } }
         Component { id: shortcutsPage; Shortcuts { } }
         Component { id: storagePage; Storage { onVersionsAsked: versions.open() } }

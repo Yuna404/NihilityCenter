@@ -5,6 +5,7 @@ import QtQuick.Controls.Basic
 Rectangle {
     id: root
 
+    readonly property bool stoppable: step === "building" || (step === "activating" && store.asking)
     readonly property bool working: ["building", "activating", "cancelling"].includes(step)
     readonly property bool asking: step === "password"
     property bool showLog: false
@@ -209,12 +210,12 @@ Rectangle {
                 }
                 PushButton {
                     anchors.right: parent.right
-                    visible: !root.asking && (root.step === "building" || !root.working)
-                    kind: root.step === "building" ? "soft" : "primary"
-                    enabled: root.step === "building" || !leftovers.erasing
-                    text: Tr.t(root.step === "building" ? "cancel" : root.settingUp && root.step === "done" ? "openStore" : "close")
+                    visible: !root.asking && (root.stoppable || !root.working)
+                    kind: root.stoppable ? "soft" : "primary"
+                    enabled: root.stoppable || !leftovers.erasing
+                    text: Tr.t(root.stoppable ? "cancel" : root.settingUp && root.step === "done" ? "openStore" : "close")
                     onClicked: {
-                        if (store.state === "building") {
+                        if (root.stoppable) {
                             store.cancel();
                         } else if (root.settingUp && root.step === "done") {
                             app.finishSetup();
