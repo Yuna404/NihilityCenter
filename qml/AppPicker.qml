@@ -33,11 +33,10 @@ PushButton {
         width: 320
         transformOrigin: above ? Popup.BottomLeft : Popup.TopLeft
         focus: true
-        onAboutToShow: { search.clear(); if (root.windows) compositor.refreshWindows(); }
-        onOpened: search.forceActiveFocus()
+        onAboutToShow: { search.clear(); list.currentIndex = 0; if (root.windows) compositor.refreshWindows(); }
         contentItem: Column {
             spacing: 6
-            Field { id: search; width: parent.width; placeholderText: Tr.t("pickSearch"); onAccepted: if (list.count > 0) list.take(root.items[Math.max(0, list.currentIndex)]); Keys.onDownPressed: list.incrementCurrentIndex(); Keys.onUpPressed: list.decrementCurrentIndex() }
+            Field { id: search; focus: true; width: parent.width; placeholderText: Tr.t("pickSearch"); onAccepted: if (list.count > 0) list.take(root.items[Math.max(0, list.currentIndex)]); Keys.onDownPressed: list.incrementCurrentIndex(); Keys.onUpPressed: list.decrementCurrentIndex() }
             ListView {
                 id: list
                 function take(app) { menu.close(); root.picked(app); }
