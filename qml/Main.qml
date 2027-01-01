@@ -32,16 +32,22 @@ ApplicationWindow {
     readonly property bool ready: catalog.count > 0
     readonly property var tuned: ["look", "windows", "input"] // the pages of settings of Niri or Umbriel
 
-    // On a small screen, room is left for the bar.
-    width: Math.min(1280, Screen.width - 40)
-    height: Math.min(800, Screen.height - 100)
+    // On a small screen, room is left for the bar. Never below the minimum: without a screen, its size is 0.
+    width: Math.max(minimumWidth, Math.min(1280, Screen.width - 40))
+    height: Math.max(minimumHeight, Math.min(800, Screen.height - 100))
     minimumWidth: 760
     minimumHeight: 520
     visible: true
     title: app.name
     color: "transparent"
     onClosing: close => { close.accepted = false; app.closeWindow(); }
-    Component.onCompleted: if (inStore) appimages.restoreAll()
+    Component.onCompleted: {
+        // Chosen once: a screen that leaves or comes does not change the window.
+        width = width;
+        height = height;
+        if (inStore)
+            appimages.restoreAll();
+    }
     // Also when the window comes back from the tray.
     onVisibleChanged: if (visible && inGaming) protons.refresh()
     Connections { target: app; function onPageAsked(page) { if (window.has(page) && !window.held) window.go(page); } }
