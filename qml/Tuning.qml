@@ -63,26 +63,7 @@ TunePage {
             title: Tr.t("cmpGroup-" + modelData)
             Repeater {
                 model: root.items.filter(item => item.group === card.modelData)
-                Loader {
-                    id: place
-                    required property var modelData
-                    readonly property string text: "cmp-" + modelData.id
-                    readonly property var value: compositor.values[modelData.id]
-                    function put(value) { compositor.set(modelData.id, value); }
-                    width: parent.width
-                    sourceComponent: modelData.id === "cursorTheme" ? pointers : modelData.id === "shotPath" ? shots : modelData.id === "layoutMode" ? layouts : line
-                    Component { id: pointers; PointerPicker { themes: place.modelData.choices; current: place.value ?? ""; onPicked: value => place.put(value) } }
-                    Component { id: shots; ShotFolder { path: place.value ?? "" } }
-                    Component { id: layouts; LayoutPicker { choices: place.modelData.choices; current: place.value; onPicked: value => place.put(value) } }
-                    Component {
-                        id: line
-                        Setting {
-                            name: Tr.t(place.text)
-                            note: Tr.words[place.text + "Text"] ? Tr.t(place.text + "Text") : ""
-                            SettingControl { name: parent.parent.name; setting: place.modelData; value: place.value; onPicked: value => place.put(value) }
-                        }
-                    }
-                }
+                TuneLine { }
             }
         }
     }

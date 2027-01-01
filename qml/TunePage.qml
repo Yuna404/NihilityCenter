@@ -48,7 +48,7 @@ Item {
                         PushButton { visible: root.compositing && compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
                     }
                 }
-                Text { width: parent.width; text: root.text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
+                Text { visible: text !== ""; width: parent.width; text: root.text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
             }
 
             Rectangle {

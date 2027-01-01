@@ -29,7 +29,7 @@ ApplicationWindow {
     property string opened: ""
     property string wantedService: ""
     property string wantedFlake: "" // a link typed in the search at the top
-    readonly property string query: search.text.trim()
+    readonly property string query: (inStore ? search : seek).text.trim()
     readonly property bool ready: catalog.count > 0
     readonly property var tuned: ["look", "windows", "input"] // the pages of settings of Niri or Umbriel
 
@@ -122,6 +122,7 @@ ApplicationWindow {
         wantedService = "";
         wantedFlake = "";
         search.clear();
+        seek.clear();
         opened = "";
         page = name;
     }
@@ -134,7 +135,7 @@ ApplicationWindow {
     }
 
     Shortcut { sequences: [StandardKey.Find]; enabled: window.inStore && !wizard.needed; onActivated: search.forceActiveFocus() }
-    Shortcut { sequence: "Escape"; enabled: store.state === "idle" && (window.opened !== "" || search.text !== ""); onActivated: window.opened ? window.opened = "" : search.clear() }
+    Shortcut { sequence: "Escape"; enabled: store.state === "idle" && window.inStore && (window.opened !== "" || search.text !== ""); onActivated: window.opened ? window.opened = "" : search.clear() }
     Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: !wizard.needed && !window.held; onActivated: window.turn(1) }
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !wizard.needed && !window.held; onActivated: window.turn(-1) }
     Shortcut { sequences: [StandardKey.Close]; onActivated: app.closeWindow() }
@@ -322,6 +323,15 @@ ApplicationWindow {
                 label: value => value === "dms" ? "DMS" : "Noctalia"
                 onPicked: value => saveFirst.ask(() => store.changeShell(value), { title: Tr.t("shellSure").arg(label(value)), text: Tr.t("shellSureText-" + value) })
             }
+            Field {
+                id: seek
+                anchors { left: parent.left; right: parent.right; top: shells.visible ? shells.bottom : brand.bottom; topMargin: visible ? 16 : 0; leftMargin: 12; rightMargin: 12 }
+                visible: window.inCustomisation && compositor.available
+                height: visible ? implicitHeight : 0
+                finder: !["shortcuts", "matugen"].includes(window.page) || text !== "" // these two have their own search
+                placeholderText: Tr.t("seek")
+                Accessible.name: placeholderText
+            }
             Flickable {
                 id: roll
                 // The page on screen stays in sight in a small window.
@@ -329,7 +339,7 @@ ApplicationWindow {
                     const top = entry.mapToItem(menu, 0, 0).y;
                     contentY = Math.max(0, Math.min(Math.max(contentY, top + entry.height - height), top));
                 }
-                anchors { left: parent.left; right: parent.right; top: shells.visible ? shells.bottom : brand.bottom; bottom: about.top; topMargin: 20; bottomMargin: 8; leftMargin: 12; rightMargin: 12 }
+                anchors { left: parent.left; right: parent.right; top: seek.bottom; bottom: about.top; topMargin: 20; bottomMargin: 8; leftMargin: 12; rightMargin: 12 }
                 contentHeight: menu.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -452,7 +462,7 @@ ApplicationWindow {
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
                     active: window.page !== "" && (!window.inStore || window.ready || (["services", "desktops"].concat(catalog.error ? ["installed", "flakes", "appimages"] : []).includes(window.page) && window.query === ""))
-                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "iconset" ? foldersPage : window.page === "looks" ? looksPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "games" ? gamesPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "recap" ? recapPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
+                    sourceComponent: window.query !== "" ? (window.inStore ? results : foundPage) : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "iconset" ? foldersPage : window.page === "looks" ? looksPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "games" ? gamesPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "recap" ? recapPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
                 }
                 Details {
                     id: details
@@ -486,6 +496,7 @@ ApplicationWindow {
         Component { id: desktopsPage; Desktops { wanted: window.wantedService } }
         Component { id: screensPage; Screens { } }
         Component { id: tuningPage; Tuning { page: window.page } }
+        Component { id: foundPage; Found { wanted: window.query; pages: window.pagesHere.map(entry => entry[0]); onOpened: page => window.go(page) } }
         Component { id: rulesPage; Rules { } }
         Component { id: motionPage; Animations { } }
         Component { id: matugenPage; Matugen { } }
