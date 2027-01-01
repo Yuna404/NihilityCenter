@@ -9,6 +9,7 @@ Item {
     property var nixDetails: ({})
     signal closed()
     signal serviceAsked(string id)
+    signal opened(string key)
 
     onAppKeyChanged: {
         app = appKey ? catalog.app(appKey) : {};
@@ -17,6 +18,7 @@ Item {
         wanted = "";
         refused = "";
         seen = {};
+        editions.shown = (app.editions ?? []).some(edition => store.status("nix:" + edition.attribute, edition.packageName) !== "");
         look();
         permissions.read(app.flatpak ?? "");
     }
@@ -84,8 +86,15 @@ Item {
     readonly property string blocked: Tr.obstacle(nixDetails) || (nixDetails.silent && channel !== channels.active ? "channelNoAnswer" : "")
     readonly property string homepage: app.homepage || nixDetails.homepage || ""
 
+    // ---- Advice ---- //
+    readonly property string flathubStatus: { store.revision; return app.flatpak ? store.status("flathub:" + app.flatpak, "") : ""; }
+    // Nothing to advise with only one source, or when one is already there.
+    readonly property string advised: !app.attribute || !app.flatpak || app.missing || store.flathubProblem || nixStatus || flathubStatus ? "" : app.flathubFirst || blocked ? "flathub" : "nix"
+
     component Source: Rectangle {
         id: source
+        readonly property bool advised: root.advised === (nix ? "nix" : "flathub")
+        property string twin // the other source, when the application already comes from it
         property string key
         property string packageName
         property string title
@@ -99,16 +108,18 @@ Item {
         readonly property string status: { store.revision; return store.status(key, packageName); }
 
         width: parent.width
-        height: picker.visible ? 84 : 74
+        height: Math.max(picker.visible ? 84 : 74, about.implicitHeight + 28)
         radius: 14
         color: theme.card
         border.width: 1
-        border.color: theme.colors.border
+        border.color: advised ? theme.colors.accent : theme.colors.border
 
         Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: source.tone }
         Column {
+            id: about
             anchors { left: parent.left; leftMargin: 40; right: tryOut.visible ? tryOut.left : action.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
             spacing: 3
+            Badge { visible: source.advised; text: Tr.t("advised"); tone: theme.colors.accent; fill: theme.colors.accentSoft }
             Row {
                 width: parent.width
                 height: picker.visible ? picker.height + 4 : name.height
@@ -127,9 +138,11 @@ Item {
                 width: parent.width
                 readonly property string warning: source.problem || (source.nix ? root.refused : "")
                 text: source.nix && root.wanted ? Tr.t("channelAsking") : warning ? Tr.t(warning) : source.movable ? Tr.t("takeOverText") : source.status === "system" ? Tr.t("inConfigText")
-                    : source.nix && !root.fixed && source.status === "installed" ? Tr.t(source.moving ? "channelMoving" : "channelFrom").arg(store.channelName(source.key)) : source.subtitle
+                    : source.nix && !root.fixed && source.status === "installed" ? Tr.t(source.moving ? "channelMoving" : "channelFrom").arg(store.channelName(source.key)) : source.twin ? Tr.t("twin").arg(source.twin) : source.subtitle
                 color: warning && !(source.nix && root.wanted) ? theme.colors.warning : theme.colors.textMuted
                 font.pixelSize: 12
+                wrapMode: Text.WordWrap
+                maximumLineCount: 3
                 elide: Text.ElideRight
             }
         }
@@ -145,7 +158,7 @@ Item {
         PushButton {
             id: action
             anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-            kind: source.status === "" ? "primary" : source.status === "installed" ? "danger" : "soft"
+            kind: source.status === "" ? (source.twin || (root.advised && !source.advised) ? "soft" : "primary") : source.status === "installed" ? "danger" : "soft"
             text: source.status === "" ? Tr.t("install") : source.status === "installed" ? Tr.t("remove")
                 : source.movable ? Tr.t("takeOver") : source.status === "system" ? Tr.t("inConfig") : Tr.t("undo")
             enabled: store.configured && (source.status !== "system" || source.movable) && !(source.problem && source.status === "")
@@ -214,7 +227,8 @@ Item {
                     packageName: root.app.packageName ?? ""
                     title: "Nix"
                     version: root.nixDetails.version ?? (root.channel === channels.active && !["installed", "removing"].includes(root.nixStatus) ? root.app.nixVersion ?? "" : "")
-                    subtitle: root.fixed ? Tr.t("channelSystem") : Tr.t("nixText") + "  ·  " + (channels.active, channels.name(root.channel))
+                    subtitle: root.fixed ? Tr.t("channelSystem") : Tr.t(root.advised === "nix" ? "adviceNix" : root.advised ? "otherNix" : root.app.parent ? "ed-" + root.app.edition : "nixText") + (root.advised ? "" : "  ·  " + (channels.active, channels.name(root.channel)))
+                    twin: root.nixStatus === "" && root.flathubStatus !== "" ? "Flathub" : ""
                     tone: theme.colors.accent
                     problem: root.blocked
                 }
@@ -223,7 +237,8 @@ Item {
                     key: "flathub:" + (root.app.flatpak ?? "")
                     title: "Flathub"
                     version: root.app.flatpakVersion ?? ""
-                    subtitle: Tr.t("flathubText")
+                    subtitle: Tr.t(root.advised === "nix" ? "otherFlathub" : !root.advised ? "flathubText" : root.app.flathubFirst ? "adviceAuthors" : "adviceBlocked")
+                    twin: root.flathubStatus === "" && root.nixStatus !== "" ? "Nix" : ""
                     tone: theme.colors.second
                     problem: store.flathubProblem || (root.app.missing ? "missing" : "")
                 }
@@ -245,6 +260,59 @@ Item {
                     textFormat: Text.PlainText
                 }
                 PushButton { id: stop; anchors { right: parent.right; verticalCenter: parent.verticalCenter } kind: "soft"; text: Tr.t(trial.state === "getting" ? "cancel" : "close"); onClicked: trial.cancel() }
+            }
+
+            // ---- Editions ---- //
+            Flow {
+                visible: !!root.app.parent
+                width: parent.width
+                spacing: 12
+                Text { height: usual.height; verticalAlignment: Text.AlignVCenter; text: Tr.t("edOf").arg(root.app.parent ?? ""); color: theme.quiet; font.pixelSize: 13 }
+                PushButton { id: usual; kind: "soft"; text: Tr.t("edUsual"); onClicked: root.opened("nix:" + root.app.parent) }
+            }
+            Column {
+                id: editions
+                property bool shown: false
+                visible: (root.app.editions ?? []).length > 0
+                width: parent.width
+                spacing: 10
+                PushButton { kind: "soft"; text: Tr.t("editions") + "  ·  " + (root.app.editions ?? []).length + (editions.shown ? "  ▴" : "  ▾"); onClicked: editions.shown = !editions.shown }
+                Text { visible: editions.shown; width: parent.width; text: Tr.t("editionsText"); color: theme.quiet; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                Rectangle {
+                    visible: editions.shown
+                    width: parent.width
+                    height: list.implicitHeight + 16
+                    radius: 14
+                    color: theme.card
+                    border.width: 1
+                    border.color: theme.colors.border
+                    Column {
+                        id: list
+                        anchors { left: parent.left; right: parent.right; margins: 8; verticalCenter: parent.verticalCenter }
+                        Repeater {
+                            model: editions.shown ? root.app.editions : []
+                            AbstractButton {
+                                id: edition
+                                required property var modelData
+                                width: list.width
+                                implicitHeight: 48
+                                Accessible.name: modelData.name
+                                onClicked: root.opened(modelData.key)
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                background: Rectangle { radius: 10; color: edition.hovered || edition.visualFocus ? theme.cardHover : "transparent" }
+                                contentItem: Item {
+                                    Column {
+                                        anchors { left: parent.left; right: state.left; leftMargin: 10; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                                        spacing: 2
+                                        Text { width: parent.width; text: edition.modelData.name + "  " + edition.modelData.nixVersion; color: theme.colors.text; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideRight; textFormat: Text.PlainText }
+                                        Text { width: parent.width; text: Tr.t("ed-" + edition.modelData.edition); color: theme.colors.textMuted; font.pixelSize: 12; elide: Text.ElideRight }
+                                    }
+                                    StatusBadges { id: state; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } width: 90; app: edition.modelData; sources: false }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // ---- Permissions ---- //

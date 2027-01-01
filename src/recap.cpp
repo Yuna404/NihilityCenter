@@ -7,6 +7,9 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QNetworkReply>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -34,6 +37,41 @@ QStringList tokens(const QString &text)
         }
     }
     return list;
+}
+
+// Several people can use this Steam: the settings of the last one who played.
+QFileInfo person(const QString &steam)
+{
+    QFileInfo newest;
+    if (!steam.isEmpty())
+        for (const QFileInfo &one : QDir(steam + u"/userdata"_s).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
+            if (const QFileInfo file(one.filePath() + u"/config/localconfig.vdf"_s); file.exists() && (!newest.exists() || file.lastModified() > newest.lastModified()))
+                newest = file;
+    return newest;
+}
+
+// The names and the pictures of the first games.
+QVariantList dressed(QVariantList top, const QVariantList &games)
+{
+    const QString steam = Protons::steamFolder();
+    for (QVariant &entry : top) {
+        QVariantMap game = entry.toMap();
+        const QString id = game[u"id"_s].toString();
+        // Steam only gives a name on the disk to the ones that are installed. The picture stays longer.
+        const auto known = std::ranges::find_if(games, [&id](const QVariant &one) { return one.toMap()[u"id"_s].toString() == id; });
+        game[u"name"_s] = known == games.end() ? QString() : known->toMap()[u"name"_s].toString();
+        game[u"banner"_s] = Gaming::banner(steam, id);
+        entry = game;
+    }
+    return top;
+}
+
+QVariantList firsts(const QList<Recap::Played> &list)
+{
+    QVariantList top;
+    for (const Recap::Played &game : list.first(std::min<qsizetype>(3, list.size())))
+        top << QVariantMap { { u"id"_s, game.id }, { u"minutes"_s, game.minutes } };
+    return top;
 }
 
 } // namespace
@@ -93,37 +131,84 @@ QString Recap::title(const QList<Played> &games, int launched)
 
 QVariantMap Recap::read(const QVariantList &games)
 {
-    const QString steam = Protons::steamFolder();
-    if (steam.isEmpty())
-        return {};
-    // Several people can use this Steam: the last one who played.
-    QFileInfo newest;
-    for (const QFileInfo &person : QDir(steam + u"/userdata"_s).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
-        if (const QFileInfo file(person.filePath() + u"/config/localconfig.vdf"_s); file.exists() && (!newest.exists() || file.lastModified() > newest.lastModified()))
-            newest = file;
-    if (!newest.exists())
-        return {};
-    const QList<Played> list = played(ConfigText::readText(newest.filePath()));
+    const QFileInfo settings = person(Protons::steamFolder());
+    const QList<Played> list = settings.exists() ? played(ConfigText::readText(settings.filePath())) : QList<Played>();
     if (list.isEmpty())
         return {};
-
-    const int year = Recap::year(QDate::currentDate());
-    const qint64 january = QDate(year, 1, 1).startOfDay().toSecsSinceEpoch();
-    const int launched = int(std::ranges::count_if(list, [january](const Played &game) { return game.last >= january; }));
+    const qint64 lately = QDateTime::currentDateTime().addYears(-1).toSecsSinceEpoch();
+    const int launched = int(std::ranges::count_if(list, [lately](const Played &game) { return game.last >= lately; }));
     qint64 minutes = 0;
     qint64 recent = 0;
     for (const Played &game : list) {
         minutes += game.minutes;
         recent += game.recent;
     }
-    QVariantList top;
-    for (const Played &game : list.first(std::min<qsizetype>(3, list.size()))) {
-        // Steam only gives a name on the disk to the ones that are installed. The picture stays longer.
-        const auto known = std::ranges::find_if(games, [&game](const QVariant &one) { return one.toMap()[u"id"_s].toString() == game.id; });
-        top << QVariantMap { { u"id"_s, game.id }, { u"name"_s, known == games.end() ? QString() : known->toMap()[u"name"_s].toString() }, { u"banner"_s, Gaming::banner(steam, game.id) }, { u"minutes"_s, game.minutes } };
-    }
-    return { { u"year"_s, year }, { u"minutes"_s, minutes }, { u"recent"_s, recent }, { u"count"_s, int(list.size()) }, { u"launched"_s, launched },
-        { u"title"_s, title(list, launched) }, { u"share"_s, double(list.first().minutes) / double(minutes) }, { u"top"_s, top } };
+    return { { u"minutes"_s, minutes }, { u"recent"_s, recent }, { u"count"_s, int(list.size()) }, { u"title"_s, title(list, launched) },
+        { u"share"_s, double(list.first().minutes) / double(minutes) }, { u"top"_s, dressed(firsts(list), games) } };
+}
+
+// ---- Steam Replay ---- //
+
+QVariantMap Recap::readReplay(const QJsonObject &answer)
+{
+    const QJsonObject stats = answer["response"_L1]["stats"_L1]["playtime_stats"_L1].toObject();
+    const qint64 minutes = stats["total_stats"_L1]["total_playtime_seconds"_L1].toInteger() / 60;
+    if (minutes <= 0)
+        return {};
+    QList<Played> list; // only the first ten have their exact time
+    for (const QJsonValue &game : stats["games"_L1].toArray())
+        if (const qint64 seconds = game["stats"_L1]["total_playtime_seconds"_L1].toInteger(); seconds > 0)
+            list << Played { QString::number(game["appid"_L1].toInteger()), seconds / 60, 0, 0 };
+    if (list.isEmpty())
+        return {};
+    std::ranges::stable_sort(list, std::greater(), &Played::minutes);
+    const QJsonArray all = stats["game_summary"_L1].toArray();
+    const int count = int(std::count_if(all.begin(), all.end(), [](const QJsonValue &game) { return !game["demo"_L1].toBool() && !game["playtest"_L1].toBool(); }));
+    const double share = double(list.first().minutes) / double(minutes);
+    // The rest of the time, so that the first game keeps its real share.
+    qint64 rest = minutes;
+    for (const Played &game : list)
+        rest -= game.minutes;
+    QList<Played> whole = list;
+    if (rest > 0)
+        whole << Played { {}, rest, 0, 0 };
+    return { { u"minutes"_s, minutes }, { u"count"_s, std::max(count, int(list.size())) }, { u"streak"_s, stats["playtime_streak"_L1]["longest_consecutive_days"_L1].toInt() },
+        { u"title"_s, title(whole, count) }, { u"share"_s, share }, { u"top"_s, firsts(list) } };
+}
+
+void Recap::finish(const QString &state)
+{
+    m_state = state;
+    emit changed();
+}
+
+void Recap::ask(const QVariantList &games)
+{
+    if (m_state == "loading"_L1)
+        return;
+    // The folder of a person has the number of their account, the public one starts higher.
+    const qulonglong account = person(Protons::steamFolder()).dir().path().section(u'/', -2, -2).toULongLong();
+    if (account == 0)
+        return finish(u"none"_s);
+    finish(u"loading"_s);
+    QNetworkRequest request(QUrl(qEnvironmentVariable("NIHILITY_CENTER_STEAM", u"https://api.steampowered.com"_s)
+        + u"/ISaleFeatureService/GetUserYearInReview/v1/?steamid=%1&year=%2"_s.arg(account + 76561197960265728ULL).arg(lastYear())));
+    request.setHeader(QNetworkRequest::UserAgentHeader, u"nihility-center"_s);
+    request.setTransferTimeout(15000);
+    QNetworkReply *reply = m_network.get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, games] {
+        reply->deleteLater();
+        if (reply->rawHeader("x-eresult") == "15") // access denied
+            return finish(u"private"_s);
+        const QJsonDocument answer = QJsonDocument::fromJson(reply->readAll());
+        if (reply->error() != QNetworkReply::NoError || !answer.isObject())
+            return finish(u"failed"_s);
+        m_replay = readReplay(answer.object());
+        if (m_replay.isEmpty())
+            return finish(u"none"_s);
+        m_replay[u"top"_s] = dressed(m_replay[u"top"_s].toList(), games);
+        finish(u"ready"_s);
+    });
 }
 
 QString Recap::file(int year)
@@ -131,7 +216,7 @@ QString Recap::file(int year)
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
     if (folder.isEmpty() || !QDir().mkpath(folder))
         return {};
-    const QString start = folder + u"/nihility-retro-"_s + QString::number(year);
+    const QString start = folder + (year > 0 ? u"/nihility-retro-"_s + QString::number(year) : u"/nihility-steam"_s);
     QString path = start + u".png"_s;
     for (int i = 2; QFileInfo::exists(path); ++i)
         path = start + u'-' + QString::number(i) + u".png"_s;

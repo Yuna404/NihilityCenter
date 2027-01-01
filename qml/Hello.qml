@@ -59,11 +59,13 @@ ApplicationWindow {
     readonly property bool success: tried.includes(page)
     property int open: -1 // how many windows there were when the step began
     property bool left: false
+    // These steps need a second window, and the terminal was not opened.
+    readonly property bool alone: (page === "focus" || page === "close") && !success && compositor.windowCount === 1 && keysOf("terminal") !== ""
     property bool caught: false // the person closed this window, in the step that teaches it
 
     function succeed() { if (trying && !success) tried = tried.concat([page]); }
     function go(name) {
-        open = compositor.windows.length || -1;
+        open = compositor.windowCount || -1;
         left = false;
         page = name;
     }
@@ -80,7 +82,7 @@ ApplicationWindow {
         function onWindowsChanged() { window.count(); }
     }
     function count() {
-        const now = compositor.windows.length;
+        const now = compositor.windowCount;
         if (open >= 0 && (page === "terminal" ? now > open : page === "close" && now < open))
             succeed();
         open = now;
@@ -191,7 +193,7 @@ ApplicationWindow {
         Column {
             spacing: 16
             Title { text: Tr.t("helloKeys") }
-            Words { text: Tr.t("helloKeysText") }
+            Words { text: Tr.t(window.usual.some(one => !window.found[one.id]) ? "helloKeysSome" : "helloKeysText") }
             Rectangle {
                 visible: compositor.problem !== ""
                 width: parent.width
@@ -255,7 +257,7 @@ ApplicationWindow {
                     }
                 }
             }
-            Words { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(600, parent.width); text: Tr.t("tourText-" + window.page); horizontalAlignment: Text.AlignHCenter }
+            Words { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(600, parent.width); text: window.alone ? Tr.t("tourAlone").arg(Tr.keys(window.keysOf("terminal")).join(" + ")) : Tr.t("tourText-" + window.page); horizontalAlignment: Text.AlignHCenter }
             // It keeps its place, so that nothing jumps.
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter

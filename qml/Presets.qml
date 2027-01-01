@@ -9,6 +9,7 @@ TunePage {
     compositing: false
     ready: true
     signal protonsAsked()
+    signal gamesAsked()
     Component.onCompleted: gaming.refresh()
     Connections { target: Qt.application; function onStateChanged() { if (Qt.application.state === Qt.ApplicationActive) gaming.refresh(); } }
 
@@ -75,6 +76,8 @@ TunePage {
             bottomPadding: 8
             spacing: 12
             Text { width: parent.width; text: Tr.t("gmWhy-" + root.card); color: theme.colors.textMuted; font.pixelSize: 13; lineHeight: 1.12; wrapMode: Text.WordWrap }
+            Note { visible: !root.empty; good: true; title: Tr.t("gmSteamGame"); text: Tr.t("gmSteamGameText"); PushButton { text: Tr.t("gmSeeGames"); onClicked: root.gamesAsked() } }
+            Text { visible: !root.empty; width: parent.width; topPadding: 4; text: Tr.t("gmByHand"); color: theme.colors.textMuted; font.pixelSize: 13; wrapMode: Text.WordWrap }
             CommandBox { visible: !root.empty; variables: Object.entries(root.preset) }
         }
     }

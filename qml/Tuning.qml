@@ -11,6 +11,15 @@ TunePage {
     title: Tr.t(page)
     text: page ? Tr.t(page + "Text").arg(compositor.name) : ""
 
+    // The first thing that people look for is not in the compositor.
+    Note {
+        visible: root.page === "look" && templates.shell !== ""
+        good: true
+        title: Tr.t("lookWall")
+        text: Tr.t("lookWallText").arg(templates.shell === "dms" ? "DMS" : "Noctalia")
+        PushButton { text: Tr.t("lookWallOpen"); onClicked: templates.openWallpapers() }
+    }
+
     // For the computers that already have their own copy of the settings.
     Rectangle {
         visible: root.page === "look" && !compositor.blurred && !theme.hidden.includes("center-blur")

@@ -34,7 +34,7 @@ TunePage {
         Text { visible: !picture.visible; anchors { fill: parent; margins: 14 } text: banner.game.name ?? ""; color: theme.colors.textMuted; font.pixelSize: 17; font.weight: Font.Bold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap; elide: Text.ElideRight; textFormat: Text.PlainText }
     }
 
-    Note { title: Tr.t("gmOnlyWineland"); text: Tr.t("gaOnlyWinelandText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: root.protonsAsked() } }
+    Note { visible: gaming.games.some(game => !game.wineland); title: Tr.t("gmOnlyWineland"); text: Tr.t("gaOnlyWinelandText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: root.protonsAsked() } }
     Note { visible: !gaming.writable || gaming.failed; text: Tr.t("gmLocked") }
     Note { visible: gaming.games.length === 0; good: true; title: Tr.t("gaNone"); text: Tr.t("gaNoneText") }
     Field { visible: gaming.games.length > 8; width: parent.width; placeholderText: Tr.t("gaSearch"); Accessible.name: placeholderText; onTextChanged: root.query = text }
@@ -94,7 +94,7 @@ TunePage {
                     Text { width: parent.width; text: Tr.t("gaNext"); color: theme.colors.textMuted; font.pixelSize: 13; wrapMode: Text.WordWrap }
                 }
             }
-            Note { visible: !sheet.found.wineland; title: Tr.t("gaOtherProton"); text: Tr.t("gaOtherProtonText") }
+            Note { visible: !sheet.found.wineland; title: Tr.t("gaOtherProton"); text: Tr.t("gaOtherProtonText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: { sheet.close(); root.protonsAsked(); } } }
             Column {
                 width: parent.width
                 spacing: 8

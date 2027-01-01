@@ -57,6 +57,7 @@ public:
     Q_INVOKABLE QString help(const QString &key) const;
     Q_INVOKABLE QString page(const QString &key) const;
     Q_INVOKABLE void openShellSettings() const;
+    Q_INVOKABLE void openWallpapers() const; // where the shell shows them
 
     // Without the threads, for the checks. They give the problem.
     struct Place {

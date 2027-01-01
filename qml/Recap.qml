@@ -2,14 +2,16 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Effects
 
-// The year of the player on one picture, to keep or to show. Made here, sent nowhere.
+// The hours of the player on one picture, to keep or to show: one year as Steam counted it, or since the beginning. Never one for the other.
 TunePage {
     id: root
     title: Tr.t("reTitle")
     text: Tr.t("reText")
     compositing: false
     ready: true
-    property var year: ({})
+    property bool ever: false // since the beginning, instead of the year
+    property var life: ({})
+    readonly property var year: ever ? life : recap.replay
     property string saved: ""
     property bool failed: false
     readonly property bool some: (year.minutes ?? 0) > 0
@@ -17,13 +19,15 @@ TunePage {
     property real climb: 0
     NumberAnimation on climb { id: climbing; from: 0; to: 1; duration: 1600; easing.type: Easing.OutCubic; running: false }
 
-    Component.onCompleted: { gaming.findGames(); year = recap.read(gaming.games); climbing.start(); }
+    Component.onCompleted: { gaming.findGames(); life = recap.read(gaming.games); climbing.start(); }
+    onEverChanged: { saved = ""; failed = false; climbing.restart(); }
+    Connections { target: recap; function onChanged() { if (recap.state === "ready") climbing.restart(); } }
 
     function number(value) { return Math.round(value).toLocaleString(Qt.locale(), "f", 0); }
     function hours(minutes) { return number(minutes < 60 ? 1 : minutes / 60) + " h"; }
     function save() {
         climbing.complete();
-        const file = recap.file(year.year);
+        const file = recap.file(ever ? 0 : recap.year);
         failed = file === "" || !poster.grabToImage(result => {
             failed = !result.saveToFile(file);
             saved = failed ? "" : file;
@@ -72,7 +76,28 @@ TunePage {
         Text { width: parent.width; text: fact.text; color: "#d0ffffff"; font.pixelSize: 14 * fact.unit; lineHeight: 1.1; wrapMode: Text.WordWrap }
     }
 
-    Note { visible: !root.some; good: true; title: Tr.t("reNone"); text: Tr.t("reNoneText") }
+    readonly property bool player: (life.minutes ?? 0) > 0
+    Note { visible: !root.player; good: true; title: Tr.t("reNone"); text: Tr.t("reNoneText") }
+    Segments { visible: root.player; name: Tr.t("reTitle"); values: [false, true]; current: root.ever; label: value => value ? Tr.t("reEver") : String(recap.year); onPicked: value => root.ever = value }
+
+    // The hours of the year are at Steam, not here.
+    TuneCard {
+        visible: root.player && !root.ever && recap.state !== "ready"
+        title: Tr.t("reAsk").arg(recap.year)
+        Column {
+            width: parent.width
+            topPadding: 6
+            bottomPadding: 8
+            spacing: 14
+            Text { width: parent.width; text: Tr.t(["private", "none", "failed"].includes(recap.state) ? "reAsk-" + recap.state : "reAskText").arg(recap.year); color: theme.colors.textMuted; font.pixelSize: 14; lineHeight: 1.2; wrapMode: Text.WordWrap }
+            Flow {
+                width: parent.width
+                spacing: 10
+                PushButton { visible: recap.state !== "" && recap.state !== "loading"; text: Tr.t("reOpen"); onClicked: Qt.openUrlExternally("https://store.steampowered.com/replay") }
+                PushButton { kind: recap.state === "" || recap.state === "loading" ? "primary" : "soft"; enabled: recap.state !== "loading"; text: Tr.t(recap.state === "loading" ? "reAsking" : recap.state === "" ? "reGet" : "tplAgain"); onClicked: recap.ask(gaming.games) }
+            }
+        }
+    }
 
     Rectangle {
         id: poster
@@ -110,9 +135,9 @@ TunePage {
             y: 38 * poster.unit
             width: 430 * poster.unit
             spacing: 4 * poster.unit
-            Text { text: Tr.t("rePoster").arg(root.year.year ?? ""); color: "white"; font.pixelSize: 26 * poster.unit; font.weight: Font.DemiBold }
+            Text { text: root.ever ? Tr.t("rePosterEver") : Tr.t("rePoster").arg(recap.year); color: "white"; font.pixelSize: 26 * poster.unit; font.weight: Font.DemiBold }
             Text { text: root.hours((root.year.minutes ?? 0) * root.climb); color: "#ff8fb4"; font.pixelSize: 88 * poster.unit; font.weight: Font.Black; topPadding: 6 * poster.unit }
-            Text { width: parent.width; text: Tr.t("reHours").arg(root.number((root.year.minutes ?? 0) / 1440)); color: "#e0ffffff"; font.pixelSize: 18 * poster.unit; wrapMode: Text.WordWrap }
+            Text { width: parent.width; text: root.ever ? Tr.t("reHoursEver").arg(root.number((root.year.minutes ?? 0) / 1440)) : Tr.t("reHours").arg(root.number((root.year.minutes ?? 0) / 1440)).arg(recap.year); color: "#e0ffffff"; font.pixelSize: 18 * poster.unit; wrapMode: Text.WordWrap }
         }
         Column {
             x: 44 * poster.unit
@@ -122,8 +147,8 @@ TunePage {
             Fact { width: parent.width; unit: poster.unit; value: root.some ? Tr.t("reStyle-" + root.year.title) : ""; text: root.some ? Tr.t("reStyleText-" + root.year.title).replace("%1", Math.round(root.year.share * 100)) : "" }
             Row {
                 spacing: 24 * poster.unit
-                Fact { width: 216 * poster.unit; unit: poster.unit; value: root.number((root.year.launched ?? 0) * root.climb); text: Tr.t(root.year.launched > 1 ? "reLaunchedMany" : "reLaunched").arg(root.year.year ?? "") }
-                Fact { width: 170 * poster.unit; unit: poster.unit; value: root.number((root.year.count ?? 0) * root.climb); text: Tr.t(root.year.count > 1 ? "reCountMany" : "reCount") }
+                Fact { width: 216 * poster.unit; unit: poster.unit; visible: root.ever || root.year.streak > 1; value: root.ever ? root.hours((root.year.recent ?? 0) * root.climb) : root.number((root.year.streak ?? 0) * root.climb); text: Tr.t(root.ever ? "reRecent" : "reStreak") }
+                Fact { width: 170 * poster.unit; unit: poster.unit; value: root.number((root.year.count ?? 0) * root.climb); text: root.ever ? Tr.t(root.year.count > 1 ? "reCountMany" : "reCount") : Tr.t(root.year.count > 1 ? "reCountYearMany" : "reCountYear").arg(recap.year) }
             }
         }
         Place { visible: !!root.year.top?.[0]; x: 500 * poster.unit; y: 60 * poster.unit; width: 416 * poster.unit; height: 194 * poster.unit; unit: poster.unit; game: root.year.top?.[0] ?? ({}); rank: 1 }
@@ -145,5 +170,5 @@ TunePage {
     }
     Note { visible: root.saved !== ""; good: true; title: Tr.t("reSaved"); text: root.saved }
     Note { visible: root.failed; text: Tr.t("reFailed") }
-    Text { visible: root.some; width: parent.width; text: Tr.t("reHonest"); color: theme.quiet; font.pixelSize: 12; lineHeight: 1.15; wrapMode: Text.WordWrap }
+    Text { visible: root.some; width: parent.width; text: Tr.t(root.ever ? "reHonestEver" : "reHonest"); color: theme.quiet; font.pixelSize: 12; lineHeight: 1.15; wrapMode: Text.WordWrap }
 }

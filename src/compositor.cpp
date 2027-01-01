@@ -277,13 +277,18 @@ void Compositor::refreshWindows()
         watcher->deleteLater();
         const QJsonValue reply = watcher->result().value(0);
         QVariantList list;
+        int count = 0;
         for (const QJsonValue &window : niri() ? reply["Windows"_L1].toArray() : reply.toArray()) {
             const QVariantMap entry { { u"app"_s, window["app_id"_L1].toString() }, { u"title"_s, window["title"_L1].toString() } };
-            if (!entry[u"app"_s].toString().isEmpty() && !list.contains(entry))
+            if (entry[u"app"_s].toString().isEmpty())
+                continue;
+            ++count;
+            if (!list.contains(entry))
                 list << entry;
         }
-        if (list != m_windows) {
+        if (list != m_windows || count != m_windowCount) {
             m_windows = list;
+            m_windowCount = count;
             emit windowsChanged();
         }
     });

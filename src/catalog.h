@@ -30,6 +30,9 @@ struct App {
     QStringList screenshots;
     bool verified = false;
     bool featured = false;
+    bool flathubFirst = false; // its authors ask for the one of Flathub
+    QString parent; // the attribute of the usual edition, when this one is special: firefox for firefox-esr
+    QString edition; // what is special in it, "ed-" in Tr.qml
 };
 
 // The nixpkgs that is shown: the one of the configuration, or another channel.
@@ -47,6 +50,7 @@ struct Index {
     QList<App> apps;
     QHash<QString, int> byAttribute;
     QHash<QString, int> byFlatpak;
+    QHash<QString, QList<int>> editions; // the special ones, by the attribute of the usual one
 };
 
 // Finds the nixpkgs of a configuration in its flake.lock, whatever its name or channel.
