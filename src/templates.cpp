@@ -475,6 +475,14 @@ void Templates::openShellSettings() const
         QProcess::startDetached(u"noctalia"_s, { u"msg"_s, u"settings-open"_s, u"templates"_s });
 }
 
+void Templates::openWallpapers() const
+{
+    if (m_shell == "noctalia"_L1)
+        QProcess::startDetached(u"noctalia"_s, { u"msg"_s, u"panel-open"_s, u"wallpaper"_s });
+    else if (m_shell == "dms"_L1)
+        QProcess::startDetached(u"dms"_s, { u"ipc"_s, u"call"_s, u"dash"_s, u"open"_s, u"wallpaper"_s });
+}
+
 // ---- Changes ---- //
 
 bool Templates::isNative(const QString &key) const

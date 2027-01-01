@@ -467,7 +467,7 @@ ApplicationWindow {
         }
         Component { id: looksPage; Looks { onInstallAsked: (id, key, dark) => window.installIcons(id, key, dark) } }
         Component { id: protonsPage; Protons { } }
-        Component { id: presetsPage; Presets { onProtonsAsked: window.go("protons") } }
+        Component { id: presetsPage; Presets { onProtonsAsked: window.go("protons"); onGamesAsked: window.go("games") } }
         Component { id: gamesPage; Games { onProtonsAsked: window.go("protons") } }
         Component { id: variablesPage; Variables { } }
         Component { id: shadersPage; Shaders { } }

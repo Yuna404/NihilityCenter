@@ -39,8 +39,8 @@ Rectangle {
                 background: Rectangle {
                     radius: 9
                     color: one.active ? (one.modelData === root.plain ? theme.colors.border : theme.colors.accent) : one.hovered ? theme.colors.surfaceHover : "transparent"
-                    border.width: one.visualFocus ? 2 : 0
-                    border.color: theme.colors.text
+                    border.width: one.visualFocus ? 2 : one.active && one.modelData === root.plain ? 1 : 0
+                    border.color: one.visualFocus ? theme.colors.text : theme.quiet
                     Behavior on color { ColorAnimation { duration: Motion.quick } }
                 }
                 contentItem: Text { text: one.text; color: one.active ? (one.modelData === root.plain ? theme.colors.text : theme.colors.onAccent) : theme.quiet; font.pixelSize: 13; font.weight: one.active ? Font.DemiBold : Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
