@@ -6,10 +6,10 @@ Flickable {
     id: root
 
     readonly property var info: computer.read()
-    readonly property int columns: Math.max(1, Math.min(3, Math.floor(width / 290)))
+    readonly property int columns: Math.max(1, Math.min(3, Math.floor(width / 205)))
     readonly property var facts: [
         ["version", info.version],
-        ["generation", info.generation ? info.generation + "  ·  " + info.date.toLocaleString(Qt.locale(), Tr.french ? "d MMMM yyyy, HH:mm" : "MMMM d yyyy, HH:mm") : ""],
+        ["generation", info.generation ? info.generation + "  ·  " + info.date.toLocaleString(Qt.locale(), Tr.french ? "d MMM yyyy, HH:mm" : "MMM d yyyy, HH:mm") : ""],
         ["kernel", info.kernel],
         ["computer", info.host],
         ["space", info.size > 0 ? size(info.free) + " / " + size(info.size) : ""],
@@ -72,7 +72,7 @@ Flickable {
                         anchors { left: parent.left; right: parent.right; leftMargin: 18; rightMargin: 18; verticalCenter: parent.verticalCenter }
                         spacing: 5
                         Text { width: parent.width; text: Tr.t(card.modelData[0]); color: theme.colors.textMuted; font.pixelSize: 12; elide: Text.ElideRight }
-                        Text { width: parent.width; text: card.modelData[1]; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.Medium; elide: Text.ElideRight; textFormat: Text.PlainText }
+                        Text { width: parent.width; text: card.modelData[1]; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.Medium; elide: Text.ElideRight; textFormat: Text.PlainText }
                     }
                 }
             }

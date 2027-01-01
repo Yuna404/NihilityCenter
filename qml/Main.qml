@@ -250,7 +250,7 @@ ApplicationWindow {
         onClicked: window.go(page)
         onActiveChanged: if (active) Qt.callLater(roll.show, nav)
         Component.onCompleted: if (active) Qt.callLater(roll.show, nav)
-        Connections { target: roll; enabled: nav.active; function onHeightChanged() { roll.show(nav); } }
+        Connections { target: roll; enabled: nav.active; function onHeightChanged() { roll.show(nav); } function onContentHeightChanged() { roll.show(nav); } }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         background: Rectangle {
             radius: 11
