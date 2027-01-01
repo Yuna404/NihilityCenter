@@ -21,6 +21,7 @@ Flickable {
 
     readonly property bool mine: store.task === "update" || store.task === "goback"
     readonly property string step: mine ? store.state : "idle"
+    readonly property bool stoppable: step === "building" || (step === "activating" && store.asking)
     readonly property bool working: ["building", "activating", "password", "cancelling"].includes(step)
     readonly property bool over: ["done", "reboot", "failed"].includes(step)
     readonly property var cause: step === "failed" ? report.cause() : ({}) // why it failed
@@ -39,7 +40,7 @@ Flickable {
         return Tr.french ? size.replace("iB", "io").replace(".", ",") : size;
     }
     function press() {
-        if (step === "building")
+        if (stoppable)
             store.cancel();
         else if (over)
             close();
@@ -132,8 +133,8 @@ Flickable {
                     implicitHeight: 46
                     font.pixelSize: 15
                     kind: root.step === "idle" && updates.state === "ready" && updates.fresh || root.over ? "primary" : "soft"
-                    enabled: root.step === "building" || root.over || (root.step === "idle" && updates.state !== "checking" && (!updates.fresh || root.free))
-                    text: Tr.t(root.step === "building" ? "cancel" : root.over ? "close" : root.working ? "activating" : updates.state === "ready" && updates.fresh ? "updStart" : "updCheck")
+                    enabled: root.stoppable || root.over || (root.step === "idle" && updates.state !== "checking" && (!updates.fresh || root.free))
+                    text: Tr.t(root.stoppable ? "cancel" : root.over ? "close" : root.working ? "activating" : updates.state === "ready" && updates.fresh ? "updStart" : "updCheck")
                     onClicked: root.press()
                 }
                 CopyReport {

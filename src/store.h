@@ -60,6 +60,7 @@ class Store : public QObject {
     Q_PROPERTY(QString problem READ problem NOTIFY stateChanged)
     // "password" state: this computer has no window that asks for the password, so the store asks.
     Q_PROPERTY(bool checking READ checking NOTIFY stateChanged)
+    Q_PROPERTY(bool asking READ asking NOTIFY stateChanged)
     Q_PROPERTY(bool wrongPassword READ wrongPassword NOTIFY stateChanged)
     Q_PROPERTY(QString log READ log NOTIFY logChanged)
     Q_PROPERTY(QString painted READ painted NOTIFY logChanged) // its end, with the colors for a terminal
@@ -105,6 +106,8 @@ public:
     QString state() const { return m_state; }
     QString problem() const { return m_problem; }
     bool checking() const { return m_checking; }
+    // The password window of the desktop is open, or went away without an answer: nothing has started.
+    bool asking() const { return m_asking; }
     bool wrongPassword() const { return m_wrongPassword; }
     // A rebuild is not finished yet.
     bool busy() const;
@@ -317,5 +320,6 @@ private:
     QVariantMap m_progress;
     QByteArray m_answer; // what pkexec or sudo said
     bool m_checking = false;
+    bool m_asking = false;
     bool m_wrongPassword = false;
 };
