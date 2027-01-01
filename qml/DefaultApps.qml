@@ -9,7 +9,7 @@ TunePage {
     compositing: false
     problem: defaults.problem ? Tr.t("dfProblem-" + defaults.problem) : ""
     ready: true
-    actions: PushButton { visible: defaults.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: defaults.undo() }
+    actions: UndoButton { of: defaults }
 
     readonly property var found: { defaults.kinds; return defaults.search(search.text); }
 

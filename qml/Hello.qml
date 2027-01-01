@@ -232,7 +232,7 @@ ApplicationWindow {
                 }
             }
             Text { visible: !compositor.ready; text: Tr.t("cmpLoading"); color: theme.quiet; font.pixelSize: 14 }
-            PushButton { visible: compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
+            UndoButton { of: compositor }
         }
     }
 

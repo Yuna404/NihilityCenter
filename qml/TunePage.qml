@@ -48,7 +48,7 @@ Item {
                         // "Undo" comes and goes: the button of the page stays under the pointer.
                         layoutDirection: top.narrow ? Qt.RightToLeft : Qt.LeftToRight
                         spacing: 10
-                        PushButton { visible: root.compositing && compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
+                        UndoButton { of: compositor; active: root.compositing }
                     }
                 }
                 Text { visible: text !== ""; width: parent.width; text: root.text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }

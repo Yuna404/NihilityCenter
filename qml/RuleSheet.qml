@@ -14,7 +14,7 @@ Sheet {
     property string shown: "" // the title when it opened
     property bool advanced: false
     readonly property bool fresh: index < 0
-    readonly property string title: caption.text === "" ? "" : caption.text === shown && kind === kindOf(rule.titles[0] ?? "") ? rule.titles[0]
+    readonly property string title: caption.text === "" ? "" : caption.text === shown && kind === kindOf(rule.titles[0] ?? "") ? rule.titles[0] ?? ""
         : kind === "raw" ? caption.text : kind === "exact" ? compositor.expression([caption.text]) : compositor.containing(caption.text)
     readonly property bool complete: (apps.length > 0 || title !== "" || rule.other.length > 0 || !rule.single) && (!fresh || Object.keys(draft).length > 0)
     readonly property var ideas: [["glass", { blur: true, opacity: 0.9 }], ["free", { floating: true }], ["full", { fullscreen: true }], ["secret", { hidden: true }]]
