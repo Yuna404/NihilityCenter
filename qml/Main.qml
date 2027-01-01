@@ -524,6 +524,17 @@ ApplicationWindow {
                 id: answers
                 readonly property var exact: window.ready ? catalog.search(window.query) : []
                 readonly property bool link: flakes.address(window.query) !== ""
+                function openLink() { const link = window.query; window.go("flakes"); window.wantedFlake = link; }
+                // Enter in the search: the first one.
+                Connections {
+                    target: search
+                    function onAccepted() {
+                        if (answers.link)
+                            answers.openLink();
+                        else if (grid.count > 0)
+                            window.opened = grid.apps[0].key;
+                    }
+                }
                 // Nothing with this name: a typing mistake, maybe.
                 readonly property var near: window.ready && exact.length === 0 && !link ? catalog.near(window.query) : []
                 Column {
@@ -532,7 +543,7 @@ ApplicationWindow {
                     spacing: 10
                     bottomPadding: found.count > 0 || answers.link || answers.near.length > 0 ? 14 : 0
                     Repeater { id: found; model: window.servicesFor(window.query); ServiceHint { required property var modelData; width: hints.width; service: modelData.id; onAsked: id => window.openService(id) } }
-                    Note { visible: answers.link; good: true; title: Tr.t("linkFlake"); text: Tr.t("linkFlakeText"); PushButton { text: Tr.t("linkFlakeOpen"); onClicked: { const link = window.query; window.go("flakes"); window.wantedFlake = link; } } }
+                    Note { visible: answers.link; good: true; title: Tr.t("linkFlake"); text: Tr.t("linkFlakeText"); PushButton { text: Tr.t("linkFlakeOpen"); onClicked: answers.openLink() } }
                     Text { visible: answers.near.length > 0; width: parent.width; bottomPadding: 4; text: Tr.t("nearly").arg(window.query); color: theme.quiet; font.pixelSize: 15; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
                 }
                 AppGrid { id: grid; anchors { top: hints.bottom; left: parent.left; right: parent.right; bottom: parent.bottom } apps: answers.exact.length > 0 ? answers.exact : answers.near; onOpened: key => window.opened = key }
