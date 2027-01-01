@@ -1,5 +1,6 @@
 #include "../src/recap.h"
 
+#include <QJsonDocument>
 #include <QtTest>
 
 using namespace Qt::StringLiterals;
@@ -26,6 +27,24 @@ private slots:
     {
         QCOMPARE(Recap::year(QDate(2027, 1, 1)), 2026);
         QCOMPARE(Recap::year(QDate(2026, 12, 31)), 2026);
+        QCOMPARE(Recap::year(QDate(2026, 12, 1)), 2025);
+        QCOMPARE(Recap::year(QDate(2027, 6, 1)), 2026);
+    }
+
+    void readsReplay()
+    {
+        const auto read = [](const char *text) { return Recap::readReplay(QJsonDocument::fromJson(text).object()); };
+        const QVariantMap year = read(R"({"response":{"stats":{"playtime_stats":{"total_stats":{"total_playtime_seconds":720000},
+            "games":[{"appid":10,"stats":{"total_playtime_seconds":36000}},{"appid":730,"stats":{"total_playtime_seconds":360000}}],
+            "playtime_streak":{"longest_consecutive_days":9},"game_summary":[{"appid":730},{"appid":10},{"appid":20},{"appid":30,"demo":true}]}}}})");
+        QCOMPARE(year[u"minutes"_s].toInt(), 12000);
+        QCOMPARE(year[u"count"_s].toInt(), 3);
+        QCOMPARE(year[u"streak"_s].toInt(), 9);
+        QCOMPARE(year[u"share"_s].toDouble(), 0.5);
+        QCOMPARE(year[u"title"_s].toString(), u"faithful"_s);
+        QCOMPARE(year[u"top"_s].toList()[0].toMap()[u"id"_s].toString(), u"730"_s);
+        QVERIFY(read(R"({"response":{}})").isEmpty());
+        QVERIFY(read(R"({"response":{"stats":{"playtime_stats":{"total_stats":{"total_playtime_seconds":720000}}}}})").isEmpty());
     }
 
     void title()
