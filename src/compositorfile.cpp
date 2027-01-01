@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include <QFileInfo>
+#include <QHash>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
@@ -322,15 +323,28 @@ private:
     static inline const QStringList ruleList { u"[]"_s, u"window_rule"_s };
     static inline const Setting autostart { u"autostart"_s, u"list"_s, { u"general"_s, u"autostart"_s }, {}, {}, {}, false };
 
-    QStringList files() const { return umbrielFiles(m_root).isEmpty() ? QStringList(m_root) : umbrielFiles(m_root); }
+    QStringList files()
+    {
+        if (m_files.isEmpty())
+            m_files = umbrielFiles(m_root);
+        return m_files.isEmpty() ? QStringList(m_root) : m_files;
+    }
+    QStringList m_files;
 
     QList<Line> lines(const QString &file)
     {
-        Toml toml(text(file));
-        const QList<Line> list = toml.lines();
-        m_failed |= toml.failed;
+        // Asked again for each setting: read once for the same text.
+        const QString content = text(file);
+        auto &[known, list] = m_lines[file];
+        if (known.isNull() || known != content) {
+            Toml toml(content);
+            list = toml.lines();
+            m_failed |= toml.failed;
+            known = content;
+        }
         return list;
     }
+    QHash<QString, QPair<QString, QList<Line>>> m_lines;
 
     QVariant read(const QString &file, const Line &line) { return Toml::read(text(file).mid(line.value, line.end - line.value)); }
 
@@ -938,11 +952,18 @@ public:
 private:
     QList<Node> top(const QString &file)
     {
-        Kdl kdl(text(file));
-        const QList<Node> list = kdl.nodes(0);
-        m_failed |= kdl.failed;
+        // Asked again for each setting: read once for the same text.
+        const QString content = text(file);
+        auto &[known, list] = m_tops[file];
+        if (known.isNull() || known != content) {
+            Kdl kdl(content);
+            list = kdl.nodes(0);
+            m_failed |= kdl.failed;
+            known = content;
+        }
         return list;
     }
+    QHash<QString, QPair<QString, QList<Node>>> m_tops;
 
     // All the pieces of the files, in the order Niri reads them.
     QList<Place> pieces()
