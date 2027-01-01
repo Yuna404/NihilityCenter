@@ -75,7 +75,7 @@ Sheet {
         }
         Check { id: pinned; width: parent.width; enabled: !root.waiting; text: Tr.t("savePin") }
         Text { width: parent.width; text: Tr.t("savePinText"); color: theme.quiet; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
-        Text { visible: root.failed; width: parent.width; text: backups.reachable ? Tr.t("saveFailed") : Tr.t("backupAway").arg(backups.shown(backups.folder)); color: theme.colors.danger; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
+        Text { visible: root.failed; width: parent.width; text: backups.reachable ? Tr.t(backups.full() ? "saveFull" : "saveFailed") : Tr.t("backupAway").arg(backups.shown(backups.folder)); color: theme.colors.danger; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
         Flow {
             width: parent.width
             layoutDirection: Qt.RightToLeft

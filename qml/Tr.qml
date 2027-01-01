@@ -685,6 +685,7 @@ QtObject {
         "saveName": ["Name (the date if it is empty)", "Nom (la date si c'est vide)"],
         "savePin": ["Pin this backup", "Épingler cette sauvegarde"],
         "savePinText": ["The last 10 backups are kept. A pinned one always stays, and does not count.", "Les 10 dernières sauvegardes sont gardées. Une épinglée reste toujours, et ne compte pas dedans."],
+        "saveFull": ["No room left on the disk of the backups. Free some in the Storage page, or choose another folder.", "Plus de place sur le disque des sauvegardes. Libères-en dans la page Stockage, ou choisis un autre dossier."],
         "saveFailed": ["The backup could not be made. Nothing was changed.", "La sauvegarde n'a pas pu être faite. Rien n'a été modifié."],
         "saveAndGo": ["Back up and apply", "Sauvegarder et appliquer"],
         "saveWithout": ["Without backup", "Sans sauvegarder"],

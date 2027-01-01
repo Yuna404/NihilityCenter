@@ -8,6 +8,7 @@
 #include <QProcess>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QStorageInfo>
 #include <QUrl>
 
 #include <algorithm>
@@ -63,6 +64,11 @@ bool Backups::reachable() const
 {
     const QFileInfo place(folder());
     return !custom() || (place.isDir() && place.isWritable());
+}
+
+bool Backups::full() const
+{
+    return QStorageInfo(folder()).bytesAvailable() < 100'000'000;
 }
 
 QString Backups::shown(const QString &path) const
