@@ -42,7 +42,7 @@ TunePage {
         if (known)
             return { text: Tr.t((Tr.words["act-" + known[1]] ? "act-" : "cmd-") + known[1]), group: known[2], number: 0, series: "", icon: "", known: "command " + known[1] };
         const program = compositor.apps.find(app => app.command.split(" ")[0].split("/").pop() === action.split(" ")[0].split("/").pop());
-        return program ? { text: Tr.t("keyOpens").arg(program.name), group: "apps", number: 0, series: "", icon: program.icon } : { text: Tr.t("keyRuns").arg(action), group: "other", number: 0, series: "", icon: "" };
+        return program ? { text: Tr.t("keyOpens").arg(program.name), group: "apps", number: 0, series: "", icon: program.icon } : { text: Tr.t(compositor.runnable(action) ? "keyRuns" : "keyGone").arg(action), group: "other", number: 0, series: "", icon: "" };
     }
     function told(shortcut) { return about(shortcut).text; }
 

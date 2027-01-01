@@ -1,5 +1,6 @@
 // The settings, the rules, the shortcuts and the session of Niri and Umbriel in their files. Built with -DBUILD_TESTING=ON, run by ctest.
 #include "../src/compositorfile.h"
+#include "../src/desktop.h"
 
 #include <QDir>
 #include <QFile>
@@ -261,6 +262,15 @@ private slots:
     }
 
     // A spring ignores the milliseconds: the speed is its stiffness.
+    // A start or a shortcut left behind by an application that is gone.
+    void programs()
+    {
+        for (const QString &good : { u"sh"_s, u"env A=1 sh -c true"_s, u"cd /nowhere"_s, u"nothing-like-this; sh"_s, u"~/nothing"_s, u""_s })
+            QVERIFY2(canRun(good), qPrintable(good));
+        for (const QString &gone : { u"nothing-like-this --silent"_s, u"A=1 nothing-like-this"_s, u"/nowhere/app"_s })
+            QVERIFY2(!canRun(gone), qPrintable(gone));
+    }
+
     void speed()
     {
         const auto at = [](const QString &event, const QString &kind, const QString &usual) { return Setting { kind, u"float"_s, { u"animation"_s, event, u"curve"_s }, kind, {}, usual, false }; };

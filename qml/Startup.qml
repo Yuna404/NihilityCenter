@@ -17,6 +17,7 @@ TunePage {
         id: line
         property string name
         property string detail
+        property bool gone: false
         property string icon
         property bool pictured: false
         signal removed()
@@ -37,7 +38,7 @@ TunePage {
             anchors { left: picture.right; leftMargin: line.pictured ? 14 : 0; right: out.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 3
             Text { width: parent.width; text: line.name; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.Medium; elide: Text.ElideRight; textFormat: Text.PlainText }
-            Text { visible: text !== ""; width: parent.width; text: line.detail; color: theme.colors.textMuted; font.pixelSize: 12; elide: Text.ElideRight; textFormat: Text.PlainText }
+            Text { visible: text !== ""; width: parent.width; text: line.detail; color: line.gone ? theme.colors.warning : theme.colors.textMuted; font.pixelSize: 12; elide: Text.ElideRight; textFormat: Text.PlainText }
         }
         PushButton { id: out; anchors { right: parent.right; verticalCenter: parent.verticalCenter } kind: "danger"; text: Tr.t("remove"); Accessible.name: Tr.t("remove") + " " + line.name; onClicked: line.removed() }
     }
@@ -46,7 +47,7 @@ TunePage {
         Text { visible: compositor.startup.length === 0; topPadding: 6; text: Tr.t("startNone"); color: theme.quiet; font.pixelSize: 13 }
         Repeater {
             model: compositor.startup
-            Line { required property string modelData; required property int index; readonly property var app: root.known(modelData); pictured: true; icon: app?.icon ?? ""; name: app?.name ?? modelData; detail: app && app.command !== modelData ? modelData : ""; onRemoved: compositor.removeStartup(index) }
+            Line { required property string modelData; required property int index; readonly property var app: root.known(modelData); pictured: true; icon: app?.icon ?? ""; name: app?.name ?? modelData; gone: !compositor.runnable(modelData); detail: gone ? Tr.t("startGone") : modelData === "nihility-hello --first" ? Tr.t("startHello") : app && app.command !== modelData ? modelData : ""; onRemoved: compositor.removeStartup(index) }
         }
         Setting {
             name: Tr.t("startAdd")

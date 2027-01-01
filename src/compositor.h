@@ -87,6 +87,8 @@ public:
     Q_INVOKABLE static QString expression(const QStringList &names);
     Q_INVOKABLE static QString containing(const QString &text);
     Q_INVOKABLE QVariantMap who(const QString &expression);
+    // See canRun.
+    Q_INVOKABLE static bool runnable(const QString &command);
     // The name of the application, without the signs of its regular expression.
     Q_INVOKABLE static QString plain(const QString &expression);
 

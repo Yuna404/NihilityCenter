@@ -663,6 +663,11 @@ QString Compositor::containing(const QString &text)
     return all.sliced(all.isEmpty() ? 0 : 1).chopped(all.isEmpty() ? 0 : 1);
 }
 
+bool Compositor::runnable(const QString &command)
+{
+    return canRun(command);
+}
+
 QString Compositor::plain(const QString &expression)
 {
     QString text = expression;

@@ -6,6 +6,8 @@
 #include <QFileInfo>
 #include <QMap>
 #include <QProcess>
+#include <QRegularExpression>
+#include <QStandardPaths>
 #include <QString>
 #include <QStringList>
 
@@ -60,4 +62,19 @@ inline bool launchLine(QStringList line)
     application.setStandardOutputFile(QProcess::nullDevice());
     application.setStandardErrorFile(QProcess::nullDevice());
     return application.startDetached();
+}
+
+// False only when the program of this command is surely not on the computer.
+inline bool canRun(const QString &command)
+{
+    using namespace Qt::StringLiterals;
+    // A script, or a word of the shell: only the shell knows.
+    static const QRegularExpression script(u"[;|&$`'\"(~\\\\\n]"_s);
+    static const QStringList shell { u"cd"_s, u"exec"_s, u"export"_s, u"if"_s, u"for"_s, u"while"_s, u"until"_s, u"source"_s, u"."_s, u"eval"_s, u"["_s, u"[["_s, u"{"_s, u"!"_s, u"command"_s, u"time"_s };
+    if (script.match(command).hasMatch())
+        return true;
+    for (const QString &word : command.simplified().split(u' ', Qt::SkipEmptyParts))
+        if (word != "env"_L1 && !word.contains(u'='))
+            return word.startsWith(u'-') || shell.contains(word) || !QStandardPaths::findExecutable(word).isEmpty();
+    return true;
 }
