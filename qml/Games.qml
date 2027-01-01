@@ -11,7 +11,7 @@ TunePage {
     signal protonsAsked()
     property string query: ""
     readonly property string card: PresetList.cards[gaming.card] ? gaming.card : "rtx"
-    readonly property var shown: gaming.games.filter(game => game.name.toLowerCase().includes(query.trim().toLowerCase()))
+    readonly property var shown: gaming.games.filter(game => Tr.has(game.name, query))
     function limitName(limit) { return limit === "-1" ? Tr.t("gaNoLimit") : limit + " FPS"; }
     // What this game has of its own, or nothing.
     function summary(variables) {

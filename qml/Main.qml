@@ -105,7 +105,7 @@ ApplicationWindow {
     // The services that a search is about: their package alone would do nothing.
     function servicesFor(text) {
         const word = text.toLowerCase();
-        return word.length < 3 ? [] : services.items.filter(item => Tr.t("sv-" + item.id).toLowerCase().includes(word) || item.packages.some(name => name.startsWith(word))).slice(0, 2);
+        return word.length < 3 ? [] : services.items.filter(item => Tr.has(Tr.t("sv-" + item.id), word) || item.packages.some(name => name.startsWith(word))).slice(0, 2);
     }
     // To another version of the system. The page of the updates follows it, when there is one.
     function goBack(entry) {

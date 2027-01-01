@@ -13,14 +13,14 @@ Item {
     property bool everyCard: !gaming.card
     readonly property bool everywhere: target === "all"
     readonly property var values: everywhere ? gaming.everywhere : chosen
-    readonly property string wanted: search.text.trim().toLowerCase()
+    readonly property string wanted: search.text.trim()
     readonly property string brand: /^rx|^amd/.test(gaming.card) ? "amd" : /^rtx|^gtx/.test(gaming.card) ? "nvidia" : gaming.card ? "intel" : ""
 
     // The same variable can be there twice, with another use: its value makes the difference.
     function key(item) { return item.name + (item.value === "0" ? "-0" : ""); }
     function fits(item) {
         return (item.protons === "all" || item.protons.split(" ").includes(proton)) && (everyCard || !item.gpu || item.gpu.split(" ").includes(brand))
-            && (wanted === "" || (Tr.t("gv-" + key(item)) + " " + Tr.t("gvText-" + key(item)) + " " + item.name).toLowerCase().includes(wanted));
+            && (wanted === "" || Tr.has(Tr.t("gv-" + key(item)) + " " + Tr.t("gvText-" + key(item)) + " " + item.name, wanted));
     }
     // Asking for HDR and refusing it cannot go together.
     readonly property var opposites: ({ DXVK_HDR: "DXVK_NO_HDR", DXVK_NO_HDR: "DXVK_HDR" })

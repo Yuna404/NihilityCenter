@@ -13,8 +13,8 @@ TunePage {
     Connections { target: Qt.application; enabled: templates.native; function onStateChanged() { if (Qt.application.state === Qt.ApplicationActive && templates.state === "ready") templates.load(); } }
 
     property string show: "here"
-    readonly property string wanted: search.text.trim().toLowerCase()
-    readonly property var found: templates.apps.filter(app => (app.name + " " + app.key).toLowerCase().includes(wanted))
+    readonly property string wanted: search.text.trim()
+    readonly property var found: templates.apps.filter(app => Tr.has(app.name + " " + app.key, wanted))
     readonly property var ones: found.filter(app => app.on)
     // Without a search, only the ones of this computer: the whole list is long.
     readonly property var groups: {

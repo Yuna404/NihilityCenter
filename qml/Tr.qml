@@ -1978,6 +1978,12 @@ QtObject {
 
     // The name of a theme of folders, to read.
     function iconName(id) { return id === "dux-icons" ? "Dux Icons" : id.replace(/-/g, " ").replace(/ icons$/, "").replace(/^./, letter => letter.toUpperCase()); }
+    // Searches: every word of "wanted" is there, in any order, without capitals nor accents.
+    function plain(text) { return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+    function has(text, wanted) {
+        const all = plain(text);
+        return plain(wanted).split(/\s+/).every(word => all.includes(word));
+    }
     function t(key) {
         const word = words[key];
         return word ? word[french ? 1 : 0] : key;
