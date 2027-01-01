@@ -40,7 +40,8 @@ save() {
   mkdir -p "$backups"
   partial=$(mktemp -d "$backups/.partial-XXXXXX")
   trap 'rm -rf "$partial"' EXIT
-  rsync -rlpt "${skip[@]}" "$config/" "$partial/"
+  # 24: an application replaced one of its files at the same moment, the rest is there all the same.
+  rsync -rlpt "${skip[@]}" "$config/" "$partial/" || [ $? -eq 24 ]
   # It can hold private things. The folder around it can be one of the user: its rights do not move.
   chmod 700 "$partial"
   # Git can follow a file that it is told to ignore: a restore must follow it too. Without Git, every file counts.
@@ -111,6 +112,8 @@ prepare() {
 # The new system runs: the configuration becomes identical to it. The one of before is saved first.
 finish() {
   local staging=$1 paths=(.)
+  # Nothing to copy: the configuration would be emptied.
+  [ -f "$staging/flake.nix" ] || { echo "nihility-center-backup: nothing to finish in $staging" >&2; exit 1; }
   save "$2" before-restore
   chmod --reference="$config" "$staging"
   rsync -rlpc --delete "${skip[@]}" "$staging/" "$config/"
@@ -123,7 +126,10 @@ finish() {
       git -C "$config" add -fN -- "$name"
     done
   fi
-  rm -rf "$staging"
+  # Under another name first: with a power cut, half of it never comes back in the configuration.
+  rm -rf "$staging.done"
+  mv -T "$staging" "$staging.done"
+  rm -rf "$staging.done"
 }
 
 # ---- Actions ---- #
