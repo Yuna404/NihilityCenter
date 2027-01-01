@@ -1158,6 +1158,7 @@ QtObject {
         "tplLoading": ["Fetching the list...", "Je récupère la liste..."],
         "tplLoadingText": ["The first time takes a few seconds.", "La première fois prend quelques secondes."],
         "tplOffline": ["The list cannot be reached. Is the internet working?", "Impossible de récupérer la liste. Internet marche bien ?"],
+        "doneRemoved": ["Removed.", "C'est retiré."],
         "unitsFailed": ["These services did not start: %1. All the rest is in place.", "Ces services n'ont pas démarré : %1. Tout le reste est en place."],
         "tplAgain": ["Try again", "Réessayer"],
         "tplProblem-locked": ["This folder cannot be changed from here: NixOS writes it itself. Nothing was changed.", "Ce dossier ne peut pas être modifié d'ici : c'est NixOS qui l'écrit. Rien n'a changé."],
@@ -1989,6 +1990,11 @@ QtObject {
         "error-flathub": ["Flathub does not answer: Nix applications only.", "Flathub ne répond pas : applis Nix seulement."]
     })
 
+    // The services that did not start, from the log of an activation.
+    function unitsIn(log) {
+        const parts = log.split("the following units failed: ");
+        return parts.length > 1 ? parts.pop().split("\n")[0].replace(/\.service\b/g, "") : "";
+    }
     // The title and the advice for an error, from report.cause().
     function trouble(cause) {
         const fill = key => words[key][french ? 1 : 0].split("%1").join(cause.subject);

@@ -25,6 +25,7 @@ Flickable {
     readonly property bool working: ["building", "activating", "password", "cancelling"].includes(step)
     readonly property bool over: ["done", "reboot", "failed"].includes(step)
     readonly property var cause: step === "failed" ? report.cause() : ({}) // why it failed
+    readonly property string units: step === "done" || step === "reboot" ? Tr.unitsIn(store.log) : "" // that did not start
     readonly property int percent: store.progress.percent ?? -1
     // The changes that wait would be mixed with the update.
     readonly property bool free: store.configured && store.state === "idle" && store.pendingCount === 0
@@ -139,7 +140,7 @@ Flickable {
                 }
                 CopyReport {
                     id: copier
-                    visible: root.step === "failed" && !["password", "not-admin", "elsewhere"].includes(store.problem)
+                    visible: root.units !== "" || (root.step === "failed" && !["password", "not-admin", "elsewhere"].includes(store.problem))
                     implicitHeight: 46
                     shown: said.text
                 }
@@ -151,7 +152,7 @@ Flickable {
                 height: Math.max(36, implicitHeight)
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
-                text: root.cause.key ? Tr.trouble(root.cause).title + "\n" + Tr.trouble(root.cause).text
+                text: (root.cause.key ? Tr.trouble(root.cause).title + "\n" + Tr.trouble(root.cause).text
                     : root.step === "failed" ? Tr.pick(store.task === "goback" ? "goback-" : "system-", "problem-" + store.problem)
                     : root.step === "building" ? Tr.t("buildingText")
                     : root.step === "activating" ? Tr.t("activatingText")
@@ -160,7 +161,8 @@ Flickable {
                     : root.working ? ""
                     : updates.state === "failed" ? Tr.t("updOffline")
                     : store.pendingCount > 0 ? Tr.t("updPending")
-                    : updates.state === "ready" ? Tr.t(updates.fresh ? "updFreshText" : "updCurrentText") : ""
+                    : updates.state === "ready" ? Tr.t(updates.fresh ? "updFreshText" : "updCurrentText") : "")
+                    + (root.units ? "\n" + Tr.t("unitsFailed").arg(root.units) : "")
                 color: root.step === "failed" ? theme.colors.danger : theme.quiet
                 font.pixelSize: 13
                 lineHeight: 1.15

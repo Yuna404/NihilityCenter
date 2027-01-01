@@ -21,6 +21,7 @@ Rectangle {
     property var cause: ({}) // why it failed, see report.cause()
     // The only application that was added: it can be opened at once.
     property var added: ({})
+    property bool leaving: false // applications only leave
     readonly property bool openable: { store.revision; return step === "done" && !!added.key && store.canOpen(added.key, added.packageName ?? ""); }
     // The applications can be tried again at once, when the next try can go better.
     readonly property bool again: step === "failed" && !kind && ["build", "download", "password"].includes(problem) && store.pendingCount > 0
@@ -36,9 +37,9 @@ Rectangle {
             restoring = store.restoring;
             task = store.task;
             cause = report.cause();
-            const parts = store.log.split("the following units failed: ");
-            units = ["done", "reboot"].includes(step) && parts.length > 1 ? parts.pop().split("\n")[0].replace(/\.service\b/g, "") : "";
+            units = ["done", "reboot"].includes(step) ? Tr.unitsIn(store.log) : "";
             if (step === "building") {
+                leaving = !kind && store.pending.length > 0 && store.pending.every(change => !change.adding && !change.changed);
                 const coming = store.pending.filter(change => change.adding);
                 added = coming.length === 1 && !kind && /^(nix|flathub):/.test(coming[0].key) ? { key: coming[0].key, packageName: catalog.app(coming[0].key).packageName } : {};
             }
@@ -97,7 +98,7 @@ Rectangle {
                 id: reason
                 width: parent.width
                 visible: text !== ""
-                text: !root.step ? "" : root.step === "failed" ? Tr.pick(root.kind, "problem-" + root.problem) : root.step === "cancelling" ? "" : Tr.pick(root.kind, root.step + (store.freed ? "Freed" : "Text")).arg(Tr.french ? store.freed.replace("iB", "io").replace(".", ",") : store.freed)
+                text: !root.step ? "" : root.step === "done" && root.leaving ? Tr.t("doneRemoved") : root.step === "failed" ? Tr.pick(root.kind, "problem-" + root.problem) : root.step === "cancelling" ? "" : Tr.pick(root.kind, root.step + (store.freed ? "Freed" : "Text")).arg(Tr.french ? store.freed.replace("iB", "io").replace(".", ",") : store.freed)
                 color: theme.colors.textMuted
                 font.pixelSize: 14
                 wrapMode: Text.WordWrap
