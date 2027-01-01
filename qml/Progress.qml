@@ -43,7 +43,7 @@ Rectangle {
                 leaving = !kind && store.pending.length > 0 && store.pending.every(change => !change.adding && !change.changed);
                 desktops = !kind && store.pending.some(change => services.items.some(item => item.key === change.key && (item.sessions || item.group === "login")));
                 const coming = store.pending.filter(change => change.adding);
-                added = coming.length === 1 && !kind && /^(nix|flathub):/.test(coming[0].key) ? { key: coming[0].key, packageName: catalog.app(coming[0].key).packageName } : {};
+                added = coming.length === 1 && !kind && /^(nix|flathub|flake):/.test(coming[0].key) ? { key: coming[0].key, packageName: catalog.app(coming[0].key).packageName } : {};
             }
         }
     }
