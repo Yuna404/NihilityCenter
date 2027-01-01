@@ -136,6 +136,12 @@ private slots:
         QCOMPARE(ConfigText::readText(path(u"shell.toml"_s)), u"[keybinds]\n"_s);
         QCOMPARE(file->shortcuts().size(), 2);
         QVERIFY(!file->failed());
+        // A command in place of an action does not repeat. One in place of a command stays as it was.
+        put(u"config.toml"_s, u"[keybinds]\n\"Mod+Q\" = { action = \"window-close\", locked = true }\n\"Mod+V\" = { action = \"spawn louder\", locked = true }\n"_s);
+        file = CompositorFile::open(false, path(u"config.toml"_s));
+        file->setShortcut(u"Mod+Q"_s, u"files"_s, true);
+        file->setShortcut(u"Mod+V"_s, u"quieter"_s, true);
+        QCOMPARE(after(*file, u"config.toml"_s), u"[keybinds]\n\"Mod+Q\" = { action = \"spawn files\", locked = true, repeat = false }\n\"Mod+V\" = { action = \"spawn quieter\", locked = true }\n"_s);
     }
 
     void niriSettings()

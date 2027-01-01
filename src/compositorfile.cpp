@@ -302,6 +302,9 @@ public:
             if (const QVariantMap table = read(file, line).toMap(); !table.isEmpty()) {
                 const QString part = table.contains(u"action"_s) || !table.contains(u"release"_s) ? u"action"_s : u"release"_s;
                 assignIn(file, { u"keybinds"_s, written, part }, -1, content);
+                // A held key opens an application once. A command that was already there keeps its own way: the volume repeats.
+                if (command && part == "action"_L1 && !table.contains(u"repeat"_s) && !table[part].toString().startsWith("spawn "_L1))
+                    assignIn(file, { u"keybinds"_s, written, u"repeat"_s }, -1, u"false"_s);
                 return;
             }
         // Held keys repeat: an application would open many times.

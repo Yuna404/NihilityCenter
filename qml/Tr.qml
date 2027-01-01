@@ -512,6 +512,7 @@ QtObject {
         "keep-problem-activation": ["Nothing was changed. Your versions are all still there.", "Rien n'a changé. Tes versions sont toutes encore là."],
         "versionNumber": ["No. %1", "N° %1"],
         "version-now": ["In use", "Utilisée maintenant"],
+        "version-same": ["The same as the one in use", "Pareille que celle utilisée"],
         "version-next": ["Restart to finish", "Redémarre pour finir"],
         "version-booted": ["The computer started with it", "PC démarré dessus"],
         "versionBack": ["Go back to it", "Revenir à celle-ci"],

@@ -109,11 +109,19 @@ QVariantList Storage::generations() const
     std::sort(generations.begin(), generations.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap()[u"number"_s].toInt() > b.toMap()[u"number"_s].toInt();
     });
+    // An update that changed nothing gives two versions alike: only one is called the one in use.
+    const auto inUse = [](const QVariant &item) { return item.toMap()[u"state"_s] == u"now"_s; };
+    auto used = std::find_if(generations.cbegin(), generations.cend(), [&inUse](const QVariant &item) { return inUse(item) && item.toMap()[u"chosen"_s].toBool(); });
+    if (used == generations.cend())
+        used = std::find_if(generations.cbegin(), generations.cend(), inUse);
+    const int number = used == generations.cend() ? 0 : used->toMap()[u"number"_s].toInt();
     // The ones made after the chosen one: going to them is not going back.
     bool newer = std::any_of(generations.cbegin(), generations.cend(), [](const QVariant &item) { return item.toMap()[u"chosen"_s].toBool(); });
     for (QVariant &item : generations) {
         QVariantMap entry = item.toMap();
         newer = newer && !entry[u"chosen"_s].toBool();
+        if (inUse(item) && entry[u"number"_s].toInt() != number)
+            entry[u"state"_s] = u"same"_s;
         entry.insert(u"newer"_s, newer);
         item = entry;
     }
