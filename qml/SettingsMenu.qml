@@ -136,6 +136,21 @@ AbstractButton {
                 onToggled: { theme.announce = checked; checked = Qt.binding(() => theme.announce); }
             }
 
+            Column {
+                visible: app.id === "nihility-center" && updates.canPrepare
+                width: parent.width
+                spacing: 2
+                Check {
+                    width: parent.width
+                    font.pixelSize: 13
+                    text: Tr.t("prepare")
+                    Accessible.description: Tr.t("prepareText")
+                    checked: updates.prepare
+                    onToggled: { updates.prepare = checked; checked = Qt.binding(() => updates.prepare); }
+                }
+                Text { x: 36; width: parent.width - x; text: Tr.t("prepareText"); color: theme.colors.textMuted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+            }
+
             Item {
                 id: flatpak
                 readonly property string status: { store.revision; return store.status("service:flatpak", ""); }

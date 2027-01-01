@@ -467,6 +467,8 @@ QtObject {
         "versionsOldText": ["%1 kept, to go back. The old ones take space.", "%1 gardées, pour revenir en arrière. Les vieilles prennent de la place."],
         "versionsManage": ["Manage", "Gérer"],
         "announce": ["Tell me when an update is there", "Me prévenir des mises à jour"],
+        "prepare": ["Download in advance", "Télécharger à l'avance"],
+        "prepareText": ["Never during a game. Takes up to 10 GB on the disk until the update is installed.", "Jamais pendant un jeu. Prend jusqu'à 10 Go sur le disque tant que la mise à jour n'est pas installée."],
         "keepMost": ["Keep at most", "Garder max."],
         "keepAll": ["All", "Toutes"],
         "keepSure": ["Keep %1 versions at most?", "Garder %1 versions au maximum ?"],

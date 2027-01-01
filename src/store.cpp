@@ -1729,6 +1729,9 @@ void Store::finish(const QString &state, const QString &problem)
             saveHistory(m_saved.first().content);
         m_saved.clear();
         QFile::remove(journal());
+        // What was downloaded in advance is installed, or the person left it: the disk gets its place back.
+        if (updating())
+            QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + u"/nihilityos/next-version"_s);
         QSet<QString> left;
         if (!m_remove.isEmpty() && readList(left)) {
             QSet<QString> applications;

@@ -19,6 +19,9 @@ class Updates : public QObject {
     // The versions of the changelog, in the language of the interface: { title, lines: [{ text, point }], fresh }.
     // The fresh ones are not on this computer yet.
     Q_PROPERTY(QVariantList changelog READ changelog NOTIFY changed)
+    // The system can download the next version in advance, and the person asked for it.
+    Q_PROPERTY(bool canPrepare READ canPrepare CONSTANT)
+    Q_PROPERTY(bool prepare READ prepare WRITE setPrepare NOTIFY prepareChanged)
 
 public:
     explicit Updates(const QString &flake, QObject *parent = nullptr);
@@ -30,6 +33,9 @@ public:
     qint64 installed() const { return m_installed; }
     qint64 newest() const { return m_newest; }
     QVariantList changelog() const { return m_changelog; }
+    bool canPrepare() const;
+    bool prepare() const;
+    void setPrepare(bool on);
     Q_INVOKABLE void check();
 
     // After a change of the language.
@@ -44,6 +50,7 @@ public:
 
 signals:
     void changed();
+    void prepareChanged();
 
 private:
     void finish(const QByteArray &answer);
