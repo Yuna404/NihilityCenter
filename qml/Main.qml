@@ -435,6 +435,7 @@ ApplicationWindow {
                     visible: window.opened !== ""
                     appKey: window.opened
                     onClosed: window.opened = ""
+                    onOpened: key => window.opened = key
                     onServiceAsked: id => window.openService(id)
                 }
                 Message {
