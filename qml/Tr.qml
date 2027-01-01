@@ -1158,7 +1158,7 @@ QtObject {
         "keyApp": ["Application", "Application"],
         "keyAction": ["Action", "Action"],
         "keyRaw": ["Action, as %1 writes it", "Action, écrite comme dans %1"],
-        "keyGone": ["%1: this program is not on your computer", "%1 : ce programme n'est pas sur ton PC"],
+        "keyGone": ["Run %1 (not on your computer)", "Lancer %1 (pas sur ton PC)"],
         "keyRuns": ["Run %1", "Lancer %1"],
         "keyOpens": ["Open %1", "Ouvrir %1"],
         "matugen": ["Matugen", "Matugen"],
