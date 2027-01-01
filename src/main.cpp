@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
+#include <QKeyEvent>
 #include <QJsonDocument>
 #include <QQuickStyle>
 #include <QTextStream>
@@ -32,6 +33,26 @@ static Setup readSetup(const QCommandLineParser &parser)
         QFileInfo(file).dir().filePath(u"sessions"_s), data[u"missing"_s].toVariant().toStringList(),
         data[u"options"_s].toVariant().toStringList(), file.fileName() };
 }
+
+// Enter presses the button reached with the keyboard, like Space. Qt only does it on some desktops.
+class EnterPresses : public QObject
+{
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease)
+            return false;
+        auto *key = static_cast<QKeyEvent *>(event);
+        // "waiting" is the box of a shortcut: it takes any key.
+        if ((key->key() != Qt::Key_Return && key->key() != Qt::Key_Enter) || (key->modifiers() & ~Qt::KeypadModifier)
+            || !object->inherits("QQuickAbstractButton") || !object->property("visualFocus").toBool() || object->property("waiting").toBool())
+            return false;
+        QKeyEvent space(event->type(), Qt::Key_Space, Qt::NoModifier, u" "_s, key->isAutoRepeat());
+        QCoreApplication::sendEvent(object, &space);
+        return true;
+    }
+};
 
 int main(int argc, char *argv[])
 {
@@ -144,6 +165,7 @@ int main(int argc, char *argv[])
     app.setApplicationDisplayName(self.name);
     app.setDesktopFileName(self.id);
     app.setWindowIcon(QIcon(Application::logo(self.id)));
+    app.installEventFilter(new EnterPresses(&app));
     Application application(setup, self);
     if (!application.start(parser.isSet(u"hidden"_s), parser.value(u"open"_s)))
         return 0;
