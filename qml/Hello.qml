@@ -88,8 +88,8 @@ ApplicationWindow {
         open = now;
     }
 
-    width: 1040
-    height: 740
+    width: Math.min(1040, Screen.desktopAvailableWidth || 1040)
+    height: Math.min(740, (Screen.desktopAvailableHeight || 740) - 30) // with its buttons, on a small laptop too
     minimumWidth: 640
     minimumHeight: 520
     visible: true
@@ -241,7 +241,7 @@ ApplicationWindow {
         id: step
         Column {
             spacing: 22
-            HelloScene { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(500, parent.width); act: window.page }
+            HelloScene { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(500, parent.width, scroll.height * 0.85); act: window.page }
             Title { text: Tr.t("tour-" + window.page); horizontalAlignment: Text.AlignHCenter }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter

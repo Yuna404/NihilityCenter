@@ -75,7 +75,7 @@ Loader {
             }
             Field {
                 id: exact
-                readonly property string shown: String(root.setting.percent ? Math.round(slider.value * 100) : root.round(slider.value))
+                readonly property string shown: String(root.setting.percent ? Math.round(slider.value * 100) : root.round(slider.value)).replace(".", Tr.french ? "," : ".")
                 width: 76
                 horizontalAlignment: Text.AlignHCenter
                 text: shown
