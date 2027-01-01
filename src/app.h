@@ -10,6 +10,7 @@
 #include "defaults.h"
 #include "flakes.h"
 #include "gaming.h"
+#include "keeper.h"
 #include "recap.h"
 #include "shaders.h"
 #include "leftovers.h"
@@ -133,6 +134,7 @@ private:
     Theme m_theme;
     Computer m_computer;
     Defaults m_defaults;
+    Keeper m_keeper;
     Storage m_storage;
     QLocalServer m_server;
     QSystemTrayIcon m_tray;

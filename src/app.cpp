@@ -286,6 +286,7 @@ void Application::open(const QString &page)
         { u"wizard"_s, QVariant::fromValue<QObject *>(&m_wizard) },
         { u"computer"_s, QVariant::fromValue<QObject *>(&m_computer) },
         { u"defaults"_s, QVariant::fromValue<QObject *>(&m_defaults) },
+        { u"keeper"_s, QVariant::fromValue<QObject *>(&m_keeper) },
         { u"theme"_s, QVariant::fromValue<QObject *>(&m_theme) },
     });
     m_engine->loadFromModule("NihilityCenter", m_self.id == Suite::hello ? "Hello" : "Main");

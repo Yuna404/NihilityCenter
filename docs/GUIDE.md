@@ -5,7 +5,7 @@ Every page of the five applications, and what it writes:
 | Application | Pages |
 | --- | --- |
 | Nihility Store | Search nixpkgs and Flathub, press *Install*, done. Flakes. AppImages, from a file or a link. Services: Tailscale, virtual machines, printers. Desktops: install another one, remove the old one, choose the login screen |
-| Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Default apps: what opens each kind of file. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Storage: what uses the disk, old generations, clean-up |
+| Nihility Center | Overview: the version, the generation, the space left, or if a restart is needed. Default apps: what opens each kind of file. Updates of NihilityOS. Backup and restore: copies of the configuration, and the way back. Yesterday's files: a deleted or overwritten file comes back. Storage: what uses the disk, old generations, clean-up |
 | Nihility Customisation | Only in a session of Niri or Umbriel: look, windows, window rules, keyboard and mouse, shortcuts, startup, screens, and all the other settings |
 | Nihility Gaming | Proton: download, update and delete them. Presets: what we recommend for each graphics card, the limit of FPS, the main screen and the performance mode. Games: a preset and a limit of FPS for one of them, and why it crashes. Variables: what each one does, for one game or for all. Graphics cache: its size, and how to empty it |
 | Nihility Hello | The first start of the desktop: the main keys, then a tour to try them |
@@ -215,6 +215,17 @@ A backup is a copy of the whole folder of the configuration, with its versions (
 - The backups in `backups` inside the configuration (folders with a `.backup-date` file) are in the list too.
 
 The windows to choose a file or a folder are the ones of the desktop (`xdg-desktop-portal`). When the session sets `QT_QPA_PLATFORMTHEME`, that theme decides: with qtengine, set `misc.dialogTheme` to `xdgdesktopportal`.
+
+## Yesterday's Files
+
+Off until the person turns it on. Then a timer starts `nihility-center --keep-files` every 30 minutes, and the page does the same when it opens.
+
+- It looks at the chosen folders (Documents, Desktop and Pictures at first) and keeps a version of each file that changed, in `~/.local/share/nihility-center/files`, which only this person can read. A version is a clone (`FICLONE`): it shares its content with the file, and takes no place until the file changes or leaves. This needs btrfs or XFS, on the same disk.
+- A replaced or deleted file stays 30 days: all its versions for one day, then one a day. All together they take 10 GB at most, the oldest ones leave first. With less than 5 GB free, nothing new is kept.
+- Left out: hidden files and folders, files over 200 MB, `node_modules` and the like, folders with a `CACHEDIR.TAG`, downloads that are not finished.
+- A file that is moved between these folders keeps its versions. *Bring it back* keeps what is there first, and never writes over a folder that took the name.
+- It is not a backup: the copies are on the same disk. The choice is in `~/.config/nihility-center/files.ini`.
+- The checks need such a disk: `KEEP_FILES_TEST=/a/folder/on/btrfs ctest -R keeper`.
 
 ## Storage
 

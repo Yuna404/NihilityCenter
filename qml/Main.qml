@@ -13,7 +13,7 @@ ApplicationWindow {
     // The pages of the menu, with their picture. The first one opens with the window.
     readonly property var pagesHere: ({
         "nihility-store": [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["appimages", "package"], ["installed", "check"]],
-        "nihility-center": [["overview", "computer"]].concat(updates.available ? [["updates", "sync"]] : [], [["defaults", "open"], ["backup", "backup"], ["storage", "disk"]]),
+        "nihility-center": [["overview", "computer"]].concat(updates.available ? [["updates", "sync"]] : [], [["defaults", "open"], ["backup", "backup"], ["files", "document"], ["storage", "disk"]]),
         "nihility-customisation": !compositor.available ? [] : stylePages.concat(compositorPages),
         "nihility-gaming": [["protons", "package"], ["presets", "rocket"], ["games", "game"], ["variables", "settings"], ["shaders", "chip"], ["recap", "star"]]
     })[app.id]
@@ -564,7 +564,7 @@ ApplicationWindow {
                     visible: window.opened === ""
                     // Going back must work when the configuration cannot be read anymore.
                     active: window.page !== "" && (!window.inStore || window.ready || (["services", "desktops"].concat(catalog.error ? ["installed", "flakes", "appimages"] : []).includes(window.page) && window.query === ""))
-                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "iconset" ? foldersPage : window.page === "looks" ? looksPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "games" ? gamesPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "recap" ? recapPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
+                    sourceComponent: window.query !== "" ? results : window.page === "discover" ? discover : window.page === "browse" ? browse : window.page === "overview" ? overview : window.page === "appimages" ? appImages : window.page === "flakes" ? flakesPage : window.page === "updates" ? updatesPage : window.page === "backup" ? backupPage : window.page === "storage" ? storagePage : window.page === "files" ? filesPage : window.page === "defaults" ? defaultsPage : window.page === "services" ? servicesPage : window.page === "desktops" ? desktopsPage : window.page === "screens" ? screensPage : window.tuned.includes(window.page) ? tuningPage : window.page === "rules" ? rulesPage : window.page === "motion" ? motionPage : window.page === "iconset" ? foldersPage : window.page === "looks" ? looksPage : window.page === "matugen" ? matugenPage : window.page === "protons" ? protonsPage : window.page === "presets" ? presetsPage : window.page === "games" ? gamesPage : window.page === "variables" ? variablesPage : window.page === "shaders" ? shadersPage : window.page === "recap" ? recapPage : window.page === "startup" ? startupPage : window.page === "shortcuts" ? shortcutsPage : installed
                 }
                 Details {
                     id: details
@@ -616,6 +616,7 @@ ApplicationWindow {
         Component { id: startupPage; Startup { } }
         Component { id: shortcutsPage; Shortcuts { } }
         Component { id: storagePage; Storage { onVersionsAsked: versions.open() } }
+        Component { id: filesPage; Files { } }
         Component { id: defaultsPage; DefaultApps { } }
         Component { id: updatesPage; Updates { onSaveAsked: action => saveFirst.ask(action); onBackAsked: entry => window.goBack(entry); onLimitAsked: count => limit.ask(count); onVersionsAsked: versions.open() } }
         Component { id: backupPage; Backup { onSaveAsked: action => saveFirst.ask(action) } }

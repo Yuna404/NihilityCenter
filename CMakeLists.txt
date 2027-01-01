@@ -46,6 +46,7 @@ qt_add_executable(nihility-center
   src/gaming.cpp src/gaming.h src/recap.cpp src/recap.h src/crash.cpp src/crash.h
   src/defaults.cpp src/defaults.h
   src/shaders.cpp src/shaders.h
+  src/keeper.cpp src/keeper.h
   src/wizard.cpp src/wizard.h
 )
 target_compile_definitions(nihility-center PRIVATE NIHILITY_CENTER_VERSION="${PROJECT_VERSION}" NIHILITY_CENTER_ADDRESS="${NIHILITY_CENTER_ADDRESS}")
@@ -158,4 +159,8 @@ if(BUILD_TESTING)
   qt_add_resources(test-defaults groups PREFIX /qt/qml/NihilityCenter FILES data/filetypes.json)
   target_link_libraries(test-defaults PRIVATE Qt6::Test)
   add_test(NAME defaults COMMAND test-defaults)
+  # Needs a folder on btrfs or XFS: KEEP_FILES_TEST=/folder ctest. Without one, it is skipped.
+  qt_add_executable(test-keeper tests/keeper.cpp src/keeper.cpp src/keeper.h src/changelock.h)
+  target_link_libraries(test-keeper PRIVATE Qt6::Test Qt6::Gui Qt6::Concurrent)
+  add_test(NAME keeper COMMAND test-keeper)
 endif()
