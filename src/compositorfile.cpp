@@ -931,8 +931,15 @@ public:
         QString text = this->text(old.file);
         if (old.node.open < 0)
             text.insert(old.node.end, u" { %1; }"_s.arg(content));
-        else
-            text.replace(old.node.open, old.node.close + 1 - old.node.open, u"{ %1; }"_s.arg(content));
+        else {
+            // The title of the old action would lie in the help of Niri.
+            static const QRegularExpression title(u"hotkey-overlay-title=\"(?:\\\\.|[^\"\\\\])*\"\\s*"_s);
+            QString head = text.mid(old.node.start, old.node.open - old.node.start).remove(title);
+            // A held key opens an application once. A command that was already there keeps its own way: the volume repeats.
+            if (command && !head.contains("repeat="_L1) && !QStringView(text).sliced(old.node.open, old.node.close - old.node.open).contains("spawn"_L1))
+                head += u"repeat=false "_s;
+            text.replace(old.node.start, old.node.close + 1 - old.node.start, u"%1{ %2; }"_s.arg(head, content));
+        }
         put(old.file, text);
     }
 

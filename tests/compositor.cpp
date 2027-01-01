@@ -189,7 +189,7 @@ private slots:
         put(u"config.kdl"_s, u"spawn-at-startup \"bar\" \"--a b\"\nspawn-sh-at-startup \"x | y\"\nenvironment {\n    A \"1\"\n    B null\n}\n"
                              "window-rule {\n    match app-id=r#\"^a\\.b$\"#\n    opacity 0.9\n    background-effect { blur true; xray false; }\n    baba-is-float true\n}\n"
                              "window-rule {\n    match is-focused=true\n    match title=\"t\"\n    block-out-from \"screencast\"\n}\n"
-                             "binds {\n    Mod+T hotkey-overlay-title=\"T\" { spawn \"foot\"; }\n    Mod+1 { focus-workspace 1; }\n}\n"_s);
+                             "binds {\n    Mod+T hotkey-overlay-title=\"T\" { spawn \"foot\"; }\n    Mod+1 { focus-workspace 1; }\n    Mod+2 { focus-workspace 2; }\n}\n"_s);
         const QList<Setting> known { { u"blur"_s, u"bool"_s, { u"background-effect"_s, u"blur"_s }, {}, {}, {}, false }, { u"opacity"_s, u"float"_s, { u"opacity"_s }, {}, {}, {}, false },
             { u"hidden"_s, u"bool"_s, { u"block-out-from"_s }, {}, u"screencast"_s, {}, false }, { u"size"_s, u"size"_s, { u"size"_s }, {}, {}, {}, false } };
         auto file = CompositorFile::open(true, path(u"config.kdl"_s));
@@ -221,14 +221,15 @@ private slots:
         const QString text = after(*file, u"config.kdl"_s);
         QVERIFY2(text.contains(u"xray false;"_s) && text.contains(u"baba-is-float true"_s), qPrintable(text));
 
-        QCOMPARE(file->shortcuts().size(), 2);
+        QCOMPARE(file->shortcuts().size(), 3);
         QVERIFY(file->shortcuts()[0].command && file->shortcuts()[0].action == "foot"_L1);
         file->setShortcut(u"mod+t"_s, u"foot -e \"x\""_s, true);
         file->setShortcut(u"Mod+Q"_s, u"close-window"_s, false);
         file->removeShortcut(u"Mod+1"_s);
+        file->setShortcut(u"Mod+2"_s, u"files"_s, true);
         file->removeRule(1);
         const QString last = after(*file, u"config.kdl"_s);
-        QVERIFY2(last.endsWith(u"binds {\n    Mod+T hotkey-overlay-title=\"T\" { spawn-sh \"foot -e \\\"x\\\"\"; }\n    Mod+Q { close-window; }\n}\n\nwindow-rule {\n    match app-id=\"^e$\" title=\"^f$\"\n"
+        QVERIFY2(last.endsWith(u"binds {\n    Mod+T { spawn-sh \"foot -e \\\"x\\\"\"; }\n    Mod+2 repeat=false { spawn-sh \"files\"; }\n    Mod+Q { close-window; }\n}\n\nwindow-rule {\n    match app-id=\"^e$\" title=\"^f$\"\n"
                                 "    background-effect { blur true; }\n    block-out-from \"screencast\"\n}\n"_s), qPrintable(last));
         QVERIFY(!file->failed());
     }

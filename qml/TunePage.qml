@@ -39,13 +39,14 @@ Item {
                     // Without room for both, the buttons go under the title.
                     readonly property bool narrow: buttons.width > 0 && width < title.implicitWidth + buttons.width + 16
                     width: parent.width
-                    height: narrow ? title.height + buttons.height + 10 : Math.max(title.height, buttons.height)
+                    height: narrow ? title.height + buttons.height + 10 : Math.max(title.height, 38) // the same with and without buttons
                     Text { id: title; width: top.narrow ? parent.width : parent.width - buttons.width - 16; text: root.title; color: theme.colors.text; font.pixelSize: 27; font.weight: Font.Bold; elide: Text.ElideRight }
                     Row {
                         id: buttons
                         x: top.narrow ? 0 : parent.width - width
                         y: top.narrow ? title.height + 10 : 0
-                        layoutDirection: top.narrow ? Qt.LeftToRight : Qt.RightToLeft
+                        // "Undo" comes and goes: the button of the page stays under the pointer.
+                        layoutDirection: top.narrow ? Qt.RightToLeft : Qt.LeftToRight
                         spacing: 10
                         PushButton { visible: root.compositing && compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
                     }
