@@ -32,8 +32,9 @@ ApplicationWindow {
     readonly property bool ready: catalog.count > 0
     readonly property var tuned: ["look", "windows", "input"] // the pages of settings of Niri or Umbriel
 
-    width: 1180
-    height: 780
+    // On a small screen, room is left for the bar.
+    width: Math.min(1280, Screen.width - 40)
+    height: Math.min(800, Screen.height - 100)
     minimumWidth: 760
     minimumHeight: 520
     visible: true
