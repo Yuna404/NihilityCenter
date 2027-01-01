@@ -204,7 +204,10 @@ QList<Screen> Screens::read(const Replies &replies) const
         if (!(make + model + serial).isEmpty())
             screen.names << known(make) + u' ' + known(model) + u' ' + known(serial);
         // Many models already begin with the name of the maker.
-        screen.title = (model.startsWith(make, Qt::CaseInsensitive) ? model : make + u' ' + model).trimmed();
+        // "Samsung Electric Company" is "Samsung" for everyone.
+        static const QRegularExpression company(u"[ ,]+(electric company|electronics|display|computer|inc|corp|corporation|co|ltd|limited|gmbh)\\b.*$"_s, QRegularExpression::CaseInsensitiveOption);
+        const QString brand = QString(make).remove(company);
+        screen.title = (model.startsWith(brand, Qt::CaseInsensitive) ? model : brand + u' ' + model).trimmed();
         if (screen.title.isEmpty() || make == "Unknown"_L1)
             screen.title = model.isEmpty() || model == "Unknown"_L1 ? screen.name : model;
         screen.inches = std::hypot(width, height) / 25.4;

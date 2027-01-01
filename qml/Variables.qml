@@ -22,14 +22,20 @@ Item {
         return (item.protons === "all" || item.protons.split(" ").includes(proton)) && (everyCard || !item.gpu || item.gpu.split(" ").includes(brand))
             && (wanted === "" || (Tr.t("gv-" + key(item)) + " " + Tr.t("gvText-" + key(item)) + " " + item.name).toLowerCase().includes(wanted));
     }
+    // Asking for HDR and refusing it cannot go together.
+    readonly property var opposites: ({ DXVK_HDR: "DXVK_NO_HDR", DXVK_NO_HDR: "DXVK_HDR" })
     function put(item, value) {
+        const other = value === "" ? "" : opposites[item.name] ?? "";
         if (everywhere) {
             const one = {};
             one[item.name] = value;
+            if (values[other])
+                one[other] = "";
             gaming.set(one);
             return;
         }
         const next = Object.assign({}, chosen);
+        delete next[other];
         if (value === "")
             delete next[item.name];
         else

@@ -24,8 +24,8 @@ TunePage {
     // What will be different here, before it is put on.
     function differences(look) {
         const list = [];
-        if (!look.sameShell && !look.wallColors)
-            list.push(Tr.t("looksShell").arg(shell(look.shell) || "?"));
+        if (!look.sameShell && !look.wallColors && shell(look.shell))
+            list.push(Tr.t("looksShell").arg(shell(look.shell)));
         if (look.compositor && look.compositor !== compositor.name)
             list.push(Tr.t("looksCompositor").arg(look.compositor).arg(compositor.name));
         if (!look.iconsHere)
