@@ -429,9 +429,7 @@ ApplicationWindow {
                     Icon { anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; name: "build"; color: rebuild.ink }
                     Text { visible: !rebuild.small; anchors.verticalCenter: parent.verticalCenter; text: rebuild.text; font: rebuild.font; color: rebuild.ink }
                 }
-                ToolTip.visible: small && hovered
-                ToolTip.text: text
-                ToolTip.delay: 500
+                Hint { shown: rebuild.small && rebuild.hovered; text: rebuild.text }
             }
 
             Rectangle {

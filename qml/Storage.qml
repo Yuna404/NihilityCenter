@@ -242,13 +242,7 @@ Flickable {
                         color: modelData.tone
                         opacity: over.hovered ? 0.8 : 1
                         HoverHandler { id: over }
-                        ToolTip {
-                            id: hint
-                            visible: over.hovered
-                            text: Tr.t("part-" + part.modelData.name) + "  ·  " + root.size(part.modelData.size)
-                            contentItem: Text { text: hint.text; color: theme.colors.text; font.pixelSize: 12 }
-                            background: Glass { radius: 8; tint: theme.colors.surfaceAlt }
-                        }
+                        Hint { shown: over.hovered; delay: 0; text: Tr.t("part-" + part.modelData.name) + "  ·  " + root.size(part.modelData.size) }
                     }
                 }
                 Rectangle {

@@ -50,9 +50,7 @@ TunePage {
                 Accessible.name: text + ", " + who.text
                 onClicked: sheet.show(kind.id)
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                ToolTip.visible: hovered && !kind.chosen && !!kind.app.id
-                ToolTip.text: Tr.t("dfAuto")
-                ToolTip.delay: 600
+                Hint { shown: card.hovered && !kind.chosen && !!kind.app.id; text: Tr.t("dfAuto") }
                 background: Rectangle {
                     radius: 18
                     color: card.hovered ? theme.cardHover : theme.card

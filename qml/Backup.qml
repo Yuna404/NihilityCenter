@@ -82,14 +82,6 @@ Item {
     // ---- Page ---- //
     Text { id: title; text: Tr.t("backup"); color: theme.colors.text; font.pixelSize: 27; font.weight: Font.Bold }
 
-    component Hint: ToolTip {
-        id: hint
-        property bool shown
-        visible: shown
-        delay: 700
-        contentItem: Text { text: hint.text; color: theme.colors.text; font.pixelSize: 12; textFormat: Text.PlainText }
-        background: Glass { radius: 8; tint: theme.colors.surfaceAlt }
-    }
     component Card: Rectangle {
         radius: 16
         color: theme.card

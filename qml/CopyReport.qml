@@ -11,8 +11,6 @@ PushButton {
     text: Tr.t(copied ? "reportCopied" : "reportCopy")
     onClicked: { report.copy(shown); copied = true; calm.restart(); }
     Accessible.description: Tr.t("reportSafe")
-    ToolTip.visible: hovered && tip
-    ToolTip.text: Tr.t("reportSafe")
-    ToolTip.delay: 600
+    Hint { shown: root.hovered && root.tip; text: Tr.t("reportSafe") }
     Timer { id: calm; interval: 2500; onTriggered: root.copied = false }
 }
