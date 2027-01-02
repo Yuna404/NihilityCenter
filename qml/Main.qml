@@ -215,8 +215,8 @@ ApplicationWindow {
                 used = true;
                 theme.fold(section.name);
             }
-            Accessible.name: section.label
             HoverHandler { cursorShape: Qt.PointingHandCursor }
+            Hint { shown: window.slim && title.hovered; x: title.width + 8; y: 3; text: section.label }
             background: Rectangle {
                 radius: 10
                 color: title.hovered ? theme.colors.surface : "transparent"

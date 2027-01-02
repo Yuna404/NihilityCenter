@@ -8,7 +8,7 @@ TunePage {
     required property var pages
     signal opened(string page)
 
-    readonly property var near: pages.filter(page => Tr.has([page, page + "Text", "seek-" + page].map(key => Tr.words[key] ? Tr.t(key) : "").join(" "), wanted))
+    readonly property var near: pages.filter(page => Tr.has([page, page + "Text", "seek-" + page].map(key => Tr.words[key] ? Tr.t(key).replace("%1", compositor.name) : "").join(" "), wanted))
     readonly property var groups: {
         const found = [];
         for (const page of pages)
