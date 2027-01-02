@@ -44,6 +44,7 @@ ApplicationWindow {
         { id: "terminal", symbol: "terminal", kind: "terminal", free: ["Mod+Return", "Mod+T"] },
         { id: "files", symbol: "folder", kind: "files", free: ["Mod+E"] },
         { id: "browser", symbol: "browser", kind: "browser", free: ["Mod+B", "Mod+W"] },
+        { id: "tools", symbol: "grid", kind: "tools", free: ["Mod+T", "Mod+G"] },
         { id: "close", symbol: "close", kind: "", free: ["Mod+Q"] },
         { id: "maximize", symbol: "desktop", kind: "", free: ["Mod+F"] },
         { id: "shot", symbol: "image", kind: "", free: ["Print"] },
@@ -52,9 +53,11 @@ ApplicationWindow {
 
     // ---- Tour ---- //
     // Only the keys that exist.
-    readonly property var tour: !compositor.ready ? [] : [["launcher", ["launcher"]], ["terminal", ["terminal"]], ["focus", ["focus-left", "focus-right"]], ["close", ["close"]], ["spaces", ["space2", "space1"]], ["sheet", ["sheet"]]]
+    // The arrows do not go from a floating window to one that is not: Alt+Tab does.
+    readonly property var focusKeys: found["switcher"] ? ["switcher"] : ["focus-left", "focus-right"]
+    readonly property var tour: !compositor.ready ? [] : [["launcher", ["launcher"]], ["terminal", ["terminal"]], ["focus", focusKeys], ["close", ["close"]], ["spaces", ["space2", "space1"]], ["sheet", ["sheet"]]]
         .filter(step => step[1].every(id => found[id])).map(step => step[0])
-    readonly property var toPress: ({ "focus": ["focus-left", "focus-right"], "spaces": ["space2", "space1"] })[page] ?? [page]
+    readonly property var toPress: ({ "focus": focusKeys, "spaces": ["space2", "space1"] })[page] ?? [page]
     property var tried: []
     readonly property bool success: tried.includes(page)
     property int open: -1 // how many windows there were when the step began
@@ -278,7 +281,9 @@ ApplicationWindow {
             Title { text: Tr.t("helloEnd") }
             Words { text: Tr.t("helloEndText"); bottomPadding: 6 }
             Repeater {
+                // The small tools of NihilityOS, when they are there.
                 model: app.others.filter(other => other.id !== "nihility-customisation" || compositor.available)
+                    .concat(compositor.apps.filter(one => one.kind === "tools").map(one => ({ id: one.command, name: one.name, logo: "image://app/nihility-tools" })))
                 AbstractButton {
                     id: card
                     required property var modelData

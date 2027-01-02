@@ -69,7 +69,7 @@ QVariantList programs()
             const QString name = entry.value(u"Name["_s + language + u']', entry.value(u"Name"_s));
             if (!command.isEmpty() && !name.isEmpty())
                 list << QVariantMap { { u"name"_s, name }, { u"command"_s, entry.value(u"Terminal"_s) == "true"_L1 ? QString() : command }, { u"id"_s, file.chopped(8) },
-                    { u"icon"_s, entry.value(u"Icon"_s, file.chopped(8)) }, { u"class"_s, entry.value(u"StartupWMClass"_s) }, { u"kind"_s, purpose(entry.value(u"Categories"_s)) } };
+                    { u"icon"_s, entry.value(u"Icon"_s, file.chopped(8)) }, { u"class"_s, entry.value(u"StartupWMClass"_s) }, { u"kind"_s, file == "nihility-tools.desktop"_L1 ? u"tools"_s : purpose(entry.value(u"Categories"_s)) } };
         }
     list.removeIf([](const QVariant &app) { return app.toMap()[u"command"_s].toString().isEmpty(); });
     std::sort(list.begin(), list.end(), [](const QVariant &one, const QVariant &other) {

@@ -402,6 +402,9 @@ void Application::openOther(const QString &id, const QString &page, const QStrin
         for (const QString &name : { u"NIHILITY_CENTER_ACTIVATE"_s, u"NIHILITY_CENTER_BACKUP"_s, u"NIHILITY_CENTER_CLEAN"_s })
             environment.remove(name);
     }
+    // Nihility Tools comes from another package.
+    if (!QFileInfo(program).isExecutable())
+        program = id;
     auto *process = new QProcess(this);
     process->setProgram(program);
     if (!page.isEmpty())
