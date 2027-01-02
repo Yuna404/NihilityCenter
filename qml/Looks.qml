@@ -8,6 +8,7 @@ TunePage {
     title: Tr.t("looks")
     text: Tr.t("looksText")
     compositing: false
+    cards: true
     problem: looks.problem ? Tr.t("looksProblem-" + looks.problem) : ""
     readonly property string news: looks.sent + looks.missed.join()
     onNewsChanged: if (news) view.contentY = 0 // it is told at the top

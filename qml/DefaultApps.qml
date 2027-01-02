@@ -7,6 +7,7 @@ TunePage {
     title: Tr.t("defaults")
     text: Tr.t("dfText")
     compositing: false
+    cards: true
     problem: defaults.problem ? Tr.t("dfProblem-" + defaults.problem) : ""
     ready: true
     actions: UndoButton { of: defaults }

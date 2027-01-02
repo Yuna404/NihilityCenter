@@ -32,7 +32,8 @@ Item {
 
         Column {
             id: content
-            width: page.width - 12
+            width: Math.min(page.width - 12, 1200)
+            x: (page.width - 12 - width) / 2
             spacing: 18
 
             Column {

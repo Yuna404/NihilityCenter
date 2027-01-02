@@ -8,6 +8,7 @@ TunePage {
     title: Tr.t("reTitle")
     text: Tr.t("reText")
     compositing: false
+    cards: true
     ready: true
     property bool ever: false // since the beginning, instead of the year
     property var life: ({})

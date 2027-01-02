@@ -7,6 +7,7 @@ TunePage {
     title: Tr.t("protons")
     text: Tr.t("protonsText")
     compositing: false
+    cards: true
     ready: true
     property bool others: false
     Component.onCompleted: protons.load(["first", "good"])

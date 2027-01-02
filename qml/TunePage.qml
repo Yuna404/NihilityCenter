@@ -12,6 +12,9 @@ Item {
     property alias view: page
     property bool ready: compositor.ready
     property bool compositing: true // false for a page that is not about the compositor
+    // On a large screen, a setting stays near its name. A page of cards takes all the room.
+    property bool cards: false
+    readonly property real most: cards ? Infinity : 1200
     // What went wrong. At the bottom of the window: always in sight, and nothing moves under the pointer.
     property string problem: compositing && compositor.problem ? Tr.t("cmpProblem-" + compositor.problem).arg(compositor.name) : ""
 
@@ -28,7 +31,8 @@ Item {
 
         Column {
             id: all
-            width: page.width - 12
+            width: Math.min(page.width - 12, root.most)
+            x: (page.width - 12 - width) / 2
             spacing: 18
 
             Column {
@@ -65,6 +69,7 @@ Item {
     Rectangle {
         id: trouble
         anchors.bottom: parent.bottom
+        x: all.x
         width: all.width
         height: words.height
         radius: words.radius

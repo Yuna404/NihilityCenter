@@ -7,6 +7,7 @@ TunePage {
     title: Tr.t("iconset")
     text: Tr.t("iconsetText")
     compositing: false
+    cards: true
     problem: iconThemes.problem ? Tr.t("iconsetProblem-" + iconThemes.problem) : ""
     ready: true
     Component.onCompleted: { iconThemes.refresh(); first = iconThemes.current; }

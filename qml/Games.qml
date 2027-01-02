@@ -7,6 +7,7 @@ TunePage {
     title: Tr.t("myGames")
     text: Tr.t("gamesText")
     compositing: false
+    cards: true
     problem: !gaming.writable || gaming.failed ? Tr.t("gmLocked") : ""
     ready: true
     signal protonsAsked()
