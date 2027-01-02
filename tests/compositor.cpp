@@ -214,6 +214,19 @@ private slots:
         QVERIFY(!file->failed());
     }
 
+    // Niri 26: what a shortcut does can be inside "press" or "release".
+    void niriRelease()
+    {
+        put(u"config.kdl"_s, u"binds {\n    Mod {\n        /- press { quit; }\n        release { toggle-overview; }\n    }\n    F9 {\n        press { spawn \"a\" \"on\"; }\n        release { spawn \"a\" \"off\"; }\n    }\n    F8 { release { }; }\n}\n"_s);
+        auto file = CompositorFile::open(true, path(u"config.kdl"_s));
+        QCOMPARE(file->shortcuts().size(), 3);
+        QCOMPARE(file->shortcuts()[0].action, u"toggle-overview"_s);
+        QVERIFY(file->shortcuts()[1].command && file->shortcuts()[1].action == "a on"_L1);
+        file->setShortcut(u"Mod"_s, u"fuzzel"_s, true);
+        file->setShortcut(u"F9"_s, u"close-window"_s, false);
+        QCOMPARE(after(*file, u"config.kdl"_s), u"binds {\n    Mod { release { spawn-sh \"fuzzel\"; }; }\n    F9 { close-window; }\n    F8 { release { }; }\n}\n"_s);
+    }
+
     void niriRest()
     {
         put(u"config.kdl"_s, u"spawn-at-startup \"bar\" \"--a b\"\nspawn-sh-at-startup \"x | y\"\nenvironment {\n    A \"1\"\n    B null\n}\n"

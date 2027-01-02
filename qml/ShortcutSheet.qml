@@ -14,7 +14,7 @@ Sheet {
     property string kind: "app" // "app", "action" or "other"
     property var action: undefined
     readonly property string keys: held.concat(key ? [key] : []).join("+")
-    readonly property string other: { compositor.shortcuts; return keys ? compositor.taken(keys) : ""; }
+    readonly property string other: { compositor.shortcuts; return key ? compositor.taken(keys) : ""; }
     readonly property bool clash: other !== "" && (old === "" || other !== old)
     readonly property string wanted: kind === "app" ? command.text.trim() : kind === "action" ? action?.action ?? "" : raw.text.trim()
 

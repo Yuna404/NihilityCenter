@@ -272,7 +272,7 @@ QtObject {
         "gaNotFound": ["No game with this name.", "Aucun jeu avec ce nom."],
         "gaSame": ["Same as all games", "Comme tous les jeux"],
         "gaOtherProton": ["Not on Proton Wineland", "Pas sur Proton Wineland"],
-        "gaOtherProtonText": ["Nothing here changes this game for now. 1. Install Proton Wineland. 2. Restart Steam. 3. In Steam, Settings, Compatibility, choose it for all your games.", "Pour l'instant, rien ici ne change ce jeu. 1. Installe Proton Wineland. 2. Redémarre Steam. 3. Dans Steam, Paramètres, Compatibilité, choisis-le pour tous tes jeux."],
+        "gaOtherProtonText": ["Nothing here changes this game for now.\n1. Install Proton Wineland.\n2. Restart Steam.\n3. In Steam, Settings, Compatibility, choose it for all your games.", "Pour l'instant, rien ici ne change ce jeu.\n1. Installe Proton Wineland.\n2. Redémarre Steam.\n3. Dans Steam, Paramètres, Compatibilité, choisis-le pour tous tes jeux."],
         "gaNext": ["Saved at once, used the next time that you start the game.", "Enregistré tout de suite, pris en compte au prochain lancement du jeu."],
         "gaPreset": ["Preset", "Preset"],
         "gaStyle-all": ["Same as all", "Comme tous"],

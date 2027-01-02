@@ -902,9 +902,17 @@ public:
         for (const Place &place : bindNodes()) {
             Kdl kdl(text(place.file));
             Shortcut shortcut { place.node.name, {} };
-            for (const Node &action : kdl.children(place.node)) {
+            for (Node action : kdl.children(place.node)) {
                 if (action.ignored)
                     continue;
+                // { press { … } release { … } }: what it does is one step deeper.
+                if ((action.name == "press"_L1 || action.name == "release"_L1) && action.open >= 0) {
+                    const QList<Node> inside = kdl.children(action);
+                    const auto first = std::ranges::find(inside, false, &Node::ignored);
+                    if (first == inside.end())
+                        continue;
+                    action = *first;
+                }
                 shortcut.command = action.name == "spawn"_L1 || action.name == "spawn-sh"_L1;
                 shortcut.action = shortcut.command ? command(action) : text(place.file).mid(action.start, action.end - action.start).trimmed();
                 break;
@@ -935,13 +943,17 @@ public:
         if (old.node.open < 0)
             text.insert(old.node.end, u" { %1; }"_s.arg(content));
         else {
+            // Done when the key goes up: it stays so.
+            const QList<Node> parts = Kdl(text).children(old.node);
+            const auto real = [](const Node &part) { return !part.ignored; };
+            const bool release = std::ranges::count_if(parts, real) == 1 && std::ranges::find_if(parts, real)->name == "release"_L1;
             // The title of the old action would lie in the help of Niri.
             static const QRegularExpression title(u"hotkey-overlay-title=\"(?:\\\\.|[^\"\\\\])*\"\\s*"_s);
             QString head = text.mid(old.node.start, old.node.open - old.node.start).remove(title);
             // A held key opens an application once. A command that was already there keeps its own way: the volume repeats.
-            if (command && !head.contains("repeat="_L1) && !QStringView(text).mid(old.node.open, old.node.close - old.node.open).contains("spawn"_L1))
+            if (command && !release && !head.contains("repeat="_L1) && !QStringView(text).mid(old.node.open, old.node.close - old.node.open).contains("spawn"_L1))
                 head += u"repeat=false "_s;
-            text.replace(old.node.start, old.node.close + 1 - old.node.start, u"%1{ %2; }"_s.arg(head, content));
+            text.replace(old.node.start, old.node.close + 1 - old.node.start, (release ? u"%1{ release { %2; }; }"_s : u"%1{ %2; }"_s).arg(head, content));
         }
         put(old.file, text);
     }
