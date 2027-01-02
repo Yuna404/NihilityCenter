@@ -76,6 +76,14 @@ void Theme::readSettings()
         m_announce = announce;
         emit announceChanged();
     }
+    if (const bool announce = settings.value("announceFlakes", true).toBool(); announce != m_announceFlakes) {
+        m_announceFlakes = announce;
+        emit announceFlakesChanged();
+    }
+    if (const bool folded = settings.value("menuFolded", false).toBool(); folded != m_menuFolded) {
+        m_menuFolded = folded;
+        emit menuFoldedChanged();
+    }
     if (const bool offer = settings.value("offerSave", true).toBool(); offer != m_offerSave) {
         m_offerSave = offer;
         emit offerSaveChanged();
@@ -161,6 +169,24 @@ void Theme::setAnnounce(bool on)
     m_announce = on;
     QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("announce", on);
     emit announceChanged();
+}
+
+void Theme::setAnnounceFlakes(bool on)
+{
+    if (on == m_announceFlakes)
+        return;
+    m_announceFlakes = on;
+    QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("announceFlakes", on);
+    emit announceFlakesChanged();
+}
+
+void Theme::setMenuFolded(bool on)
+{
+    if (on == m_menuFolded)
+        return;
+    m_menuFolded = on;
+    QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("menuFolded", on);
+    emit menuFoldedChanged();
 }
 
 void Theme::setOfferSave(bool on)

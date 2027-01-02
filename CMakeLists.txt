@@ -77,6 +77,8 @@ foreach(member nihility-store nihility-customisation nihility-gaming nihility-he
 endforeach()
 # The launcher icon has its own tile. The app and the tray keep data/nihility-center.svg.
 install(FILES data/nihility-center-app.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME nihility-center.svg)
+# For the message about the flakes.
+install(FILES data/nihility-flakes.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES data/nihility-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps)
 install(FILES matugen/nihility-center.json DESTINATION ${CMAKE_INSTALL_DATADIR}/nihility-center/matugen)
 

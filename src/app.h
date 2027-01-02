@@ -12,6 +12,7 @@
 #include "recap.h"
 #include "shaders.h"
 #include "leftovers.h"
+#include "news.h"
 #include "permissions.h"
 #include "pictures.h"
 #include "protons.h"
@@ -64,7 +65,7 @@ public:
 
     // False when it already runs: its window is opened instead.
     bool start(bool hidden, const QString &page);
-    Q_INVOKABLE void openOther(const QString &id, const QString &page = {});
+    Q_INVOKABLE void openOther(const QString &id, const QString &page = {}, const QString &allowed = {});
     Q_INVOKABLE void closeWindow();
     // Tray icon included. An installation is never cut: then only the window closes.
     Q_INVOKABLE void quit();
@@ -140,7 +141,7 @@ private:
     QString m_config;
     QByteArray m_known; // the content of m_config at the start
     QString m_program; // the installed version at the start
-    QString m_news; // the page of the last message of the tray, in Nihility Store
+    Message m_message; // about the flakes
     QAction *m_open = nullptr;
     QAction *m_quit = nullptr;
     std::unique_ptr<QQmlApplicationEngine> m_engine;

@@ -6,8 +6,8 @@ Item {
     id: root
 
     property string tab: "search"
-    property string asked: "" // a link to open at once
-    onAskedChanged: if (asked) { field.text = asked; add(); }
+    property string asked: "" // a link to open at once, or the tab of the installed ones
+    onAskedChanged: if (asked === "installed") tab = asked; else if (asked) { field.text = asked; add(); }
     signal applyAsked()
     signal serviceAsked(string id)
     signal flatpakRemoveAsked()

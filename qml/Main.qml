@@ -25,17 +25,18 @@ ApplicationWindow {
     // NihilityOS changes its version: the menu waits, and the window opens again on that page.
     readonly property bool updating: store.task === "update" || store.task === "goback"
     readonly property bool held: updating && ["building", "activating", "password", "cancelling"].includes(store.state)
-    property string page: updating && has("updates") ? "updates" : has(app.page) ? app.page : pagesHere[0]?.[0] ?? ""
+    property string page: updating && has("updates") ? "updates" : has(app.page.split("/")[0]) ? app.page.split("/")[0] : pagesHere[0]?.[0] ?? ""
     property string opened: ""
     property var visited: [] // the pages before this one
     property string wantedService: ""
-    property string wantedFlake: "" // a link typed in the search at the top
+    property string wantedFlake: app.page.split("/")[1] ?? "" // a link typed in the search at the top, or "installed"
     readonly property string query: (inStore ? search : seek).text.trim()
     readonly property bool ready: catalog.count > 0
     readonly property Component results: inStore ? storeResults : foundPage // of a search
     readonly property bool narrow: width < 820 // beside other windows: the menu only keeps its drawings
+    readonly property bool small: narrow || theme.menuFolded // the same when the person asks for it
     property bool spread: false // and it opens over the page
-    readonly property bool slim: narrow && !spread
+    readonly property bool slim: small && !spread
     onNarrowChanged: spread = false
     readonly property var tuned: ["look", "windows", "input"] // the pages of settings of Niri or Umbriel
 
@@ -57,7 +58,13 @@ ApplicationWindow {
     }
     // Also when the window comes back from the tray.
     onVisibleChanged: if (visible && inGaming) protons.refresh()
-    Connections { target: app; function onPageAsked(page) { if (window.has(page) && !window.held) window.go(page); } }
+    Connections { target: app; function onPageAsked(page) {
+        const [name, part] = page.split("/");
+        if (!window.has(name) || window.held)
+            return;
+        window.go(name);
+        window.wantedFlake = part ?? "";
+    } }
 
     // With the keyboard, the page follows what is chosen.
     onActiveFocusItemChanged: {
@@ -343,7 +350,7 @@ ApplicationWindow {
             color: Qt.alpha(theme.colors.window, 1 - theme.transparency)
         }
 
-        Item { id: rail; width: window.narrow ? 66 : 260; height: parent.height } // the place of the menu, even when it opens further
+        Item { id: rail; width: window.small ? 66 : 260; height: parent.height; Behavior on width { NumberAnimation { duration: Motion.quick; easing.type: Easing.OutCubic } } } // the place of the menu, even when it opens further
         Rectangle {
             z: 2
             anchors { left: rail.right; right: parent.right; top: parent.top; bottom: parent.bottom }
@@ -361,9 +368,9 @@ ApplicationWindow {
             enabled: !window.held
             width: window.slim ? 66 : 260
             height: parent.height
-            clip: window.narrow
+            clip: true
             color: window.spread ? theme.colors.sidebar : Qt.alpha(theme.colors.sidebar, 1 - theme.transparency)
-            Behavior on width { enabled: window.narrow; NumberAnimation { duration: Motion.quick; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: Motion.quick; easing.type: Easing.OutCubic } }
 
             Row {
                 id: brand
@@ -375,8 +382,8 @@ ApplicationWindow {
                     visible: !window.slim
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    Text { width: Math.min(implicitWidth, 182); text: app.name; color: theme.colors.text; font.pixelSize: 16; font.weight: Font.Bold; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12 }
-                    ChannelPicker { visible: window.inStore; current: channels.active; onPicked: channel => channels.choose(channel) }
+                    Text { width: Math.min(implicitWidth, seek.visible ? 182 : 140); text: app.name; color: theme.colors.text; font.pixelSize: 16; font.weight: Font.Bold; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12 }
+                    ChannelPicker { id: picker; visible: window.inStore; current: channels.active; onPicked: channel => channels.choose(channel) }
                     Text { visible: !window.inStore && text !== ""; text: window.inCustomisation ? compositor.name : window.inGaming ? Tr.t("gamingSubtitle") : Tr.t("centerSubtitle"); color: theme.quiet; font.pixelSize: 12 }
                 }
             }
@@ -396,13 +403,28 @@ ApplicationWindow {
             }
             Field {
                 id: seek
-                anchors { left: parent.left; right: parent.right; top: shells.visible ? shells.bottom : brand.bottom; topMargin: visible ? 16 : 0; leftMargin: 12; rightMargin: 12 }
+                anchors { left: parent.left; right: parent.right; top: shells.visible ? shells.bottom : brand.bottom; topMargin: visible ? 16 : 0; leftMargin: 12; rightMargin: 20 + opener.width }
                 visible: window.inCustomisation && compositor.available && !window.slim
                 height: visible ? implicitHeight : 0
                 finder: !["shortcuts", "matugen"].includes(window.page) || text !== "" // these two have their own search
                 placeholderText: Tr.t("seek")
                 onAccepted: window.spread = false // the results are under the menu
                 Accessible.name: placeholderText
+            }
+            // Folds the menu to its drawings, or opens it again. In a small window it opens over the page.
+            AbstractButton {
+                id: opener
+                readonly property string label: Tr.t(window.slim ? "menuOpen" : "menuFold")
+                x: window.slim ? 12 : sidebar.width - width - 12
+                y: window.slim ? brand.y + brand.height + 14 : seek.visible ? seek.y + (seek.height - height) / 2 : picker.visible ? brand.y + brand.height - (picker.height + height) / 2 : brand.y + (brand.height - height) / 2
+                width: window.slim ? 42 : 36
+                height: window.slim ? 36 : seek.visible ? seek.height : 30
+                Accessible.name: label
+                onClicked: if (window.narrow || window.spread) window.spread = !window.spread; else theme.menuFolded = !theme.menuFolded
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                Hint { shown: opener.hovered; x: opener.width + 8; y: 2; text: opener.label }
+                background: Rectangle { radius: 11; color: window.slim ? (opener.hovered ? theme.colors.surface : "transparent") : opener.hovered ? theme.colors.surfaceHover : theme.colors.surfaceAlt; border.width: opener.visualFocus ? 2 : 0; border.color: theme.colors.accent; Ripple { control: opener; radius: parent.radius } }
+                contentItem: Item { Icon { anchors.centerIn: parent; name: window.slim ? "menu" : "back"; color: theme.quiet } }
             }
             Flickable {
                 id: roll
@@ -411,7 +433,7 @@ ApplicationWindow {
                     const top = entry.mapToItem(menu, 0, 0).y;
                     contentY = Math.max(0, Math.min(Math.max(contentY, top + entry.height - height), top));
                 }
-                anchors { left: parent.left; right: parent.right; top: seek.bottom; bottom: gear.top; topMargin: 20; bottomMargin: 6; leftMargin: 12; rightMargin: 12 }
+                anchors { left: parent.left; right: parent.right; top: window.slim ? opener.bottom : seek.bottom; bottom: gear.top; topMargin: window.slim ? 14 : 20; bottomMargin: 6; leftMargin: 12; rightMargin: 12 }
                 contentHeight: menu.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -419,18 +441,6 @@ ApplicationWindow {
                     id: menu
                     width: parent.width
                     spacing: 14
-                    AbstractButton {
-                        id: opener
-                        visible: window.narrow
-                        width: 42
-                        height: 36
-                        Accessible.name: Tr.t("menu")
-                        onClicked: window.spread = !window.spread
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        Hint { shown: window.slim && opener.hovered; x: opener.width + 8; y: 2; text: Tr.t("menu") }
-                        background: Rectangle { radius: 11; color: opener.hovered ? theme.colors.surface : "transparent"; border.width: opener.visualFocus ? 2 : 0; border.color: theme.colors.accent; Ripple { control: opener; radius: parent.radius } }
-                        contentItem: Item { Icon { anchors.centerIn: parent; name: window.spread ? "back" : "menu"; color: theme.colors.text } }
-                    }
                     Column {
                         width: parent.width
                         spacing: 4

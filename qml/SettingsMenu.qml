@@ -135,6 +135,7 @@ AbstractButton {
                 checked: theme.offerSave
                 onToggled: { theme.offerSave = checked; checked = Qt.binding(() => theme.offerSave); }
             }
+            Text { visible: app.id === "nihility-center" || app.id === "nihility-store"; topPadding: 6; text: Tr.t("announceTitle"); color: theme.colors.text; font.pixelSize: 13; font.weight: Font.Medium }
             Check {
                 visible: app.id === "nihility-center" && updates.available
                 width: parent.width
@@ -142,6 +143,14 @@ AbstractButton {
                 text: Tr.t("announce")
                 checked: theme.announce
                 onToggled: { theme.announce = checked; checked = Qt.binding(() => theme.announce); }
+            }
+            Check {
+                visible: app.id === "nihility-center" || app.id === "nihility-store"
+                width: parent.width
+                font.pixelSize: 13
+                text: Tr.t("announceFlakes")
+                checked: theme.announceFlakes
+                onToggled: { theme.announceFlakes = checked; checked = Qt.binding(() => theme.announceFlakes); }
             }
 
             Column {

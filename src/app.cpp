@@ -143,12 +143,9 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
         if (reason == QSystemTrayIcon::Trigger)
             toggle();
     });
-    connect(&m_tray, &QSystemTrayIcon::messageClicked, this, [this] {
-        if (const QString page = std::exchange(m_news, {}); page.isEmpty())
-            open();
-        else
-            openOther(Suite::store, page);
-    });
+    connect(&m_tray, &QSystemTrayIcon::messageClicked, this, [this] { open(); });
+    connect(&m_message, &Message::clicked, this, [this](const QString &token) { openOther(Suite::store, u"flakes/installed"_s, token); });
+    connect(&m_message, &Message::muted, this, [this] { m_theme.setAnnounceFlakes(false); });
     connect(&m_store, &Store::stateChanged, this, &Application::notify);
     connect(&m_store, &Store::stateChanged, this, &Application::stayAwake);
     connect(&m_appImages, &AppImages::stateChanged, this, &Application::stayAwake);
@@ -387,7 +384,7 @@ QVariantList Application::others() const
 }
 
 // They are all in the folder of this one. After an update, the installed ones are newer.
-void Application::openOther(const QString &id, const QString &page)
+void Application::openOther(const QString &id, const QString &page, const QString &allowed)
 {
     QString program = QCoreApplication::applicationDirPath() + u'/' + id;
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
@@ -407,6 +404,10 @@ void Application::openOther(const QString &id, const QString &page)
         process->startDetached();
         process->deleteLater();
     };
+    if (!allowed.isEmpty()) {
+        start(allowed);
+        return;
+    }
     // Its window can be on another desktop: only the one in front can let it come.
     using namespace QNativeInterface::Private;
     QWindow *window = QGuiApplication::focusWindow();
@@ -553,15 +554,14 @@ void Application::tell()
     for (const QString &item : news)
         if (!told.contains(item))
             fresh << item;
-    if (fresh.isEmpty())
+    if (fresh.isEmpty() || !m_theme.announceFlakes())
         return;
-    file.setValue(u"news"_s, news);
-    m_news = u"flakes"_s;
-    if (!fresh.filter(u"gone "_s).isEmpty())
-        say(m_self.name, text("A flake cannot be found anymore. In Nihility Store, open Flakes, then Installed.", "Un flake est introuvable. Dans Nihility Store, ouvre Flakes, puis Installés."),
-            QSystemTrayIcon::Warning);
-    else
-        say(m_self.name, text("Some of your flakes have something new.", "Il y a du nouveau pour tes flakes."));
+    const bool gone = !fresh.filter(u"gone "_s).isEmpty();
+    // Without a desktop that shows messages, the next look tries again.
+    if (m_message.show(Suite::find(Suite::store).name, u"nihility-flakes"_s,
+            gone ? text("A flake cannot be found anymore", "Un flake est introuvable") : text("There are updates for your flakes", "Il y a des mises à jour pour tes flakes"),
+            text("Click to see them in Nihility Store.", "Clique pour les voir dans Nihility Store."), text("See", "Voir"), text("Do not tell me anymore", "Ne plus me prévenir")))
+        file.setValue(u"news"_s, news);
 }
 
 void Application::translate()
@@ -608,7 +608,6 @@ void Application::notify()
     m_quit->setEnabled(!m_store.installing());
     if (seen())
         return;
-    m_news.clear();
     if (m_store.task() == "compression"_L1) {
         if (state == "done"_L1)
             say(m_self.name, text("The compression is measured.", "La compression est mesurée."));

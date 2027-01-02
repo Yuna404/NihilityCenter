@@ -4,7 +4,7 @@
 
 #include <QCoreApplication>
 #include <QDBusConnection>
-#include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDBusReply>
 #include <QFile>
 #include <QJsonDocument>
@@ -16,12 +16,11 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include <utility>
+
 using namespace Qt::StringLiterals;
 
 namespace {
-
-const QString service = u"org.freedesktop.Notifications"_s;
-const QString path = u"/org/freedesktop/Notifications"_s;
 
 QString settingsFile()
 {
@@ -33,51 +32,53 @@ QString toldFile()
     return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + u"/nihility-center/told.ini"_s;
 }
 
-// Follows the buttons of one message.
-class Answer : public QObject {
-    Q_OBJECT
+} // namespace
 
-public:
-    uint id = 0;
+// ---- Message ---- //
 
-public slots:
-    void pressed(uint message, const QString &action)
-    {
-        if (message != id)
-            return;
-        if (action == "mute"_L1)
-            QSettings(settingsFile(), QSettings::IniFormat).setValue("announce", false);
-        else
-            // Outside of this service: the window stays when it ends. The session gives it the screen.
-            QProcess::execute(u"systemd-run"_s, { u"--user"_s, u"--collect"_s, u"--quiet"_s, u"--setenv=PATH="_s + qEnvironmentVariable("PATH"), u"nihility-center"_s, u"--open"_s, u"updates"_s });
-        QCoreApplication::quit();
-    }
-    // 1: it left the screen by itself, but it can still be in the list of the desktop.
-    void closed(uint message, uint reason)
-    {
-        if (message == id && reason != 1)
-            QCoreApplication::quit();
-    }
-};
-
-bool show(Answer *answer)
+bool Message::show(const QString &app, const QString &icon, const QString &title, const QString &text, const QString &see, const QString &mute)
 {
-    const QString language = QSettings(settingsFile(), QSettings::IniFormat).value("language").toString();
-    const bool french = language.isEmpty() ? QLocale::system().language() == QLocale::French : language == "fr"_L1;
-    const auto text = [french](const char *english, const char *other) { return QString::fromUtf8(french ? other : english); };
+    const QString service = u"org.freedesktop.Notifications"_s;
+    const QString path = u"/org/freedesktop/Notifications"_s;
     QDBusConnection bus = QDBusConnection::sessionBus();
-    bus.connect(service, path, service, u"ActionInvoked"_s, answer, SLOT(pressed(uint, QString)));
-    bus.connect(service, path, service, u"NotificationClosed"_s, answer, SLOT(closed(uint, uint)));
-    QDBusInterface desktop(service, path, service, bus);
-    const QDBusReply<uint> reply = desktop.call(u"Notify"_s, u"Nihility Center"_s, 0u, u"nihility-center"_s, text("NihilityOS has an update", "Mise à jour de NihilityOS dispo"),
-        text("Click to see what is new.", "Clique pour voir les nouveautés."),
-        QStringList { u"default"_s, text("See", "Voir"), u"mute"_s, text("Do not tell me anymore", "Ne plus me prévenir") },
-        QVariantMap { { u"desktop-entry"_s, u"nihility-center"_s } }, -1);
-    answer->id = reply.isValid() ? reply.value() : 0;
+    if (!m_listens) {
+        m_listens = true;
+        bus.connect(service, path, service, u"ActivationToken"_s, this, SLOT(allow(uint, QString)));
+        bus.connect(service, path, service, u"ActionInvoked"_s, this, SLOT(press(uint, QString)));
+        bus.connect(service, path, service, u"NotificationClosed"_s, this, SLOT(end(uint, uint)));
+    }
+    QDBusMessage call = QDBusMessage::createMethodCall(service, path, service, u"Notify"_s);
+    // The new one takes the place of the one before.
+    call << app << m_id << icon << title << text << QStringList { u"default"_s, see, u"mute"_s, mute } << QVariantMap {} << -1;
+    const QDBusReply<uint> reply = bus.call(call, QDBus::Block, 3000);
+    m_id = reply.isValid() ? reply.value() : 0;
     return reply.isValid();
 }
 
-} // namespace
+void Message::allow(uint message, const QString &token)
+{
+    if (message == m_id)
+        m_token = token;
+}
+
+void Message::press(uint message, const QString &action)
+{
+    if (message != m_id)
+        return;
+    if (action == "mute"_L1)
+        emit muted();
+    else
+        emit clicked(std::exchange(m_token, {}));
+}
+
+// 1: it left the screen by itself, but it can still be in the list of the desktop.
+void Message::end(uint message, uint reason)
+{
+    if (message == m_id && reason != 1)
+        emit closed();
+}
+
+// ---- NihilityOS ---- //
 
 bool News::known(const QString &version)
 {
@@ -99,12 +100,30 @@ int News::run(int &argc, char **argv)
     Updates updates(QJsonDocument::fromJson(file.readAll())["flake"_L1].toString());
     if (!updates.available())
         return 0;
-    Answer answer;
+    const QString language = QSettings(settingsFile(), QSettings::IniFormat).value("language").toString();
+    const bool french = language.isEmpty() ? QLocale::system().language() == QLocale::French : language == "fr"_L1;
+    const auto text = [french](const char *english, const char *other) { return QString::fromUtf8(french ? other : english); };
+    Message message;
+    QObject::connect(&message, &Message::closed, &app, &QCoreApplication::quit);
+    QObject::connect(&message, &Message::muted, &app, [] {
+        QSettings(settingsFile(), QSettings::IniFormat).setValue("announce", false);
+        QCoreApplication::quit();
+    });
+    QObject::connect(&message, &Message::clicked, &app, [](const QString &token) {
+        // Outside of this service: the window stays when it ends. The session gives it the screen.
+        QStringList start { u"--user"_s, u"--collect"_s, u"--quiet"_s, u"--setenv=PATH="_s + qEnvironmentVariable("PATH") };
+        if (!token.isEmpty())
+            start << u"--setenv=XDG_ACTIVATION_TOKEN="_s + token;
+        QProcess::execute(u"systemd-run"_s, start << u"nihility-center"_s << u"--open"_s << u"updates"_s);
+        QCoreApplication::quit();
+    });
     QObject::connect(&updates, &Updates::changed, &app, [&] {
         if (updates.state() == "checking"_L1)
             return;
         // Without internet or without a desktop that shows messages, the next look tries again.
-        if (updates.state() != "ready"_L1 || !updates.fresh() || known(updates.version()) || !show(&answer)) {
+        if (updates.state() != "ready"_L1 || !updates.fresh() || known(updates.version())
+            || !message.show(u"Nihility Center"_s, u"nihility-center"_s, text("There is an update of NihilityOS", "Il y a une mise à jour de NihilityOS"),
+                text("Click to see what is new.", "Clique pour voir les nouveautés."), text("See", "Voir"), text("Do not tell me anymore", "Ne plus me prévenir"))) {
             app.quit();
             return;
         }
@@ -114,5 +133,3 @@ int News::run(int &argc, char **argv)
     updates.check();
     return app.exec();
 }
-
-#include "news.moc"

@@ -15,6 +15,7 @@ Every page of the five applications, and what it writes:
 - `nihility-store`, `nihility-customisation`, `nihility-gaming` and `nihility-hello` are links to the program `nihility-center`, that looks at the name it was started with (`src/suite.h`). The code, the list, `~/.config/nihility-center` and the file of matugen are the same for all.
 - Only one of them changes the system or copies the configuration at a time: `~/.local/state/nihility-center/change.lock`. The others say so and keep their waiting changes. A change made by one shows up in the others by itself.
 - Nihility Center stays in the tray and tells the news of the flakes. The others leave with their window, except when a change is running or waits to be applied: their icon is in the tray meanwhile.
+- The button near the top of the menu folds it to its drawings, and opens it again. The choice is kept and is the same in the four applications that have a menu.
 - During an installation, the computer does not go to sleep by itself. A message tells the end when the window is closed, or when another window has the focus.
 - `--open` and the name of a page opens it: `nihility-store --open services`.
 - The first start is always in Nihility Center.
@@ -59,7 +60,7 @@ Give a GitHub, GitLab or Codeberg link, or search GitHub by name. Nihility Store
 - "Update" on a card looks at that flake alone. To update or remove several, press *Select*, tick them (or *Select all*), then *Continue*: a summary comes before anything changes. A card says "new changes" only when Nix confirms that the application itself changes, not only its project. It follows the branch or the version chosen at the installation.
 - Each update has its box. A module or hardware rules are not ticked: they run with full rights, and are trusted again for each version.
 - An update that cannot be built is left out, the others still go in.
-- While Nihility Center is in the tray, it says when a flake has something new, or cannot be found anymore.
+- While Nihility Center is in the tray, a message with a snowflake says when your flakes have updates, or when one cannot be found anymore. A click opens the Flakes page. It is turned off from the message itself, or from the gear of Nihility Store and Nihility Center.
 - A setting that a new version dropped is skipped with a warning. A project that was deleted can still stop a rebuild on a new computer: remove its lines from `nihility-center.json`.
 - When a flake offers a binary cache, a window asks before it is used. Accepted caches are written in `nihility-center.json`, trusted by the whole system, and leave with the flake. Without one, the application is compiled.
 
