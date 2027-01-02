@@ -15,9 +15,11 @@ public:
     // key, subject, place: see NixError::Cause. The key is "unknown" when nothing was recognised,
     // and the map is empty when the message of the store already says it all.
     Q_INVOKABLE QVariantMap cause() const;
-    // Puts it in the clipboard. shown: what the person reads in the window.
+    // Puts it in the clipboard. shown: what the person reads in the window, nothing for the computer alone.
     Q_INVOKABLE void copy(const QString &shown) const;
     QString text(const QString &shown) const;
+    // The processor, the graphics cards and the memory, with the names of the shops.
+    Q_INVOKABLE QVariantMap parts() const;
 
 private:
     QString said() const;

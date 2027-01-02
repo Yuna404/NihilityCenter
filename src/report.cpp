@@ -15,6 +15,8 @@
 #include <QStorageInfo>
 #include <QSysInfo>
 
+#include <cmath>
+
 #include <pwd.h>
 #include <unistd.h>
 
@@ -102,7 +104,9 @@ QString Report::text(const QString &shown) const
     const QString memory = line(u"/proc/meminfo"_s, u"MemTotal"_s).section(u' ', 0, 0);
 
     const QString task = m_store->settingUp() ? u"setup"_s : m_store->restoring() ? u"restore"_s : m_store->task().isEmpty() ? u"apps"_s : m_store->task();
-    QStringList lines { QGuiApplication::applicationDisplayName() + u": "_s + task + u", "_s + m_store->state() + (m_store->problem().isEmpty() ? QString() : u" ("_s + m_store->problem() + u')'), shown.trimmed(), {} };
+    QStringList lines;
+    if (!shown.isEmpty())
+        lines = { QGuiApplication::applicationDisplayName() + u": "_s + task + u", "_s + m_store->state() + (m_store->problem().isEmpty() ? QString() : u" ("_s + m_store->problem() + u')'), shown.trimmed(), {} };
     if (const QJsonObject source = m_updates->source(); !source.isEmpty())
         lines << u"NihilityOS: "_s + date(source);
     lines << u"NixOS: "_s + read(u"/run/current-system/nixos-version"_s)
@@ -120,9 +124,29 @@ QString Report::text(const QString &shown) const
     if (const passwd *person = ::getpwuid(::getuid()))
         names << QString::fromLocal8Bit(person->pw_name) << QString::fromLocal8Bit(person->pw_gecos).section(u',', 0, 0).split(u' ');
     // Cleaned before it is cut: half a key does not look like a key anymore.
-    if (const QString log = NixError::excerpt(NixError::clean(said(), names)); !log.isEmpty())
+    if (const QString log = shown.isEmpty() ? QString() : NixError::excerpt(NixError::clean(said(), names)); !log.isEmpty())
         lines << QString() << u"```"_s << log << u"```"_s;
     return NixError::clean(lines.join(u'\n'), names) + u'\n';
+}
+
+QVariantMap Report::parts() const
+{
+    // "Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz", "AMD Ryzen 7 7800X3D 8-Core Processor"
+    static const QRegularExpression noise(u"\\((?:R|TM)\\)| CPU\\b| @ .*$| \\S+-Core Processor.*$| Processor$| w(?:ith|/) Radeon.*$"_s, QRegularExpression::CaseInsensitiveOption);
+    QString processor = line(u"/proc/cpuinfo"_s, u"model name"_s).remove(noise).simplified();
+    QStringList screens;
+    for (const QString &card : cards()) {
+        // "Navi 31 [Radeon RX 7900 XT] (1002:744c, amdgpu)"
+        QString name = card.left(card.lastIndexOf(" ("_L1));
+        if (const qsizetype from = name.lastIndexOf(u'['), to = name.lastIndexOf(u']'); from >= 0 && to > from)
+            name = name.sliced(from + 1, to - from - 1);
+        if (name != "?"_L1)
+            screens << name;
+    }
+    // The system keeps a little of it: 62.7 is a computer of 64.
+    const double memory = line(u"/proc/meminfo"_s, u"MemTotal"_s).section(u' ', 0, 0).toDouble() / 1048576;
+    const int step = memory > 6 ? 4 : 1;
+    return { { u"processor"_s, processor }, { u"card"_s, screens.join(u" + "_s) }, { u"memory"_s, int(std::ceil(memory / step)) * step } };
 }
 
 void Report::copy(const QString &shown) const
