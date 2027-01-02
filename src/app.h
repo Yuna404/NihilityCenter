@@ -29,6 +29,7 @@
 #include "updates.h"
 #include "wizard.h"
 
+#include <QDBusUnixFileDescriptor>
 #include <QLocalServer>
 #include <QMenu>
 #include <QQmlApplicationEngine>
@@ -93,6 +94,9 @@ private:
     void notify();
     void watch();
     void tell();
+    bool seen() const;
+    void say(const QString &title, const QString &message, QSystemTrayIcon::MessageIcon icon = QSystemTrayIcon::Information);
+    void stayAwake();
     void translate();
 
     const Member m_self;
@@ -127,6 +131,8 @@ private:
     QLocalServer m_server;
     QSystemTrayIcon m_tray;
     QMenu m_menu;
+    bool m_called = false; // a message was shown while the window was open somewhere else
+    QDBusUnixFileDescriptor m_awake; // the computer does not sleep as long as it is there
     bool m_released = false;
     bool m_renewed = false; // an update of NihilityOS can bring another version of this application
     bool m_stale = false; // another application changed the system: what this one read at its start is old

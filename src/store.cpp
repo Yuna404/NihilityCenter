@@ -1824,11 +1824,12 @@ void Store::setState(const QString &state, const QString &problem)
 void Store::appendLog(const QByteArray &data)
 {
     static const QRegularExpression colors(u"\x1b\\[[0-9;?]*[A-Za-z]"_s);
-    QString text = QString::fromUtf8(data).remove(colors);
+    const QString read = m_letters(data); // a letter like "é" can come in two parts
+    QString text = QString(read).remove(colors);
     text.replace(u'\r', u'\n');
     m_log += text;
     // The console only shows the end.
-    m_painted += QString::fromUtf8(data).replace(u'\r', u'\n');
+    m_painted += QString(read).replace(u'\r', u'\n');
     if (m_painted.size() > 40000)
         m_painted = m_painted.sliced(m_painted.indexOf(u'\n', m_painted.size() - 20000) + 1);
     if (m_log.size() > 200000)

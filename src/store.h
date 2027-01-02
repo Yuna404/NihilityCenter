@@ -9,6 +9,7 @@
 #include <QObject>
 #include <QProcess>
 #include <QSet>
+#include <QStringDecoder>
 #include <QUrl>
 #include <QVariantMap>
 
@@ -295,6 +296,7 @@ private:
     QString m_problem;
     QString m_log;
     QString m_painted;
+    QStringDecoder m_letters { QStringDecoder::Utf8 };
     QString m_lastLine;
     // The files as they were before the change, put back when it fails.
     struct Saved {

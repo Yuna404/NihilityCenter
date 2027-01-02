@@ -6,5 +6,12 @@ Comment[fr]=Installer des applis, des flakes, des services et des bureaux
 Exec=nihility-store
 Icon=nihility-store
 Categories=System;PackageManager;
-Keywords=nihility;store;package;software;flatpak;flathub;nixpkgs;flake;appimage;
+Keywords=nihility;store;package;software;apps;install;uninstall;remove;flatpak;flathub;nixpkgs;flake;appimage;
+Keywords[fr]=nihility;store;applis;applications;logiciels;installer;désinstaller;supprimer;paquets;télécharger;flatpak;flathub;nixpkgs;flake;appimage;
 StartupNotify=true
+Actions=installed;
+
+[Desktop Action installed]
+Name=Installed
+Name[fr]=Installées
+Exec=nihility-store --open installed

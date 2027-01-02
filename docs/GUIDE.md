@@ -15,6 +15,7 @@ Every page of the five applications, and what it writes:
 - `nihility-store`, `nihility-customisation`, `nihility-gaming` and `nihility-hello` are links to the program `nihility-center`, that looks at the name it was started with (`src/suite.h`). The code, the list, `~/.config/nihility-center` and the file of matugen are the same for all.
 - Only one of them changes the system or copies the configuration at a time: `~/.local/state/nihility-center/change.lock`. The others say so and keep their waiting changes. A change made by one shows up in the others by itself.
 - Nihility Center stays in the tray and tells the news of the flakes. The others leave with their window, except when a change is running or waits to be applied: their icon is in the tray meanwhile.
+- During an installation, the computer does not go to sleep by itself. A message tells the end when the window is closed, or when another window has the focus.
 - `--open` and the name of a page opens it: `nihility-store --open services`.
 - The first start is always in Nihility Center.
 - To add an application: a line in `src/suite.h`, its name in `CMakeLists.txt`, its pages in `qml/Main.qml`, and `data/<name>.desktop` with `data/<name>-app.svg`.

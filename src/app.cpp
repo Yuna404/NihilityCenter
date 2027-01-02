@@ -5,6 +5,8 @@
 #include "icons.h"
 
 #include <QApplication>
+#include <QDBusConnection>
+#include <QDBusReply>
 #include <QDir>
 #include <QFileInfo>
 #include <QLocalSocket>
@@ -86,23 +88,23 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
 
     connect(&m_appImages, &AppImages::stateChanged, this, [this] {
         const QString state = m_appImages.state();
-        if (m_engine || (state != "done"_L1 && state != "failed"_L1))
+        if (seen() || (state != "done"_L1 && state != "failed"_L1))
             return;
         if (state == "done"_L1)
-            m_tray.showMessage(m_appImages.subject(), text("The application is in your menu.", "L'application est dans ton menu."));
+            say(m_appImages.subject(), text("The application is in your menu.", "L'application est dans ton menu."));
         else
-            m_tray.showMessage(m_appImages.subject(), text("The installation failed.", "L'installation a échoué."), QSystemTrayIcon::Warning);
+            say(m_appImages.subject(), text("The installation failed.", "L'installation a échoué."), QSystemTrayIcon::Warning);
         QTimer::singleShot(15000, this, &Application::restart);
     });
 
     connect(&m_protons, &Protons::stateChanged, this, [this] {
         const QString state = m_protons.state();
-        if (m_engine || (state != "done"_L1 && state != "failed"_L1))
+        if (seen() || (state != "done"_L1 && state != "failed"_L1))
             return;
         if (state == "done"_L1)
-            m_tray.showMessage(m_self.name, m_protons.renewing() ? text("Your Proton is up to date.", "Ton Proton est à jour.") : text("Your Proton is installed. Restart Steam to see it.", "Ton Proton est installé. Redémarre Steam pour le voir."));
+            say(m_self.name, m_protons.renewing() ? text("Your Proton is up to date.", "Ton Proton est à jour.") : text("Your Proton is installed. Restart Steam to see it.", "Ton Proton est installé. Redémarre Steam pour le voir."));
         else
-            m_tray.showMessage(m_self.name, text("The Proton could not be installed.", "Le Proton n'a pas pu être installé."), QSystemTrayIcon::Warning);
+            say(m_self.name, text("The Proton could not be installed.", "Le Proton n'a pas pu être installé."), QSystemTrayIcon::Warning);
         QTimer::singleShot(15000, this, &Application::restart);
     });
 
@@ -146,6 +148,16 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
             openOther(Suite::store, page);
     });
     connect(&m_store, &Store::stateChanged, this, &Application::notify);
+    connect(&m_store, &Store::stateChanged, this, &Application::stayAwake);
+    connect(&m_appImages, &AppImages::stateChanged, this, &Application::stayAwake);
+    connect(&m_protons, &Protons::stateChanged, this, &Application::stayAwake);
+    connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, [this](const QWindow *window) {
+        if (!window || !m_called)
+            return;
+        m_called = false;
+        if (!resident())
+            m_tray.hide();
+    });
     connect(&m_store, &Store::stateChanged, this, [this] {
         if (m_store.state() == "done"_L1)
             m_iconThemes.grant();
@@ -286,7 +298,7 @@ void Application::greet() const
 
 void Application::toggle()
 {
-    if (m_engine)
+    if (m_engine && !m_called)
         closeWindow();
     else
         open();
@@ -505,10 +517,10 @@ void Application::tell()
     file.setValue(u"news"_s, news);
     m_news = u"flakes"_s;
     if (!fresh.filter(u"gone "_s).isEmpty())
-        m_tray.showMessage(m_self.name, text("A flake cannot be found anymore. In Nihility Store, open Flakes, then Installed.", "Un flake est introuvable. Dans Nihility Store, ouvre Flakes, puis Installés."),
+        say(m_self.name, text("A flake cannot be found anymore. In Nihility Store, open Flakes, then Installed.", "Un flake est introuvable. Dans Nihility Store, ouvre Flakes, puis Installés."),
             QSystemTrayIcon::Warning);
     else
-        m_tray.showMessage(m_self.name, text("Some of your flakes have something new.", "Il y a du nouveau pour tes flakes."));
+        say(m_self.name, text("Some of your flakes have something new.", "Il y a du nouveau pour tes flakes."));
 }
 
 void Application::translate()
@@ -520,41 +532,70 @@ void Application::translate()
 }
 
 // The result of a rebuild is shown even when the window is closed.
+// The window says it already, but it can be on another desktop.
+bool Application::seen() const
+{
+    return m_engine && QGuiApplication::focusWindow();
+}
+
+void Application::say(const QString &title, const QString &message, QSystemTrayIcon::MessageIcon icon)
+{
+    m_called = bool(m_engine);
+    m_tray.show(); // Qt says nothing without it
+    m_tray.showMessage(title, message, icon);
+}
+
+// An update is long: the computer does not go to sleep by itself before its end.
+void Application::stayAwake()
+{
+    if ((!m_store.busy() || m_store.state() == "password"_L1) && !m_appImages.busy() && !m_protons.busy()) {
+        m_awake = QDBusUnixFileDescriptor();
+        return;
+    }
+    if (m_awake.isValid())
+        return;
+    QDBusMessage call = QDBusMessage::createMethodCall(u"org.freedesktop.login1"_s, u"/org/freedesktop/login1"_s, u"org.freedesktop.login1.Manager"_s, u"Inhibit"_s);
+    call << u"sleep"_s << m_self.name << text("An installation is running", "Une installation est en cours") << u"block"_s;
+    const QDBusReply<QDBusUnixFileDescriptor> reply = QDBusConnection::systemBus().call(call, QDBus::Block, 1000);
+    if (reply.isValid())
+        m_awake = reply.value();
+}
+
 void Application::notify()
 {
     const QString state = m_store.state();
     m_quit->setEnabled(!m_store.installing());
-    if (m_engine)
+    if (seen())
         return;
     m_news.clear();
     if (m_store.task() == "compression"_L1) {
         if (state == "done"_L1)
-            m_tray.showMessage(m_self.name, text("The compression is measured.", "La compression est mesurée."));
+            say(m_self.name, text("The compression is measured.", "La compression est mesurée."));
     } else if (state == "done"_L1 && m_store.updating())
-        m_tray.showMessage(m_self.name, text("NihilityOS changed its version.", "NihilityOS a changé de version."));
+        say(m_self.name, text("NihilityOS changed its version.", "NihilityOS a changé de version."));
     else if (state == "done"_L1 && m_store.rebuilding())
-        m_tray.showMessage(m_self.name, text("Your system is rebuilt.", "Ton système est reconstruit."));
+        say(m_self.name, text("Your system is rebuilt.", "Ton système est reconstruit."));
     else if (state == "done"_L1 && m_store.switching())
-        m_tray.showMessage(m_self.name, text("Your new bar is ready.", "Ta nouvelle barre est prête."));
+        say(m_self.name, text("Your new bar is ready.", "Ta nouvelle barre est prête."));
     else if (state == "done"_L1 && !m_store.task().isEmpty())
-        m_tray.showMessage(m_self.name, text("The Nix store is clean.", "Le ménage du store Nix est terminé."));
+        say(m_self.name, text("The Nix store is clean.", "Le ménage du store Nix est terminé."));
     else if (state == "failed"_L1 && !m_store.task().isEmpty() && !m_store.updating() && !m_store.rebuilding() && !m_store.switching())
-        m_tray.showMessage(m_self.name, text("The clean-up stopped. Open %1 to know more.", "Le nettoyage s'est arrêté. Ouvre %1 pour en savoir plus.").arg(m_self.name),
+        say(m_self.name, text("The clean-up stopped. Open %1 to know more.", "Le nettoyage s'est arrêté. Ouvre %1 pour en savoir plus.").arg(m_self.name),
             QSystemTrayIcon::Warning);
     else if (state == "done"_L1 && !m_store.skipped().isEmpty())
-        m_tray.showMessage(m_self.name, text("Done, but some updates were left out.", "Terminé, mais des mises à jour ont été laissées de côté."),
+        say(m_self.name, text("Done, but some updates were left out.", "Terminé, mais des mises à jour ont été laissées de côté."),
             QSystemTrayIcon::Warning);
     else if (state == "done"_L1)
-        m_tray.showMessage(m_self.name, m_store.restoring() ? text("Your configuration is back.", "Ta config est restaurée.") : text("Your applications are ready.", "Tes applications sont prêtes."));
+        say(m_self.name, m_store.restoring() ? text("Your configuration is back.", "Ta config est restaurée.") : text("Your applications are ready.", "Tes applications sont prêtes."));
     else if (state == "reboot"_L1)
-        m_tray.showMessage(m_self.name, text("Restart the computer to finish.", "Redémarre l'ordinateur pour terminer."));
+        say(m_self.name, text("Restart the computer to finish.", "Redémarre l'ordinateur pour terminer."));
     else if (state == "password"_L1 && !m_store.checking())
-        m_tray.showMessage(m_self.name, text("Open %1 to enter your password.", "Ouvre %1 pour entrer ton mot de passe.").arg(m_self.name));
+        say(m_self.name, text("Open %1 to enter your password.", "Ouvre %1 pour entrer ton mot de passe.").arg(m_self.name));
     else if (state == "failed"_L1 && m_store.problem() == "half"_L1)
-        m_tray.showMessage(m_self.name, text("The backup runs, but its files could not be copied.", "La sauvegarde tourne, mais ses fichiers n'ont pas pu être copiés."),
+        say(m_self.name, text("The backup runs, but its files could not be copied.", "La sauvegarde tourne, mais ses fichiers n'ont pas pu être copiés."),
             QSystemTrayIcon::Warning);
     else if (state == "failed"_L1)
-        m_tray.showMessage(m_self.name, text("The change failed, nothing was modified.", "Le changement a échoué, rien n'a été modifié."),
+        say(m_self.name, text("The change failed, nothing was modified.", "Le changement a échoué, rien n'a été modifié."),
             QSystemTrayIcon::Warning);
     // Leaves the time to read the message.
     if (!m_store.busy())

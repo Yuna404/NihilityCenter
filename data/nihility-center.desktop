@@ -6,5 +6,22 @@ Comment[fr]=Mises à jour, sauvegardes et stockage du système
 Exec=nihility-center
 Icon=nihility-center
 Categories=System;Settings;
-Keywords=nihility;update;backup;storage;settings;
+Keywords=nihility;nixos;update;upgrade;backup;restore;storage;disk;clean;settings;system;
+Keywords[fr]=nihility;nixos;mise à jour;mises à jour;sauvegarde;restaurer;stockage;disque;nettoyer;ménage;réglages;système;update;backup;
 StartupNotify=true
+Actions=updates;storage;backup;
+
+[Desktop Action updates]
+Name=Updates
+Name[fr]=Mises à jour
+Exec=nihility-center --open updates
+
+[Desktop Action storage]
+Name=Storage
+Name[fr]=Stockage
+Exec=nihility-center --open storage
+
+[Desktop Action backup]
+Name=Backups
+Name[fr]=Sauvegardes
+Exec=nihility-center --open backup
