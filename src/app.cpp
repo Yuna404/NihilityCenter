@@ -5,6 +5,7 @@
 #include "icons.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QDBusConnection>
 #include <QDBusReply>
 #include <QDir>
@@ -163,6 +164,7 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
         if (m_store.state() == "done"_L1)
             m_iconThemes.grant();
     });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &Application::keepClipboard);
     connect(&m_theme, &Theme::languageChanged, this, &Application::translate);
     // Seen on its page: no message for this one.
     connect(&m_updates, &Updates::changed, this, [this] {
@@ -487,8 +489,25 @@ bool Application::renew()
     return true;
 }
 
+// Wayland forgets a copied text when its application leaves: another program holds it.
+void Application::keepClipboard()
+{
+    const QClipboard *clipboard = QGuiApplication::clipboard();
+    const QByteArray text = clipboard->ownsClipboard() ? clipboard->text().toUtf8() : QByteArray();
+    if (text.isEmpty() || QGuiApplication::platformName() != "wayland"_L1)
+        return;
+    QProcess copy;
+    copy.setStandardOutputFile(QProcess::nullDevice());
+    copy.setStandardErrorFile(QProcess::nullDevice());
+    copy.start(u"wl-copy"_s, { u"--type"_s, u"text/plain"_s });
+    copy.write(text);
+    copy.closeWriteChannel();
+    copy.waitForFinished(1000);
+}
+
 void Application::launch(bool hidden, const QString &page)
 {
+    keepClipboard();
     m_screens.cancel();
     QString program = QCoreApplication::applicationFilePath();
     if ((m_renewed || m_wizard.needed()) && QFileInfo(installed(m_self.id)).isExecutable()) {

@@ -97,6 +97,7 @@ private:
     bool seen() const;
     void say(const QString &title, const QString &message, QSystemTrayIcon::MessageIcon icon = QSystemTrayIcon::Information);
     void stayAwake();
+    void keepClipboard();
     void translate();
 
     const Member m_self;

@@ -13,6 +13,7 @@
   gzip,
   xz,
   zstd,
+  wl-clipboard,
   callPackage,
   nihility-center-activate,
   nihility-center-backup ? callPackage ./backup.nix { },
@@ -67,6 +68,8 @@ stdenv.mkDerivation {
       gzip
       xz
       zstd
+      # What was copied stays after the window.
+      wl-clipboard
     ]}"
   ];
 
