@@ -65,7 +65,11 @@ Give a GitHub, GitLab or Codeberg link, or search GitHub by name. Nihility Store
 
 ## The Year Of A Player
 
-*My year* (*Ma rétro*) of Nihility Gaming draws one picture from what Steam keeps on the computer (`userdata/*/config/localconfig.vdf` and the banners). Nothing is watched or sent. Steam only keeps the whole time of each game: the hours are the ones since the beginning, and only the number of games played since January is about the year. It is about the year before until the end of February.
+*My year* (*Ma rétro*) of Nihility Gaming draws one picture of the time spent on Steam, to keep or to show.
+
+- *Since the beginning* comes from what Steam keeps on the computer (`userdata/*/config/localconfig.vdf` and the banners). Nothing is sent.
+- The hours of a year are only in Steam Replay. They are asked after a click: only the number of the Steam account is sent, to Steam. The Replay must be public, the page says how. They go from January to the middle of December, without what was played offline.
+- It is about the year before until the end of February.
 
 ## Services
 
@@ -114,7 +118,8 @@ This category has the name of the compositor that is running, and shows only wha
   - With the other shell, a palette is replaced by the colors of the wallpaper. With the other compositor, the settings it does not have are left out.
 - *Shortcuts* are sorted by subject. The commands of DankMaterialShell, Noctalia and the usual tools are said in words, from the `commands` of `data/compositor.json`. *Startup* has the applications that open with the session, and the environment variables, read at the next login. In *Startup*, an orange line is for a program that is not on the computer anymore.
 - A change is written at once, only this value, where it already is, included files too. Comments and other settings stay. A file made by a theme is not touched: the value goes in the main file, which wins.
-- Niri or Umbriel checks the files after each change. With an error, they go back to what they were. *Undo the change* takes back the last ones, until the window is closed.
+- *Search a setting*, at the top of the menu, looks in every page (Ctrl+F).
+- Niri or Umbriel checks the files after each change. With an error, they go back to what they were. *Undo the change*, or Ctrl+Z, takes back the last ones, until the window is closed.
 - With NihilityOS, the switch under the name goes from DMS to Noctalia and back. The command `nihilityos-shell` brings the settings that are missing in `config/` and changes `shell` in `vars.nix`, then the system is built. The settings of both shells stay. A failure puts `vars.nix` back.
 - *Look* offers a blur behind the Nihility applications when no rule gives it.
 - A file that NixOS writes itself (a link to the Nix store) cannot be changed from here.
@@ -170,7 +175,7 @@ This page only exists on NihilityOS: a configuration whose `flake.lock` has an i
 - A version that cannot be built, a refused password, *Cancel* or a power cut puts `flake.lock` back.
 - The percentage counts the downloads and the builds that Nix announced. Before that, Nix has no number to give and the gauge only moves.
 - The console has the colors of the terminal: `~/.config/underterm/colors` or `~/.config/ghostty/themes/dankcolors`, when matugen writes one of them and the theme is Matugen. Otherwise it takes the closest ones of the theme.
-
+- *Download in advance*, in the gear, gets the next version before the click: never during a game, up to 10 GB until the update is installed. NihilityOS does it alone every 3 hours (`prepare-update`). It is off at first.
 - A message on the desktop tells once that a new version is there (`nihility-center --news`, started by a timer of the session: soon after the login, then every 6 hours). A click opens this page. It is turned off from the message itself, or from the gear.
 
 ## Versions Of The System
