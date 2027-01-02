@@ -6,6 +6,7 @@
 #include "desktop.h"
 
 #include <QClipboard>
+#include <QCollator>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
@@ -267,12 +268,15 @@ void Gaming::findGames()
     for (const QVariantMap &game : std::as_const(found))
         games << game;
     // The ones of these days first, then by name.
+    QCollator order;
+    order.setNumericMode(true); // "Final Fantasy 7" before "Final Fantasy 10"
+    order.setCaseSensitivity(Qt::CaseInsensitive);
     std::ranges::sort(games, [&](const QVariant &one, const QVariant &other) {
         const QVariantMap a = one.toMap();
         const QVariantMap b = other.toMap();
         const qint64 before = played[a[u"id"_s].toString()];
         const qint64 after = played[b[u"id"_s].toString()];
-        return before != after ? before > after : a[u"name"_s].toString().compare(b[u"name"_s].toString(), Qt::CaseInsensitive) < 0;
+        return before != after ? before > after : order.compare(a[u"name"_s].toString(), b[u"name"_s].toString()) < 0;
     });
     if (games == m_games)
         return;

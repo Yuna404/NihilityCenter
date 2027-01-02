@@ -75,6 +75,27 @@ ApplicationWindow {
             page.contentY = Math.max(page.originY, Math.min(page.originY + page.contentHeight - page.height, page.contentY + move));
         }
     }
+    // The list where the keyboard is, or the largest one of the page.
+    function roller() {
+        const rolls = item => item instanceof Flickable && item.visible && item.interactive && item !== roll && item.contentHeight > item.height;
+        for (let item = activeFocusItem; item; item = item.parent)
+            if (rolls(item))
+                return item;
+        let best = null;
+        const look = item => {
+            if (rolls(item) && (!best || item.width * item.height > best.width * best.height))
+                best = item;
+            if (item.visible)
+                item.children.forEach(look);
+        };
+        look(main);
+        return best;
+    }
+    function rollTo(place) {
+        const page = roller();
+        if (page)
+            page.contentY = Math.max(page.originY, Math.min(page.originY + page.contentHeight - page.height, place(page)));
+    }
     // The second argument only makes the answer follow the changes of the list.
     function statusOf(item, revision) {
         if (!item)
@@ -163,6 +184,10 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !wizard.needed && !window.held; onActivated: window.turn(-1) }
     Shortcut { sequences: [StandardKey.Find]; enabled: window.slim && window.inCustomisation && seek.finder; onActivated: { window.spread = true; seek.forceActiveFocus(); } }
     Shortcut { sequence: "Escape"; enabled: window.spread; onActivated: window.spread = false }
+    Shortcut { sequence: "PgDown"; onActivated: window.rollTo(page => page.contentY + page.height * 0.9) }
+    Shortcut { sequence: "PgUp"; onActivated: window.rollTo(page => page.contentY - page.height * 0.9) }
+    Shortcut { sequence: "Home"; onActivated: window.rollTo(page => page.originY) }
+    Shortcut { sequence: "End"; onActivated: window.rollTo(page => page.originY + page.contentHeight) }
     Shortcut { sequences: [StandardKey.Back]; onActivated: window.back() }
     Shortcut { sequences: [StandardKey.Close]; onActivated: app.closeWindow() }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: app.quit() }
