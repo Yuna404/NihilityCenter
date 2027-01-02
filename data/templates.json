@@ -80,5 +80,15 @@
       "zapfast": "https://github.com/crmne/zapfast",
       "zathura": "document-viewer"
     }
+  },
+  {
+    "id": "yuna",
+    "project": "Yuna404/matugen-templates",
+    "looks": {
+      "ardia": "https://github.com/ardia-browser/ardia",
+      "oneclient": "https://github.com/Polyfrost/OneLauncher",
+      "sunbird": "https://github.com/sunbird-tools/sunbird",
+      "underterm": "https://github.com/tarilka0gg/underterm"
+    }
   }
 ]
