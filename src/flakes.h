@@ -91,7 +91,7 @@ private:
     void addChannels(const QString &project, const QString &readme);
     void readVersion(const QString &flake);
     void readPackages(const QString &project, const QString &version, const QString &description);
-    void readSearch(QNetworkReply *reply);
+    void readSearch(QNetworkReply *reply, bool shop);
     void finishSearch();
     void nextUpdate();
     void compare(QVariantMap update, const QString &attribute);

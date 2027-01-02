@@ -20,6 +20,7 @@ AbstractButton {
     Behavior on scale { ScaleAnimator { duration: Motion.normal; easing { type: Easing.BezierSpline; bezierCurve: Motion.standard } } }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     Accessible.name: app.name ?? ""
+    Hint { shown: root.hovered && about.truncated; delay: 900; text: about.text }
 
     background: Rectangle {
         radius: 14
@@ -54,6 +55,7 @@ AbstractButton {
                 textFormat: Text.PlainText
             }
             Text {
+                id: about
                 width: parent.width
                 text: root.app.summary ?? ""
                 color: theme.colors.textMuted
