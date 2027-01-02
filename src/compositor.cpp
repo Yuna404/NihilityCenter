@@ -461,9 +461,13 @@ void Compositor::setAll(const QVariantMap &values)
     if (list.isEmpty())
         return;
     emit changed();
-    change([list](CompositorFile &file) {
-        for (const auto &[setting, value] : list)
+    change([list, rules = m_ruleSettings, output = effect(u"output"_s)](CompositorFile &file) {
+        for (const auto &[setting, value] : list) {
             file.set(setting, setting.type == "bool"_L1 ? QVariant(value.toBool() != setting.opposite) : value);
+            // Steam gives a place to its notifications, but Umbriel only reads the rules.
+            if (setting.id == "gameScreen"_L1 && !output.path.isEmpty())
+                file.sendToasts(rules, output, value.toString());
+        }
     }, [list](const State &state) {
         return std::all_of(list.begin(), list.end(), [&state](const std::pair<Setting, QVariant> &one) {
             const auto &[setting, value] = one;

@@ -198,7 +198,7 @@ Item {
             // Used as soon as they are changed, without a try.
             TuneCard {
                 id: old
-                readonly property var items: (compositor.pages.screens ?? []).filter(item => item.id !== "gameScreen" || root.lit > 1)
+                readonly property var items: (compositor.pages.screens ?? []).filter(item => item.id !== "gameScreen" || root.lit > 1).concat(store.steamSize ? [{ id: "steamSize", group: "oldApps" }] : [])
                 visible: root.items.length > 0 && items.length > 0
                 title: Tr.t("cmpGroup-oldApps")
                 Repeater { model: old.items; TuneLine { } }

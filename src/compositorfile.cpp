@@ -49,6 +49,24 @@ void CompositorFile::cut(QString *text, qsizetype from, qsizetype to)
         text->remove(from, to - from);
 }
 
+void CompositorFile::sendToasts(const QList<Setting> &known, const Setting &output, const QString &screen)
+{
+    bool found = false;
+    const QList<Rule> all = rules(known);
+    for (qsizetype i = all.size() - 1; i >= 0; --i) { // from the end: one can leave
+        const Rule &rule = all[i];
+        if (rule.titles.isEmpty() || !rule.titles.join(u' ').contains("notificationtoasts"_L1))
+            continue;
+        found = true;
+        if (screen.isEmpty() && rule.hidden == 0 && rule.effects.keys() == QStringList(output.id))
+            removeRule(int(i)); // it only had the screen
+        else if (!screen.isEmpty() || rule.effects.contains(output.id))
+            changeRule(int(i), { { output, screen.isEmpty() ? QVariant() : QVariant(screen) } });
+    }
+    if (!found && !screen.isEmpty())
+        addRule({}, u"^notificationtoasts_.+_desktop"_s, { { output, screen } });
+}
+
 QString CompositorFile::chord(const QString &keys)
 {
     QStringList parts = keys.toLower().split(u'+');

@@ -12,7 +12,7 @@ TunePage {
     readonly property var groups: {
         const found = [];
         for (const page of pages)
-            for (const item of compositor.pages[page] ?? []) {
+            for (const item of (compositor.pages[page] ?? []).concat(page === "screens" && store.steamSize ? [{ id: "steamSize", group: "oldApps" }] : [])) {
                 const name = "cmp-" + item.id;
                 const title = Tr.t("cmpGroup-" + item.group);
                 if (!Tr.words[name] || !Tr.has([title, Tr.t(name), Tr.words[name + "Text"] ? Tr.t(name + "Text") : "", Tr.words["seek-" + item.id] ? Tr.t("seek-" + item.id) : ""].join(" "), wanted))

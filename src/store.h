@@ -49,11 +49,13 @@ class Store : public QObject {
     Q_PROPERTY(bool restoring READ restoring NOTIFY stateChanged)
     // "clean", "optimise" or "compression" while the Nix store is looked after, and what it gave back ("5.2 GiB").
     // "update" or "goback" while NihilityOS changes its version, "rebuild" for the configuration as it is,
-    // "shell" while it goes from DMS to Noctalia, or back.
+    // "shell" while it goes from DMS to Noctalia, or back, "steam" for the size of Steam.
     Q_PROPERTY(QString task READ task NOTIFY stateChanged)
     Q_PROPERTY(QString freed READ freed NOTIFY stateChanged)
     // The one that the configuration asks for: "dms" or "noctalia". Empty when it is not NihilityOS, or without a shell.
     Q_PROPERTY(QString shell READ shell NOTIFY changed)
+    // The size of Steam in vars.nix: "auto" or a number like "1.5". Empty when it is not NihilityOS, or without Steam.
+    Q_PROPERTY(QString steamSize READ steamSize NOTIFY changed)
     // How far the build of a version of NihilityOS is, see NixLog::progress.
     Q_PROPERTY(QVariantMap progress READ progress NOTIFY progressChanged)
     // The version from before the last update can come back.
@@ -93,7 +95,9 @@ public:
     // The configuration as it is, with what was edited by hand.
     bool rebuilding() const { return m_task == QLatin1String("rebuild"); }
     bool switching() const { return m_task == QLatin1String("shell"); }
+    bool sizing() const { return m_task == QLatin1String("steam"); }
     QString shell() const;
+    QString steamSize() const;
     // For a copy of the configuration: the other applications wait meanwhile. False when one of them is changing it.
     bool hold();
     void letGo();
@@ -176,6 +180,8 @@ public:
     Q_INVOKABLE void updateSystem();
     // The other shell of NihilityOS, with its login screen. The settings of the old one stay in the configuration.
     Q_INVOKABLE void changeShell(const QString &shell);
+    // Steam reads it when it starts, so the system is built again.
+    Q_INVOKABLE void changeSteamSize(const QString &size);
     // To a generation that is still there. With its own flake.lock and list, the configuration follows it.
     Q_INVOKABLE void goBack(int generation);
     // Deletes these versions of the system, then what nothing uses anymore in the Nix store. Without a number, only the second part.

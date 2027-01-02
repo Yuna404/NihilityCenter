@@ -1406,7 +1406,7 @@ bool Store::startUpdate(const QString &task)
     QStringList files { lockFile() };
     if (task == "goback"_L1)
         files = { m_setup.file, lockFile() };
-    if (task == "shell"_L1)
+    if (task == "shell"_L1 || task == "steam"_L1)
         files = { choicesFile() };
     else if (task == "goback"_L1 && !shell().isEmpty())
         files << choicesFile();
@@ -1452,6 +1452,36 @@ void Store::changeShell(const QString &shell)
         else
             finish(u"failed"_s, u"write"_s);
     });
+}
+
+static const QRegularExpression &steamLine()
+{
+    static const QRegularExpression line(u"^(\\s*steamScale\\s*=\\s*\")([0-9.]*)(\"\\s*;)"_s, QRegularExpression::MultilineOption);
+    return line;
+}
+
+QString Store::steamSize() const
+{
+    if (!m_setup.valid() || QStandardPaths::findExecutable(u"steam"_s).isEmpty())
+        return {};
+    const QRegularExpressionMatch found = steamLine().match(QString::fromUtf8(content(choicesFile())));
+    // "1" comes from the first installer: nobody chose it, and NihilityOS follows the screen with it too.
+    return !found.hasMatch() ? QString() : found.captured(2).isEmpty() || found.captured(2) == "1"_L1 ? u"auto"_s : found.captured(2);
+}
+
+void Store::changeSteamSize(const QString &size)
+{
+    static const QRegularExpression number(u"^(auto|[1-4](\\.[0-9]{1,2})?)$"_s);
+    if (const QString now = steamSize(); now.isEmpty() || size == now || !number.match(size).hasMatch() || !startUpdate(u"steam"_s))
+        return;
+    QString text = QString::fromUtf8(content(choicesFile()));
+    const QRegularExpressionMatch found = steamLine().match(text);
+    text.replace(found.capturedStart(2), found.capturedLength(2), size == "auto"_L1 ? QString() : size);
+    if (!found.hasMatch() || !writeFile(choicesFile(), text.toUtf8())) {
+        finish(u"failed"_s, u"write"_s);
+        return;
+    }
+    build();
 }
 
 // An old CachyOS kernel can leave the internet: the one of NihilityOS can be gone.
@@ -1712,7 +1742,7 @@ QProcess *Store::startHelper(const QString &program, const QStringList &argument
 
 void Store::finishActivation(int code)
 {
-    if (!m_task.isEmpty() && !updating() && !rebuilding() && !switching()) {
+    if (!m_task.isEmpty() && !updating() && !rebuilding() && !switching() && !sizing()) {
         looked(code);
         return;
     }

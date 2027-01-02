@@ -80,6 +80,27 @@ private slots:
         QVERIFY(!file->failed());
     }
 
+    // The main screen also takes the notifications of Steam.
+    void toasts()
+    {
+        const QString before = u"[[window_rule]]\nmatch.title = [\n  \"^notificationtoasts_.+_desktop\",\n]\n\ndefault_position = { x = 0, y = 0, anchor = \"bottom_right\" }\ndefault_pinned = true\n\n[[window_rule]]\nmatch.app_id = \"^steam$\"\nblur = true\n"_s;
+        put(u"config.toml"_s, before);
+        const Setting output { u"output"_s, u"string"_s, { u"default_output"_s }, {}, {}, {}, false };
+        const auto send = [&](const QString &screen) {
+            auto file = CompositorFile::open(false, path(u"config.toml"_s));
+            file->sendToasts({ output }, output, screen);
+            return after(*file, u"config.toml"_s);
+        };
+        QCOMPARE(send(u"DP-1"_s).count(u"default_output = \"DP-1\""_s), 1);
+        QCOMPARE(send(u"DP-2"_s).count(u"default_output"_s), 1);
+        QCOMPARE(send({}), before);
+
+        // Without a rule for them: a new one, that leaves with the choice.
+        put(u"config.toml"_s, u"[layout]\ngap = 3\n"_s);
+        QVERIFY(send(u"DP-1"_s).contains(u"match.title = [\n  \"^notificationtoasts_.+_desktop\",\n]\n\ndefault_output = \"DP-1\"\n"_s));
+        QVERIFY(!send({}).contains(u"window_rule"_s));
+    }
+
     void umbrielRules()
     {
         const QString first = u"# Terminal\n[[window_rule]]\nmatch.app_id = [\n  \"^underterm$\",\n]\n\nblur = true\nwindow_effect = \"x\"\n\n"_s;

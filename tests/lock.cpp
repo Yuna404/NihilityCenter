@@ -255,6 +255,42 @@ private slots:
         QCOMPARE(next.shell(), u"noctalia"_s);
     }
 
+    // The size of Steam: a system that cannot be built puts it back, and nothing else of the file moves.
+    void steamSize()
+    {
+        QFile::remove(path(u"wait"_s));
+        Store store(setup());
+        store.recover();
+        const QByteArray path0 = qgetenv("PATH");
+        write(u"steam"_s, "#!/bin/sh\n", true);
+        qputenv("PATH", m_folder.path().toLocal8Bit() + ':' + path0);
+        const auto text = [this] { QFile file(path(u"flake/vars.nix"_s)); return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray(); };
+        write(u"flake/vars.nix"_s, "{\n  shell = \"dms\";\n}\n");
+        QCOMPARE(store.steamSize(), QString());
+        write(u"flake/vars.nix"_s, "{\n  # steamScale = \"3\";\n  steamScale = \"1\"; # mine\n  shell = \"dms\";\n}\n");
+        QCOMPARE(store.steamSize(), u"auto"_s);
+        store.changeSteamSize(u"2\"; x = \""_s);
+        QCOMPARE(store.state(), u"idle"_s);
+
+        write(u"broken"_s, {});
+        store.changeSteamSize(u"1.5"_s);
+        QTRY_COMPARE(store.state(), u"failed"_s);
+        QVERIFY(text().contains("steamScale = \"1\"; # mine"));
+        QFile::remove(path(u"broken"_s));
+        store.acknowledge();
+
+        store.changeSteamSize(u"1.5"_s);
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QCOMPARE(text(), "{\n  # steamScale = \"3\";\n  steamScale = \"1.5\"; # mine\n  shell = \"dms\";\n}\n");
+        QCOMPARE(store.steamSize(), u"1.5"_s);
+        store.acknowledge();
+        store.changeSteamSize(u"auto"_s);
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QVERIFY(text().contains("steamScale = \"\"; # mine"));
+        store.acknowledge();
+        qputenv("PATH", path0);
+    }
+
     // A backup copies the configuration: nobody changes it meanwhile, not even its own application.
     void copy()
     {

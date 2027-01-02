@@ -124,6 +124,8 @@ This category has the name of the compositor that is running, and shows only wha
 - Niri or Umbriel checks the files after each change. With an error, they go back to what they were. *Undo the change*, or Ctrl+Z, takes back the last ones, until the window is closed.
 - With NihilityOS, the switch under the name goes from DMS to Noctalia and back. The command `nihilityos-shell` brings the settings that are missing in `config/` and changes `shell` in `vars.nix`, then the system is built. The settings of both shells stay. A failure puts `vars.nix` back.
 - *Look* offers a blur behind the Nihility applications when no rule gives it.
+- *Main screen* (Umbriel, with two screens) writes `general.xwayland_primary_output`, and `default_output` in the window rule of the notifications of Steam: Umbriel does not read the place that Steam asks for them.
+- *Size of Steam and its notifications* changes `steamScale` in `vars.nix` of NihilityOS, so it builds the system. Automatic follows the scale of the screen.
 - A file that NixOS writes itself (a link to the Nix store) cannot be changed from here.
 
 ## Colors Of Applications
