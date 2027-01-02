@@ -1854,6 +1854,7 @@ QtObject {
         "nixText": ["The usual choice on NixOS", "Le choix habituel sur NixOS"],
         "no-nix-flatpak": ["Flatpak is not installed. You can add it in the settings, with the gear.", "Flatpak n'est pas installé. Tu peux l'ajouter dans les réglages, avec la roue."],
         "no-flatpak": ["Flatpak is not installed. You can add it in the settings, with the gear.", "Flatpak n'est pas installé. Tu peux l'ajouter dans les réglages, avec la roue."],
+        "menu": ["Menu", "Menu"],
         "settings": ["Settings", "Réglages"],
         "transparency": ["Background transparency", "Transparence du fond"],
         "language": ["Language", "Langue"],

@@ -33,12 +33,16 @@ ApplicationWindow {
     readonly property string query: (inStore ? search : seek).text.trim()
     readonly property bool ready: catalog.count > 0
     readonly property Component results: inStore ? storeResults : foundPage // of a search
+    readonly property bool narrow: width < 820 // beside other windows: the menu only keeps its drawings
+    property bool spread: false // and it opens over the page
+    readonly property bool slim: narrow && !spread
+    onNarrowChanged: spread = false
     readonly property var tuned: ["look", "windows", "input"] // the pages of settings of Niri or Umbriel
 
     // On a small screen, room is left for the bar. Never below the minimum: without a screen, its size is 0.
     width: Math.max(minimumWidth, Math.min(1280, Screen.width - 40))
     height: Math.max(minimumHeight, Math.min(800, Screen.height - 100))
-    minimumWidth: 760
+    minimumWidth: 560
     minimumHeight: 520
     visible: true
     title: app.name
@@ -126,6 +130,7 @@ ApplicationWindow {
         search.clear();
         seek.clear();
         opened = "";
+        spread = false;
         if (page !== name)
             visited = visited.concat(page).slice(-30);
         page = name;
@@ -156,6 +161,8 @@ ApplicationWindow {
     Shortcut { sequence: "Escape"; enabled: store.state === "idle" && window.inStore && (window.opened !== "" || search.text !== ""); onActivated: window.opened ? window.opened = "" : search.clear() }
     Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: !wizard.needed && !window.held; onActivated: window.turn(1) }
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !wizard.needed && !window.held; onActivated: window.turn(-1) }
+    Shortcut { sequences: [StandardKey.Find]; enabled: window.slim && window.inCustomisation && seek.finder; onActivated: { window.spread = true; seek.forceActiveFocus(); } }
+    Shortcut { sequence: "Escape"; enabled: window.spread; onActivated: window.spread = false }
     Shortcut { sequences: [StandardKey.Back]; onActivated: window.back() }
     Shortcut { sequences: [StandardKey.Close]; onActivated: app.closeWindow() }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: app.quit() }
@@ -183,6 +190,7 @@ ApplicationWindow {
                 used = true;
                 theme.fold(section.name);
             }
+            Accessible.name: section.label
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             background: Rectangle {
                 radius: 10
@@ -194,6 +202,7 @@ ApplicationWindow {
             }
             contentItem: Item {
                 Text {
+                    visible: !window.slim
                     x: 12
                     anchors.verticalCenter: parent.verticalCenter
                     text: title.text
@@ -202,7 +211,7 @@ ApplicationWindow {
                     font.weight: Font.DemiBold
                 }
                 Icon {
-                    anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: window.slim ? 14 : 10; verticalCenter: parent.verticalCenter }
                     width: 14
                     height: 14
                     name: "back"
@@ -236,7 +245,8 @@ ApplicationWindow {
                         width: parent.width
                         height: 42
                         text: modelData.name
-                        onClicked: app.openOther(modelData.id)
+                        onClicked: { window.spread = false; app.openOther(modelData.id); }
+                        Hint { shown: window.slim && link.hovered; x: link.width + 8; y: 5; text: link.text }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         background: Rectangle {
                             radius: 11
@@ -247,8 +257,8 @@ ApplicationWindow {
                             Ripple { control: link; radius: parent.radius }
                         }
                         contentItem: Item {
-                            Image { x: 9; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; source: link.modelData.logo; sourceSize: Qt.size(52, 52) }
-                            Text { x: 44; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: link.text; color: theme.quiet; font.pixelSize: 14; font.weight: Font.Medium }
+                            Image { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; source: link.modelData.logo; sourceSize: Qt.size(52, 52) }
+                            Text { visible: !window.slim; x: 44; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: link.text; color: theme.quiet; font.pixelSize: 14; font.weight: Font.Medium }
                         }
                     }
                 }
@@ -266,6 +276,7 @@ ApplicationWindow {
         height: 42
         text: Tr.t(page)
         onClicked: window.go(page)
+        Hint { shown: window.slim && nav.hovered; x: nav.width + 8; y: 5; text: nav.text }
         onActiveChanged: if (active) Qt.callLater(roll.show, nav)
         Component.onCompleted: if (active) Qt.callLater(roll.show, nav)
         Connections { target: roll; enabled: nav.active; function onHeightChanged() { roll.show(nav); } function onContentHeightChanged() { roll.show(nav); } }
@@ -290,7 +301,7 @@ ApplicationWindow {
         }
         contentItem: Item {
             Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: nav.symbol; color: nav.active ? theme.colors.accent : theme.quiet }
-            Text { x: 44; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; elide: Text.ElideRight; text: nav.text; color: nav.active ? theme.colors.text : theme.quiet; font.pixelSize: 14; font.weight: nav.active ? Font.DemiBold : Font.Medium }
+            Text { visible: !window.slim; x: 44; width: parent.width - 52; anchors.verticalCenter: parent.verticalCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; elide: Text.ElideRight; text: nav.text; color: nav.active ? theme.colors.text : theme.quiet; font.pixelSize: 14; font.weight: nav.active ? Font.DemiBold : Font.Medium }
         }
     }
 
@@ -303,28 +314,43 @@ ApplicationWindow {
         // These two backgrounds are the most transparent. The cards are a little, see Theme::card.
         Rectangle {
             visible: !wizard.needed
-            anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: parent.bottom }
+            anchors { left: rail.right; right: parent.right; top: parent.top; bottom: parent.bottom }
             color: Qt.alpha(theme.colors.window, 1 - theme.transparency)
+        }
+
+        Item { id: rail; width: window.narrow ? 66 : 260; height: parent.height } // the place of the menu, even when it opens further
+        Rectangle {
+            z: 2
+            anchors { left: rail.right; right: parent.right; top: parent.top; bottom: parent.bottom }
+            color: "#000000"
+            opacity: window.spread ? 0.5 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Motion.quick } }
+            MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: window.spread = false; onWheel: wheel => wheel.accepted = true }
         }
 
         Rectangle {
             id: sidebar
+            z: 3
             visible: !wizard.needed
             enabled: !window.held
-            width: 260
+            width: window.slim ? 66 : 260
             height: parent.height
-            color: Qt.alpha(theme.colors.sidebar, 1 - theme.transparency)
+            clip: window.narrow
+            color: window.spread ? theme.colors.sidebar : Qt.alpha(theme.colors.sidebar, 1 - theme.transparency)
+            Behavior on width { enabled: window.narrow; NumberAnimation { duration: Motion.quick; easing.type: Easing.OutCubic } }
 
             Row {
                 id: brand
-                x: 18
+                x: window.slim ? 15 : 18
                 y: 22
                 spacing: 12
                 Image { width: 36; height: 36; source: app.logo; sourceSize: Qt.size(72, 72) }
                 Column {
+                    visible: !window.slim
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    Text { width: Math.min(implicitWidth, sidebar.width - 78); text: app.name; color: theme.colors.text; font.pixelSize: 16; font.weight: Font.Bold; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12 }
+                    Text { width: Math.min(implicitWidth, 182); text: app.name; color: theme.colors.text; font.pixelSize: 16; font.weight: Font.Bold; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12 }
                     ChannelPicker { visible: window.inStore; current: channels.active; onPicked: channel => channels.choose(channel) }
                     Text { visible: !window.inStore && text !== ""; text: window.inCustomisation ? compositor.name : window.inGaming ? Tr.t("gamingSubtitle") : Tr.t("centerSubtitle"); color: theme.quiet; font.pixelSize: 12 }
                 }
@@ -333,7 +359,7 @@ ApplicationWindow {
             Segments {
                 id: shells
                 anchors { left: parent.left; right: parent.right; top: brand.bottom; topMargin: 16; leftMargin: 12; rightMargin: 12 }
-                visible: window.inCustomisation && store.shell !== ""
+                visible: window.inCustomisation && store.shell !== "" && !window.slim
                 height: visible ? implicitHeight : 0
                 wide: true
                 enabled: store.state === "idle"
@@ -346,10 +372,11 @@ ApplicationWindow {
             Field {
                 id: seek
                 anchors { left: parent.left; right: parent.right; top: shells.visible ? shells.bottom : brand.bottom; topMargin: visible ? 16 : 0; leftMargin: 12; rightMargin: 12 }
-                visible: window.inCustomisation && compositor.available
+                visible: window.inCustomisation && compositor.available && !window.slim
                 height: visible ? implicitHeight : 0
                 finder: !["shortcuts", "matugen"].includes(window.page) || text !== "" // these two have their own search
                 placeholderText: Tr.t("seek")
+                onAccepted: window.spread = false // the results are under the menu
                 Accessible.name: placeholderText
             }
             Flickable {
@@ -359,7 +386,7 @@ ApplicationWindow {
                     const top = entry.mapToItem(menu, 0, 0).y;
                     contentY = Math.max(0, Math.min(Math.max(contentY, top + entry.height - height), top));
                 }
-                anchors { left: parent.left; right: parent.right; top: seek.bottom; bottom: about.top; topMargin: 20; bottomMargin: 8; leftMargin: 12; rightMargin: 12 }
+                anchors { left: parent.left; right: parent.right; top: seek.bottom; bottom: gear.top; topMargin: 20; bottomMargin: 6; leftMargin: 12; rightMargin: 12 }
                 contentHeight: menu.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -367,6 +394,18 @@ ApplicationWindow {
                     id: menu
                     width: parent.width
                     spacing: 14
+                    AbstractButton {
+                        id: opener
+                        visible: window.narrow
+                        width: 42
+                        height: 36
+                        Accessible.name: Tr.t("menu")
+                        onClicked: window.spread = !window.spread
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        Hint { shown: window.slim && opener.hovered; x: opener.width + 8; y: 2; text: Tr.t("menu") }
+                        background: Rectangle { radius: 11; color: opener.hovered ? theme.colors.surface : "transparent"; border.width: opener.visualFocus ? 2 : 0; border.color: theme.colors.accent; Ripple { control: opener; radius: parent.radius } }
+                        contentItem: Item { Icon { anchors.centerIn: parent; name: window.spread ? "back" : "menu"; color: theme.colors.text } }
+                    }
                     Column {
                         width: parent.width
                         spacing: 4
@@ -382,18 +421,19 @@ ApplicationWindow {
             }
             Column {
                 id: about
+                opacity: window.slim ? 0 : 1
                 anchors { left: parent.left; bottom: parent.bottom; margins: 18 }
                 spacing: 3
                 Text { visible: window.ready; text: Tr.count(catalog.count); color: theme.quiet; font.pixelSize: 12 }
                 Text { text: "Version " + Qt.application.version; color: theme.quiet; font.pixelSize: 12 }
             }
-            SettingsMenu { onThemePicked: id => window.changeTheme(id); onFlatpakRemoveAsked: removeFlatpak.open(); onServiceAsked: id => window.openService(id); anchors { right: parent.right; rightMargin: 12; verticalCenter: about.verticalCenter } }
+            SettingsMenu { id: gear; onThemePicked: id => window.changeTheme(id); onFlatpakRemoveAsked: removeFlatpak.open(); onServiceAsked: id => window.openService(id); anchors { right: parent.right; rightMargin: window.slim ? 16 : 12; verticalCenter: about.verticalCenter } }
         }
 
         Item {
             id: main
             visible: !wizard.needed
-            anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: footer.top; leftMargin: 28; rightMargin: 16; topMargin: 18; bottomMargin: 14 }
+            anchors { left: rail.right; right: parent.right; top: parent.top; bottom: footer.top; leftMargin: 28; rightMargin: 16; topMargin: 18; bottomMargin: 14 }
 
             TextField {
                 id: search
@@ -574,7 +614,7 @@ ApplicationWindow {
 
         Rectangle {
             id: footer
-            anchors { left: sidebar.right; right: parent.right; bottom: parent.bottom }
+            anchors { left: rail.right; right: parent.right; bottom: parent.bottom }
             height: store.pendingCount > 0 ? 66 : 0
             visible: height > 0
             clip: true
