@@ -62,7 +62,7 @@ endforeach()
 
 set_source_files_properties(qml/Tr.qml qml/Motion.qml qml/PresetList.qml qml/EditMenu.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
-qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/filetypes.json data/matches.json data/services.json data/templates.json data/iconthemes.json data/protons.json data/variables.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS} ${FOLDERS})
+qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/filetypes.json data/matches.json data/services.json data/templates.json data/iconthemes.json data/protons.json data/variables.json data/options.nix data/zephyro.svg data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS} ${FOLDERS})
 qt_add_shaders(nihility-center shaders PREFIX /qt/qml/NihilityCenter FILES qml/glass.frag OUTPUTS glass.frag.qsb)
 target_link_libraries(nihility-center PRIVATE Qt6::GuiPrivate Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::DBus Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
 

@@ -215,12 +215,30 @@ Flickable {
             delegate: Column {
                 id: version
                 required property var modelData
+                // A big update has a name and its drawing: "Zephyro (january 2027) : the rest".
+                readonly property var named: modelData.title.match(/^(Zephyro)\b[^:]*:\s*(.+)$/)
                 width: ListView.view.width - 14
                 spacing: 6
+                Image {
+                    id: banner
+                    visible: version.named !== null
+                    width: Math.min(parent.width, 720)
+                    height: width * 340 / 1200
+                    source: visible ? "qrc:/qt/qml/NihilityCenter/data/zephyro.svg" : ""
+                    sourceSize.width: 1440
+                    mipmap: true
+                    Column {
+                        x: parent.width * 0.06
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text { text: "NihilityOS"; color: "#d9fbff"; font.pixelSize: Math.max(11, banner.width * 0.024) }
+                        Text { text: version.named?.[1] ?? ""; color: "#ffffff"; font.pixelSize: banner.width * 0.075; font.weight: Font.Bold }
+                    }
+                }
+                Item { visible: banner.visible; width: 1; height: 2 }
                 Item {
                     width: parent.width
                     height: Math.max(title.implicitHeight, badge.height)
-                    Text { id: title; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width - (badge.visible ? badge.width + 10 : 0)); text: version.modelData.title; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
+                    Text { id: title; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width - (badge.visible ? badge.width + 10 : 0)); text: version.named ? version.named[2][0].toUpperCase() + version.named[2].slice(1) : version.modelData.title; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
                     Badge { id: badge; visible: version.modelData.fresh; anchors { left: title.right; leftMargin: 10; verticalCenter: parent.verticalCenter } text: Tr.t("updNew"); tone: theme.colors.accent; fill: theme.colors.accentSoft }
                 }
                 Repeater {
