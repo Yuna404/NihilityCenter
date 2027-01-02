@@ -27,6 +27,7 @@ ApplicationWindow {
     readonly property bool held: updating && ["building", "activating", "password", "cancelling"].includes(store.state)
     property string page: updating && has("updates") ? "updates" : has(app.page) ? app.page : pagesHere[0]?.[0] ?? ""
     property string opened: ""
+    property var visited: [] // the pages before this one
     property string wantedService: ""
     property string wantedFlake: "" // a link typed in the search at the top
     readonly property string query: (inStore ? search : seek).text.trim()
@@ -125,7 +126,23 @@ ApplicationWindow {
         search.clear();
         seek.clear();
         opened = "";
+        if (page !== name)
+            visited = visited.concat(page).slice(-30);
         page = name;
+    }
+    // What was there before: closes the application on screen, then the search, then goes to the page before.
+    function back() {
+        if (wizard.needed || held)
+            return;
+        if (opened) {
+            opened = "";
+        } else if (query) {
+            go(page);
+        } else if (visited.length > 0) {
+            const before = visited;
+            go(before[before.length - 1]);
+            visited = before.slice(0, -1);
+        }
     }
 
     // The next page of the menu, or the one before.
@@ -139,6 +156,7 @@ ApplicationWindow {
     Shortcut { sequence: "Escape"; enabled: store.state === "idle" && window.inStore && (window.opened !== "" || search.text !== ""); onActivated: window.opened ? window.opened = "" : search.clear() }
     Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: !wizard.needed && !window.held; onActivated: window.turn(1) }
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: !wizard.needed && !window.held; onActivated: window.turn(-1) }
+    Shortcut { sequences: [StandardKey.Back]; onActivated: window.back() }
     Shortcut { sequences: [StandardKey.Close]; onActivated: app.closeWindow() }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: app.quit() }
 
@@ -280,6 +298,7 @@ ApplicationWindow {
         id: scene
         anchors.fill: parent
         color: "transparent"
+        TapHandler { acceptedButtons: Qt.BackButton; onTapped: window.back() } // the button on the side of a mouse
 
         // These two backgrounds are the most transparent. The cards are a little, see Theme::card.
         Rectangle {
