@@ -11,7 +11,7 @@ TunePage {
     cards: true
     ready: true
     property bool ever: false // since the beginning, instead of the year
-    property var life: ({})
+    readonly property var life: recap.read(gaming.games)
     readonly property var year: ever ? life : recap.replay
     property string saved: ""
     property bool failed: false
@@ -20,7 +20,7 @@ TunePage {
     property real climb: 0
     NumberAnimation on climb { id: climbing; from: 0; to: 1; duration: 1600; easing.type: Easing.OutCubic; running: false }
 
-    Component.onCompleted: { gaming.findGames(); life = recap.read(gaming.games); climbing.start(); }
+    Component.onCompleted: { gaming.findGames(); climbing.start(); }
     onEverChanged: { saved = ""; failed = false; climbing.restart(); }
     Connections { target: recap; function onChanged() { if (recap.state === "ready") climbing.restart(); } }
 

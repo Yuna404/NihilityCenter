@@ -13,6 +13,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QSignalSpy>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -352,7 +353,10 @@ private slots:
         write(steam + u"/config/config.vdf"_s, "\"CompatToolMapping\"\n{\n\"0\"\n{\n\"name\"\t\t\"proton-wineland-latest-v3\"\n}\n\"100\"\n{\n\"name\"\t\t\"proton_experimental\"\n}\n}\n");
         write(steam + u"/appcache/librarycache/200/0123abcd/library_header.jpg"_s, "x");
         Gaming gaming;
+        QSignalSpy found(&gaming, &Gaming::changed);
         gaming.findGames();
+        QVERIFY(!gaming.searched());
+        QTRY_VERIFY(gaming.searched());
         const auto game = [&](const QString &id) {
             for (const QVariant &one : gaming.games())
                 if (one.toMap()[u"id"_s] == id)
@@ -362,7 +366,9 @@ private slots:
         QVERIFY(game(u"300"_s).isEmpty());
         QCOMPARE(gaming.games().last().toMap()[u"name"_s].toString(), u"Zed"_s);
         install(u"100"_s, "Zed\"\n\"LastPlayed\"\t\t\"1767000000");
+        found.clear();
         gaming.findGames();
+        QTRY_COMPARE(found.count(), 1);
         QCOMPARE(gaming.games().first().toMap()[u"name"_s].toString(), u"Zed"_s);
         QVERIFY(!game(u"100"_s)[u"wineland"_s].toBool() && game(u"200"_s)[u"wineland"_s].toBool());
         QVERIFY(game(u"200"_s)[u"banner"_s].toString().endsWith(u"/200/0123abcd/library_header.jpg"_s));

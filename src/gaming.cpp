@@ -12,8 +12,10 @@
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QThreadPool>
 #include <QUrl>
 
 #include <algorithm>
@@ -234,7 +236,7 @@ QVariantList Gaming::games() const
     return list;
 }
 
-void Gaming::findGames()
+QVariantList Gaming::lookForGames()
 {
     const QString steam = Protons::steamFolder();
     // Which Proton each game uses. "0" is the one of all the others.
@@ -278,10 +280,28 @@ void Gaming::findGames()
         const qint64 after = played[b[u"id"_s].toString()];
         return before != after ? before > after : order.compare(a[u"name"_s].toString(), b[u"name"_s].toString()) < 0;
     });
-    if (games == m_games)
+    return games;
+}
+
+// Aside: a library can be on a disk that sleeps, and takes several seconds to start.
+void Gaming::findGames()
+{
+    if (m_looking)
         return;
-    m_games = games;
-    emit changed();
+    m_looking = true;
+    QThreadPool::globalInstance()->start([self = QPointer(this)] {
+        const QVariantList games = lookForGames();
+        QMetaObject::invokeMethod(qApp, [=] {
+            if (!self)
+                return;
+            self->m_looking = false;
+            if (self->m_searched && games == self->m_games)
+                return;
+            self->m_searched = true;
+            self->m_games = games;
+            emit self->changed();
+        });
+    });
 }
 
 bool Gaming::play(const QString &id) const

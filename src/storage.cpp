@@ -56,9 +56,12 @@ QVariantList Storage::disks() const
 {
     const QByteArray system = QStorageInfo(u"/nix"_s).device();
     QHash<QByteArray, QStorageInfo> found;
-    for (const QStorageInfo &disk : QStorageInfo::mountedVolumes()) {
+    for (const auto &[place, source] : mounts()) {
+        if (!source.startsWith("/dev/"_L1) || source.startsWith("/dev/loop"_L1))
+            continue;
+        const QStorageInfo disk(place);
         const QByteArray device = disk.device();
-        if (!disk.isValid() || !disk.isReady() || disk.bytesTotal() <= 0 || !device.startsWith("/dev/") || device.startsWith("/dev/loop"))
+        if (!disk.isValid() || !disk.isReady() || disk.bytesTotal() <= 0)
             continue;
         // A DVD, or the picture of a disc: always full, nothing to free there.
         if (disk.isReadOnly() && disk.bytesAvailable() <= 0)

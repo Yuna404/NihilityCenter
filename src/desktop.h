@@ -11,6 +11,30 @@
 #include <QString>
 #include <QStringList>
 
+// Every mounted place and its device. QStorageInfo::mountedVolumes asks each of them for its size:
+// with a network folder whose server is off, it never comes back.
+inline QList<std::pair<QString, QString>> mounts()
+{
+    QList<std::pair<QString, QString>> found; // place, device
+    QFile file(QStringLiteral("/proc/self/mounts"));
+    if (!file.open(QIODevice::ReadOnly))
+        return found;
+    const auto plain = [](const QByteArray &word) {
+        QByteArray text;
+        for (qsizetype i = 0; i < word.size(); ++i) {
+            bool octal = false;
+            const char letter = char(word[i] == '\\' ? word.mid(i + 1, 3).toInt(&octal, 8) : 0);
+            text += octal ? letter : word[i];
+            i += octal ? 3 : 0;
+        }
+        return QFile::decodeName(text);
+    };
+    for (const QByteArray &line : file.readAll().split('\n'))
+        if (const QList<QByteArray> words = line.split(' '); words.size() > 2)
+            found.emplaceBack(plain(words[1]), plain(words[0]));
+    return found;
+}
+
 // The main part of a .desktop file, without the actions.
 inline QMap<QString, QString> readDesktop(const QString &path)
 {

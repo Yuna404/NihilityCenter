@@ -37,7 +37,7 @@ TunePage {
     }
 
     Note { visible: gaming.games.some(game => !game.wineland); title: Tr.t("gmOnlyWineland"); text: Tr.t("gaOnlyWinelandText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: root.protonsAsked() } }
-    Note { visible: gaming.games.length === 0; good: true; title: Tr.t("gaNone"); text: Tr.t("gaNoneText") }
+    Note { visible: gaming.searched && gaming.games.length === 0; good: true; title: Tr.t("gaNone"); text: Tr.t("gaNoneText") }
     Field { finder: true; visible: gaming.games.length > 8; width: parent.width; placeholderText: Tr.t("gaSearch"); Accessible.name: placeholderText; onTextChanged: root.query = text }
 
     Grid {
@@ -121,7 +121,8 @@ TunePage {
                 width: parent.width
                 spacing: 8
                 Text { text: Tr.t("gmLimitName"); color: theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold }
-                Row {
+                Flow {
+                    width: parent.width
                     spacing: 10
                     Segments { name: Tr.t("gmLimitName"); values: ["", "-1"].concat(PresetList.limits); current: sheet.limit; label: value => value === "" ? Tr.t("gaStyle-all") : value === "-1" ? Tr.t("gmNoLimit") : value; plain: ""; enabled: gaming.writable; onPicked: value => gaming.setGame(sheet.game, { PROTON_FRAME_RATE: value }) }
                     Field {

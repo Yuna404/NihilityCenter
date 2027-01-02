@@ -2051,7 +2051,8 @@ QtObject {
     }
     function t(key) {
         const word = words[key];
-        return word ? word[french ? 1 : 0] : key;
+        // In French, these signs never start a line alone.
+        return word ? french ? word[1].replace(/ ([:;?!»]|%(?!\d))/g, "\u00a0$1").replace(/« /g, "«\u00a0") : word[0] : key;
     }
 
     // The keys as they are written on a keyboard, from "Mod+Page_Up".
