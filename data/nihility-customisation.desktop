@@ -6,5 +6,22 @@ Comment[fr]=Réglages de Niri et Umbriel
 Exec=nihility-customisation
 Icon=nihility-customisation
 Categories=Settings;DesktopSettings;
-Keywords=nihility;niri;umbriel;compositor;shortcuts;screens;blur;
+Keywords=nihility;niri;umbriel;compositor;shortcuts;keybinds;keyboard;mouse;screens;monitor;resolution;wallpaper;icons;colors;theme;animations;blur;
+Keywords[fr]=nihility;niri;umbriel;raccourcis;clavier;souris;touches;écrans;résolution;fond d'écran;icônes;dossiers;couleurs;thème;animations;flou;transparence;apparence;shortcuts;wallpaper;
 StartupNotify=true
+Actions=shortcuts;screens;looks;
+
+[Desktop Action shortcuts]
+Name=Shortcuts
+Name[fr]=Raccourcis
+Exec=nihility-customisation --open shortcuts
+
+[Desktop Action screens]
+Name=Screens
+Name[fr]=Écrans
+Exec=nihility-customisation --open screens
+
+[Desktop Action looks]
+Name=Full looks
+Name[fr]=Looks complets
+Exec=nihility-customisation --open looks

@@ -11,7 +11,7 @@ PushButton {
 
     readonly property var items: {
         if (source)
-            return menu.opened ? source().filter(app => app.name.toLowerCase().includes(search.text.trim().toLowerCase())) : [];
+            return menu.opened ? source().filter(app => Tr.has(app.name, search.text)) : [];
         const open = !windows ? [] : [...new Set(compositor.windows.map(window => window.app))].map(id => {
             const app = compositor.who(compositor.expression([id]));
             return { name: app.name, icon: app.icon, command: "", names: [id], group: Tr.t("pickOpen") };
@@ -19,7 +19,7 @@ PushButton {
         const others = compositor.apps.filter(app => !open.some(one => one.names[0] === app.id || one.names[0] === app.class))
             .map(app => ({ name: app.name, icon: app.icon, command: app.command, names: [app.id, app.class], group: Tr.t("pickAll") }));
         const text = search.text.trim();
-        const found = open.concat(others).filter(app => !without(app) && (app.name + " " + app.names.join(" ")).toLowerCase().includes(text.toLowerCase()));
+        const found = open.concat(others).filter(app => !without(app) && Tr.has(app.name + " " + app.names.join(" "), text));
         // Not in the menu: its name can still be written.
         return windows && text !== "" && !found.some(app => app.names.includes(text)) ? found.concat([{ name: text, icon: "", command: "", names: [text], group: Tr.t("pickOther") }]) : found;
     }
@@ -33,11 +33,10 @@ PushButton {
         width: 320
         transformOrigin: above ? Popup.BottomLeft : Popup.TopLeft
         focus: true
-        onAboutToShow: { search.clear(); if (root.windows) compositor.refreshWindows(); }
-        onOpened: search.forceActiveFocus()
+        onAboutToShow: { search.clear(); list.currentIndex = 0; if (root.windows) compositor.refreshWindows(); }
         contentItem: Column {
             spacing: 6
-            Field { id: search; width: parent.width; placeholderText: Tr.t("pickSearch"); onAccepted: if (list.count > 0) list.take(root.items[Math.max(0, list.currentIndex)]); Keys.onDownPressed: list.incrementCurrentIndex(); Keys.onUpPressed: list.decrementCurrentIndex() }
+            Field { id: search; focus: true; width: parent.width; placeholderText: Tr.t("pickSearch"); onAccepted: if (list.count > 0) list.take(root.items[Math.max(0, list.currentIndex)]); Keys.onDownPressed: list.incrementCurrentIndex(); Keys.onUpPressed: list.decrementCurrentIndex() }
             ListView {
                 id: list
                 function take(app) { menu.close(); root.picked(app); }

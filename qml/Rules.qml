@@ -142,16 +142,18 @@ TunePage {
         property bool open: false
         visible: root.special.length > 0
         width: parent.width
-        height: 44
+        height: implicitContentHeight + 8
         text: Tr.t("ruleSpecial")
         onClicked: open = !open
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         contentItem: Item {
+            implicitHeight: about.implicitHeight
             Column {
-                anchors { left: parent.left; right: arrow.left; verticalCenter: parent.verticalCenter }
+                id: about
+                anchors { left: parent.left; right: arrow.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                 spacing: 3
                 Text { text: fold.text + "  ·  " + root.special.length; color: fold.visualFocus ? theme.colors.accent : theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold }
-                Text { width: parent.width; text: Tr.t("ruleSpecialText"); color: theme.quiet; font.pixelSize: 12; elide: Text.ElideRight }
+                Text { width: parent.width; text: Tr.t("ruleSpecialText"); color: theme.quiet; font.pixelSize: 12; wrapMode: Text.WordWrap }
             }
             Icon { id: arrow; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } width: 14; height: 14; name: "back"; color: theme.quiet; rotation: fold.open ? 270 : 180 }
         }

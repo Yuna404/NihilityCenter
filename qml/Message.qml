@@ -12,6 +12,6 @@ Column {
     spacing: 10
 
     Icon { anchors.horizontalCenter: parent.horizontalCenter; width: 46; height: 46; name: root.icon; color: theme.quiet; stroke: 1.3 }
-    Text { width: parent.width; text: root.title; visible: text !== ""; color: theme.colors.text; font.pixelSize: 17; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
-    Text { width: parent.width; text: root.text; visible: text !== ""; color: theme.quiet; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+    Text { Accessible.role: Accessible.StaticText; Accessible.name: text; width: parent.width; text: root.title; visible: text !== ""; color: theme.colors.text; font.pixelSize: 17; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+    Text { Accessible.role: Accessible.StaticText; Accessible.name: text; width: parent.width; text: root.text; visible: text !== ""; color: theme.quiet; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
 }

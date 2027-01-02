@@ -15,8 +15,8 @@ Rectangle {
         id: words
         anchors { left: parent.left; right: side.left; leftMargin: 18; rightMargin: 14; verticalCenter: parent.verticalCenter }
         spacing: 3
-        Text { visible: text !== ""; width: parent.width; text: note.title; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-        Text { visible: text !== ""; width: parent.width; text: note.text; color: note.good ? theme.colors.textMuted : theme.colors.warning; font.pixelSize: 13; lineHeight: 1.1; wrapMode: Text.WordWrap }
+        Text { Accessible.role: Accessible.StaticText; Accessible.name: text; visible: text !== ""; width: parent.width; text: note.title; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+        Text { Accessible.role: Accessible.StaticText; Accessible.name: text; visible: text !== ""; width: parent.width; text: note.text; color: note.good ? theme.colors.textMuted : theme.colors.warning; font.pixelSize: 13; lineHeight: 1.1; wrapMode: Text.WordWrap }
     }
     Row { id: side; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } spacing: 10 }
 }

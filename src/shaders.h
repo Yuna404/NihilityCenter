@@ -36,6 +36,8 @@ public:
     static QStringList driverFolders();
     // The folder "steamapps" of each disk that Steam uses.
     static QStringList libraries();
+    // True while a game runs, or while Steam prepares one.
+    static bool gameRuns();
 
 signals:
     void changed();

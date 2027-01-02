@@ -3,15 +3,19 @@
 #include "configtext.h"
 #include "protons.h"
 #include "shaders.h"
+#include "desktop.h"
 
 #include <QClipboard>
+#include <QCollator>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QThreadPool>
 #include <QUrl>
 
 #include <algorithm>
@@ -62,7 +66,14 @@ Gaming::Gaming(QObject *parent)
 {
     QFile list(u":/qt/qml/NihilityCenter/data/variables.json"_s);
     if (list.open(QIODevice::ReadOnly))
-        m_groups = QJsonDocument::fromJson(list.readAll()).array().toVariantList();
+        for (const QJsonValue &value : QJsonDocument::fromJson(list.readAll()).array()) {
+            QVariantMap group = value.toVariant().toMap();
+            QVariantList items = group[u"items"_s].toList();
+            // nvidia-offload: only computers with two cards have it.
+            items.removeIf([](const QVariant &item) { const QString program = item.toMap()[u"program"_s].toString(); return !program.isEmpty() && QStandardPaths::findExecutable(program).isEmpty(); });
+            group[u"items"_s] = items;
+            m_groups << group;
+        }
     refresh();
 }
 
@@ -225,7 +236,7 @@ QVariantList Gaming::games() const
     return list;
 }
 
-void Gaming::findGames()
+QVariantList Gaming::lookForGames()
 {
     const QString steam = Protons::steamFolder();
     // Which Proton each game uses. "0" is the one of all the others.
@@ -239,26 +250,64 @@ void Gaming::findGames()
         }
 
     QMap<QString, QVariantMap> found;
+    QHash<QString, qint64> played; // when, for the last time
+    static const QRegularExpression last(u"\"LastPlayed\"\\s*\"(\\d+)\""_s, QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression manifest(u"^appmanifest_([1-9]\\d*)\\.acf$"_s);
     static const QRegularExpression title(u"\"name\"\\s*\"([^\"]*)\""_s);
     static const QRegularExpression notGame(u"^(Proton( |$)|Steam Linux Runtime|Steamworks Common)"_s);
     for (const QString &library : Shaders::libraries())
         for (const QString &file : QDir(library).entryList({ u"appmanifest_*.acf"_s }, QDir::Files)) {
             const QString id = manifest.match(file).captured(1);
-            const QString name = title.match(ConfigText::readText(library + u'/' + file)).captured(1);
+            const QString text = ConfigText::readText(library + u'/' + file);
+            const QString name = title.match(text).captured(1);
             if (id.isEmpty() || name.isEmpty() || notGame.match(name).hasMatch())
                 continue;
+            played[id] = last.match(text).captured(1).toLongLong();
             const QString own = tools.value(id);
             found[id] = { { u"id"_s, id }, { u"name"_s, name }, { u"banner"_s, banner(steam, id) }, { u"wineland"_s, (own.isEmpty() ? tools.value(u"0"_s) : own).contains("wineland"_L1, Qt::CaseInsensitive) } };
         }
     QVariantList games;
     for (const QVariantMap &game : std::as_const(found))
         games << game;
-    std::ranges::sort(games, [](const QVariant &one, const QVariant &other) { return one.toMap()[u"name"_s].toString().compare(other.toMap()[u"name"_s].toString(), Qt::CaseInsensitive) < 0; });
-    if (games == m_games)
+    // The ones of these days first, then by name.
+    QCollator order;
+    order.setNumericMode(true); // "Final Fantasy 7" before "Final Fantasy 10"
+    order.setCaseSensitivity(Qt::CaseInsensitive);
+    std::ranges::sort(games, [&](const QVariant &one, const QVariant &other) {
+        const QVariantMap a = one.toMap();
+        const QVariantMap b = other.toMap();
+        const qint64 before = played[a[u"id"_s].toString()];
+        const qint64 after = played[b[u"id"_s].toString()];
+        return before != after ? before > after : order.compare(a[u"name"_s].toString(), b[u"name"_s].toString()) < 0;
+    });
+    return games;
+}
+
+// Aside: a library can be on a disk that sleeps, and takes several seconds to start.
+void Gaming::findGames()
+{
+    if (m_looking)
         return;
-    m_games = games;
-    emit changed();
+    m_looking = true;
+    QThreadPool::globalInstance()->start([self = QPointer(this)] {
+        const QVariantList games = lookForGames();
+        QMetaObject::invokeMethod(qApp, [=] {
+            if (!self)
+                return;
+            self->m_looking = false;
+            if (self->m_searched && games == self->m_games)
+                return;
+            self->m_searched = true;
+            self->m_games = games;
+            emit self->changed();
+        });
+    });
+}
+
+bool Gaming::play(const QString &id) const
+{
+    const bool known = std::ranges::any_of(m_games, [&](const QVariant &game) { return game.toMap()[u"id"_s] == id; });
+    return known && launchLine({ u"steam"_s, u"steam://rungameid/"_s + id });
 }
 
 // ---- Performance ---- //

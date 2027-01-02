@@ -28,7 +28,7 @@ Item {
     PushButton {
         id: back
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-        visible: !root.entry.chosen
+        visible: !root.entry.chosen && root.entry.state !== "same"
         enabled: root.free
         kind: "soft"
         implicitHeight: 30

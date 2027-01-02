@@ -13,23 +13,34 @@ Item {
     property bool everyCard: !gaming.card
     readonly property bool everywhere: target === "all"
     readonly property var values: everywhere ? gaming.everywhere : chosen
-    readonly property string wanted: search.text.trim().toLowerCase()
+    readonly property string wanted: search.text.trim()
     readonly property string brand: /^rx|^amd/.test(gaming.card) ? "amd" : /^rtx|^gtx/.test(gaming.card) ? "nvidia" : gaming.card ? "intel" : ""
 
     // The same variable can be there twice, with another use: its value makes the difference.
     function key(item) { return item.name + (item.value === "0" ? "-0" : ""); }
     function fits(item) {
         return (item.protons === "all" || item.protons.split(" ").includes(proton)) && (everyCard || !item.gpu || item.gpu.split(" ").includes(brand))
-            && (wanted === "" || (Tr.t("gv-" + key(item)) + " " + Tr.t("gvText-" + key(item)) + " " + item.name).toLowerCase().includes(wanted));
+            && (wanted === "" || Tr.has(Tr.t("gv-" + key(item)) + " " + Tr.t("gvText-" + key(item)) + " " + item.name, wanted));
     }
+    // Asking for HDR and refusing it cannot go together.
+    readonly property var opposites: ({ DXVK_HDR: "DXVK_NO_HDR", DXVK_NO_HDR: "DXVK_HDR" })
     function put(item, value) {
+        const other = value === "" ? "" : opposites[item.name] ?? "";
+        const company = Object.assign({}, item.with ?? {}); // what goes in and out with it
+        if (value === "")
+            Object.keys(company).forEach(name => company[name] = "");
         if (everywhere) {
-            const one = {};
+            const one = company;
             one[item.name] = value;
+            if (values[other])
+                one[other] = "";
             gaming.set(one);
             return;
         }
         const next = Object.assign({}, chosen);
+        delete next[other];
+        for (const name in company)
+            value === "" ? delete next[name] : next[name] = company[name];
         if (value === "")
             delete next[item.name];
         else
@@ -76,6 +87,7 @@ Item {
         title: Tr.t("variables")
         text: Tr.t("variablesText")
         compositing: false
+        problem: root.everywhere && (!gaming.writable || gaming.failed) ? Tr.t("gmLocked") : ""
         ready: true
 
         TuneCard {
@@ -84,9 +96,8 @@ Item {
             Setting { name: Tr.t("gvTarget"); note: Tr.t(root.proton !== "wineland" ? "gvTargetOnly" : root.everywhere ? "gvTargetText-all" : "gvTargetText-one"); Segments { name: Tr.t("gvTarget"); values: root.proton === "wineland" ? ["one", "all"] : ["one"]; current: root.target; label: value => Tr.t("gvTarget-" + value); onPicked: value => root.target = value } }
             Setting { visible: gaming.card !== ""; name: Tr.t("gvEveryCard"); note: Tr.t("gvEveryCardText"); Check { width: 24; height: 38; checked: root.everyCard; Accessible.name: Tr.t("gvEveryCard"); nextCheckState: () => checkState; onClicked: root.everyCard = !root.everyCard } }
         }
-        Note { visible: root.everywhere && (!gaming.writable || gaming.failed); text: Tr.t("gmLocked") }
         Note { visible: root.everywhere; text: Tr.t("gmEverywhereWarning") }
-        Field { id: search; width: parent.width; placeholderText: Tr.t("gvSearch"); Accessible.name: Tr.t("gvSearch") }
+        Field { id: search; finder: true; width: parent.width; placeholderText: Tr.t("gvSearch"); Accessible.name: Tr.t("gvSearch") }
         Repeater {
             model: gaming.groups
             TuneCard {

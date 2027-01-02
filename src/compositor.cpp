@@ -69,7 +69,7 @@ QVariantList programs()
             const QString name = entry.value(u"Name["_s + language + u']', entry.value(u"Name"_s));
             if (!command.isEmpty() && !name.isEmpty())
                 list << QVariantMap { { u"name"_s, name }, { u"command"_s, entry.value(u"Terminal"_s) == "true"_L1 ? QString() : command }, { u"id"_s, file.chopped(8) },
-                    { u"icon"_s, entry.value(u"Icon"_s, file.chopped(8)) }, { u"class"_s, entry.value(u"StartupWMClass"_s) }, { u"kind"_s, purpose(entry.value(u"Categories"_s)) } };
+                    { u"icon"_s, entry.value(u"Icon"_s, file.chopped(8)) }, { u"class"_s, entry.value(u"StartupWMClass"_s) }, { u"kind"_s, file == "nihility-tools.desktop"_L1 ? u"tools"_s : purpose(entry.value(u"Categories"_s)) } };
         }
     list.removeIf([](const QVariant &app) { return app.toMap()[u"command"_s].toString().isEmpty(); });
     std::sort(list.begin(), list.end(), [](const QVariant &one, const QVariant &other) {
@@ -268,6 +268,18 @@ void Compositor::refresh()
     }));
 }
 
+void Compositor::refreshPointers()
+{
+    QVariantList settings = m_pages[u"pointer"_s].toList();
+    for (QVariant &setting : settings)
+        if (QVariantMap about = setting.toMap(); about[u"id"_s] == "cursorTheme"_L1) {
+            about[u"choices"_s] = PointerImages::themes();
+            setting = about;
+        }
+    m_pages[u"pointer"_s] = settings;
+    emit loaded();
+}
+
 void Compositor::refreshWindows()
 {
     if (!available())
@@ -277,13 +289,18 @@ void Compositor::refreshWindows()
         watcher->deleteLater();
         const QJsonValue reply = watcher->result().value(0);
         QVariantList list;
+        int count = 0;
         for (const QJsonValue &window : niri() ? reply["Windows"_L1].toArray() : reply.toArray()) {
             const QVariantMap entry { { u"app"_s, window["app_id"_L1].toString() }, { u"title"_s, window["title"_L1].toString() } };
-            if (!entry[u"app"_s].toString().isEmpty() && !list.contains(entry))
+            if (entry[u"app"_s].toString().isEmpty())
+                continue;
+            ++count;
+            if (!list.contains(entry))
                 list << entry;
         }
-        if (list != m_windows) {
+        if (list != m_windows || count != m_windowCount) {
             m_windows = list;
+            m_windowCount = count;
             emit windowsChanged();
         }
     });
@@ -444,9 +461,13 @@ void Compositor::setAll(const QVariantMap &values)
     if (list.isEmpty())
         return;
     emit changed();
-    change([list](CompositorFile &file) {
-        for (const auto &[setting, value] : list)
+    change([list, rules = m_ruleSettings, output = effect(u"output"_s)](CompositorFile &file) {
+        for (const auto &[setting, value] : list) {
             file.set(setting, setting.type == "bool"_L1 ? QVariant(value.toBool() != setting.opposite) : value);
+            // Steam gives a place to its notifications, but Umbriel only reads the rules.
+            if (setting.id == "gameScreen"_L1 && !output.path.isEmpty())
+                file.sendToasts(rules, output, value.toString());
+        }
     }, [list](const State &state) {
         return std::all_of(list.begin(), list.end(), [&state](const std::pair<Setting, QVariant> &one) {
             const auto &[setting, value] = one;
@@ -464,11 +485,11 @@ void Compositor::setAll(const QVariantMap &values)
 QVariantList Compositor::lookSettings() const
 {
     QVariantList list;
-    for (const auto page : { "look"_L1, "motion"_L1, "input"_L1 })
+    for (const auto page : { "look"_L1, "motion"_L1, "pointer"_L1 })
         for (const QVariant &setting : m_pages.value(page).toList()) {
             const QVariantMap about = setting.toMap();
             const QString id = about[u"id"_s].toString();
-            if (about[u"type"_s] != "color"_L1 && (page != "input"_L1 || id == "cursorTheme"_L1 || id == "cursorSize"_L1))
+            if (about[u"type"_s] != "color"_L1 && id != "cursorTyping"_L1)
                 list << about;
         }
     return list;
@@ -656,6 +677,11 @@ QString Compositor::containing(const QString &text)
 {
     const QString all = expression({ text });
     return all.sliced(all.isEmpty() ? 0 : 1).chopped(all.isEmpty() ? 0 : 1);
+}
+
+bool Compositor::runnable(const QString &command)
+{
+    return canRun(command);
 }
 
 QString Compositor::plain(const QString &expression)

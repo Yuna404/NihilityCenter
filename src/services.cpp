@@ -1,4 +1,5 @@
 #include "services.h"
+#include "desktop.h"
 #include "trial.h"
 
 #include <QDesktopServices>
@@ -275,7 +276,7 @@ void Services::open(const QString &id)
 {
     const QVariantMap item = find(id);
     const QString file = QStandardPaths::locate(QStandardPaths::ApplicationsLocation, item[u"open"_s].toString());
-    if (!item[u"open"_s].toString().isEmpty() && !Trial::launch(Trial::line(file))) {
+    if (!item[u"open"_s].toString().isEmpty() && !launchLine(Trial::line(file))) {
         m_failed = id;
         m_problem = u"svNoWindow"_s;
         emit changed();

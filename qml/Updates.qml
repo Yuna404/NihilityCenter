@@ -25,9 +25,11 @@ Flickable {
     readonly property bool working: ["building", "activating", "password", "cancelling"].includes(step)
     readonly property bool over: ["done", "reboot", "failed"].includes(step)
     readonly property var cause: step === "failed" ? report.cause() : ({}) // why it failed
+    readonly property string units: step === "done" || step === "reboot" ? Tr.unitsIn(store.log) : "" // that did not start
     readonly property int percent: store.progress.percent ?? -1
     // The changes that wait would be mixed with the update.
     readonly property bool free: store.configured && store.state === "idle" && store.pendingCount === 0
+    readonly property bool told: output.length > 0 || mine // the console has something to say
     readonly property bool wide: width >= 720
     readonly property real gap: 18
     // The two boxes at the bottom start on the same line, whatever the size of the window.
@@ -58,7 +60,7 @@ Flickable {
     }
 
     clip: true
-    contentHeight: wide ? Math.max(height, 600) : 1320
+    contentHeight: wide ? Math.max(height, 600) : terminal.y + terminal.height + 14
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar { }
 
@@ -139,7 +141,7 @@ Flickable {
                 }
                 CopyReport {
                     id: copier
-                    visible: root.step === "failed" && !["password", "not-admin", "elsewhere"].includes(store.problem)
+                    visible: root.units !== "" || (root.step === "failed" && !["password", "not-admin", "elsewhere"].includes(store.problem))
                     implicitHeight: 46
                     shown: said.text
                 }
@@ -151,7 +153,7 @@ Flickable {
                 height: Math.max(36, implicitHeight)
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
-                text: root.cause.key ? Tr.trouble(root.cause).title + "\n" + Tr.trouble(root.cause).text
+                text: (root.cause.key ? Tr.trouble(root.cause).title + "\n" + Tr.trouble(root.cause).text
                     : root.step === "failed" ? Tr.pick(store.task === "goback" ? "goback-" : "system-", "problem-" + store.problem)
                     : root.step === "building" ? Tr.t("buildingText")
                     : root.step === "activating" ? Tr.t("activatingText")
@@ -160,7 +162,8 @@ Flickable {
                     : root.working ? ""
                     : updates.state === "failed" ? Tr.t("updOffline")
                     : store.pendingCount > 0 ? Tr.t("updPending")
-                    : updates.state === "ready" ? Tr.t(updates.fresh ? "updFreshText" : "updCurrentText") : ""
+                    : updates.state === "ready" ? Tr.t(updates.fresh ? "updFreshText" : "updCurrentText") : "")
+                    + (root.units ? "\n" + Tr.t("unitsFailed").arg(root.units) : "")
                 color: root.step === "failed" ? theme.colors.danger : theme.quiet
                 font.pixelSize: 13
                 lineHeight: 1.15
@@ -197,7 +200,9 @@ Flickable {
         x: root.wide ? left.width + root.gap : 0
         y: root.wide ? 0 : left.height + root.gap
         width: root.wide ? root.width - 12 - x : left.width
-        height: root.wide ? root.half : 340
+        // Before the update, the room of the console is for what is new.
+        height: !root.wide ? 340 : root.told ? root.half : left.height - 92 - root.gap
+        Behavior on height { enabled: news.visible; NumberAnimation { duration: Motion.normal; easing.type: Easing.OutCubic } }
 
         Text { visible: updates.changelog.length === 0; width: parent.width; text: Tr.t(updates.state === "ready" ? "updNoNews" : updates.state === "failed" ? "updUnknown" : "updSearching"); color: theme.quiet; font.pixelSize: 13; wrapMode: Text.WordWrap }
         ListView {
@@ -210,12 +215,30 @@ Flickable {
             delegate: Column {
                 id: version
                 required property var modelData
+                // A big update has a name and its drawing: "Zephyro (january 2027) : the rest".
+                readonly property var named: modelData.title.match(/^(Zephyro)\b[^:]*:\s*(.+)$/)
                 width: ListView.view.width - 14
                 spacing: 6
+                Image {
+                    id: banner
+                    visible: version.named !== null
+                    width: Math.min(parent.width, 720)
+                    height: width * 340 / 1200
+                    source: visible ? "qrc:/qt/qml/NihilityCenter/data/zephyro.svg" : ""
+                    sourceSize.width: 1440
+                    mipmap: true
+                    Column {
+                        x: parent.width * 0.06
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text { text: "NihilityOS"; color: "#d9fbff"; font.pixelSize: Math.max(11, banner.width * 0.024) }
+                        Text { text: version.named?.[1] ?? ""; color: "#ffffff"; font.pixelSize: banner.width * 0.075; font.weight: Font.Bold }
+                    }
+                }
+                Item { visible: banner.visible; width: 1; height: 2 }
                 Item {
                     width: parent.width
                     height: Math.max(title.implicitHeight, badge.height)
-                    Text { id: title; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width - (badge.visible ? badge.width + 10 : 0)); text: version.modelData.title; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight; textFormat: Text.PlainText }
+                    Text { id: title; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width - (badge.visible ? badge.width + 10 : 0)); text: version.named ? version.named[2][0].toUpperCase() + version.named[2].slice(1) : version.modelData.title; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
                     Badge { id: badge; visible: version.modelData.fresh; anchors { left: title.right; leftMargin: 10; verticalCenter: parent.verticalCenter } text: Tr.t("updNew"); tone: theme.colors.accent; fill: theme.colors.accentSoft }
                 }
                 Repeater {
@@ -241,7 +264,7 @@ Flickable {
         x: news.x
         y: news.y + news.height + root.gap
         width: news.width
-        height: root.wide ? left.height - y : 330
+        height: root.wide ? left.height - y : root.told ? 330 : 92
 
         // Nix can write hundreds of lines at once: they are shown together, and only the last ones.
         Timer { id: settle; interval: 120; onTriggered: terminal.show() }
@@ -263,7 +286,7 @@ Flickable {
             contentHeight: output.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { }
-            TextEdit { id: output; width: screen.width - 12; readOnly: true; selectByMouse: true; color: terminal.ink; selectionColor: theme.colors.accent; selectedTextColor: theme.colors.onAccent; font.family: "monospace"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.RichText }
+            TextEdit { id: output; ContextMenu.onRequested: place => EditMenu.show(output, place); width: screen.width - 12; readOnly: true; selectByMouse: true; color: terminal.ink; selectionColor: theme.colors.accent; selectedTextColor: theme.colors.onAccent; font.family: "monospace"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.RichText }
         }
     }
 }

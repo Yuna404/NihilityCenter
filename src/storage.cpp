@@ -56,9 +56,15 @@ QVariantList Storage::disks() const
 {
     const QByteArray system = QStorageInfo(u"/nix"_s).device();
     QHash<QByteArray, QStorageInfo> found;
-    for (const QStorageInfo &disk : QStorageInfo::mountedVolumes()) {
+    for (const auto &[place, source] : mounts()) {
+        if (!source.startsWith("/dev/"_L1) || source.startsWith("/dev/loop"_L1))
+            continue;
+        const QStorageInfo disk(place);
         const QByteArray device = disk.device();
-        if (!disk.isValid() || !disk.isReady() || disk.bytesTotal() <= 0 || !device.startsWith("/dev/") || device.startsWith("/dev/loop"))
+        if (!disk.isValid() || !disk.isReady() || disk.bytesTotal() <= 0)
+            continue;
+        // A DVD, or the picture of a disc: always full, nothing to free there.
+        if (disk.isReadOnly() && disk.bytesAvailable() <= 0)
             continue;
         // One disk can be mounted at many places: the shortest path is the best known.
         if (!found.contains(device) || disk.rootPath().size() < found[device].rootPath().size())
@@ -106,11 +112,19 @@ QVariantList Storage::generations() const
     std::sort(generations.begin(), generations.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap()[u"number"_s].toInt() > b.toMap()[u"number"_s].toInt();
     });
+    // An update that changed nothing gives two versions alike: only one is called the one in use.
+    const auto inUse = [](const QVariant &item) { return item.toMap()[u"state"_s] == u"now"_s; };
+    auto used = std::find_if(generations.cbegin(), generations.cend(), [&inUse](const QVariant &item) { return inUse(item) && item.toMap()[u"chosen"_s].toBool(); });
+    if (used == generations.cend())
+        used = std::find_if(generations.cbegin(), generations.cend(), inUse);
+    const int number = used == generations.cend() ? 0 : used->toMap()[u"number"_s].toInt();
     // The ones made after the chosen one: going to them is not going back.
     bool newer = std::any_of(generations.cbegin(), generations.cend(), [](const QVariant &item) { return item.toMap()[u"chosen"_s].toBool(); });
     for (QVariant &item : generations) {
         QVariantMap entry = item.toMap();
         newer = newer && !entry[u"chosen"_s].toBool();
+        if (inUse(item) && entry[u"number"_s].toInt() != number)
+            entry[u"state"_s] = u"same"_s;
         entry.insert(u"newer"_s, newer);
         item = entry;
     }

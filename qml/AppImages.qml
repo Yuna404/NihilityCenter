@@ -88,12 +88,15 @@ Flickable {
                     spacing: 10
                     TextField {
                         id: link
+                        ContextMenu.menu: null
+                        ContextMenu.onRequested: place => EditMenu.show(link, place)
                         width: parent.width >= 560 ? parent.width - install.width - choose.width - 20 : parent.width
                         height: 40
                         leftPadding: 18
                         rightPadding: 18
                         enabled: !root.busy
                         placeholderText: Tr.t("appimageLink")
+                        Accessible.name: placeholderText
                         placeholderTextColor: theme.colors.textMuted
                         color: theme.colors.text
                         selectionColor: theme.colors.accent
@@ -205,6 +208,7 @@ Flickable {
                         id: buttons
                         anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
                         spacing: 8
+                        PushButton { visible: !row.modelData.missing; text: Tr.t("openApp"); onClicked: appimages.open(row.modelData.id) }
                         PushButton {
                             visible: !!row.modelData.link
                             kind: row.modelData.missing ? "primary" : "soft"

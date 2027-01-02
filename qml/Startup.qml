@@ -7,16 +7,17 @@ TunePage {
     title: Tr.t("startup")
     text: Tr.t("startupText").arg(compositor.name)
 
-    // An application by its command, or by its program: "steam -silent" is Steam.
+    // An application by its command, or by its program: "steam -silent" is Steam, not one of its games.
     function known(command) {
         const program = text => text.split(" ").find(word => word !== "env" && !word.includes("="))?.split("/").pop();
-        return compositor.apps.find(app => app.command === command) ?? compositor.apps.find(app => !app.command.includes("flatpak run") && program(app.command) === program(command));
+        return compositor.apps.find(app => app.command === command) ?? compositor.apps.find(app => !/flatpak run|:\/\//.test(app.command) && program(app.command) === program(command));
     }
 
     component Line: Item {
         id: line
         property string name
         property string detail
+        property bool gone: false
         property string icon
         property bool pictured: false
         signal removed()
@@ -37,7 +38,7 @@ TunePage {
             anchors { left: picture.right; leftMargin: line.pictured ? 14 : 0; right: out.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 3
             Text { width: parent.width; text: line.name; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.Medium; elide: Text.ElideRight; textFormat: Text.PlainText }
-            Text { visible: text !== ""; width: parent.width; text: line.detail; color: theme.colors.textMuted; font.pixelSize: 12; elide: Text.ElideRight; textFormat: Text.PlainText }
+            Text { visible: text !== ""; width: parent.width; text: line.detail; color: line.gone ? theme.colors.warning : theme.colors.textMuted; font.pixelSize: 12; elide: Text.ElideRight; textFormat: Text.PlainText }
         }
         PushButton { id: out; anchors { right: parent.right; verticalCenter: parent.verticalCenter } kind: "danger"; text: Tr.t("remove"); Accessible.name: Tr.t("remove") + " " + line.name; onClicked: line.removed() }
     }
@@ -46,7 +47,7 @@ TunePage {
         Text { visible: compositor.startup.length === 0; topPadding: 6; text: Tr.t("startNone"); color: theme.quiet; font.pixelSize: 13 }
         Repeater {
             model: compositor.startup
-            Line { required property string modelData; required property int index; readonly property var app: root.known(modelData); pictured: true; icon: app?.icon ?? ""; name: app?.name ?? modelData; detail: app && app.command !== modelData ? modelData : ""; onRemoved: compositor.removeStartup(index) }
+            Line { required property string modelData; required property int index; readonly property var app: root.known(modelData); pictured: true; icon: app?.icon ?? ""; name: app?.name ?? modelData; gone: !compositor.runnable(modelData); detail: gone ? Tr.t("startGone") : modelData === "nihility-hello --first" ? Tr.t("startHello") : app && app.command !== modelData ? modelData : ""; onRemoved: compositor.removeStartup(index) }
         }
         Setting {
             name: Tr.t("startAdd")
@@ -70,11 +71,12 @@ TunePage {
             Line { required property var modelData; name: modelData.name; detail: modelData.value; onRemoved: compositor.removeEnvironment(modelData.name) }
         }
         Setting {
+            id: environment
             name: Tr.t("envAdd")
             Row {
                 spacing: 10
-                Field { id: variable; width: 190; placeholderText: Tr.t("cmpExample").arg("MANGOHUD"); Accessible.name: Tr.t("envName"); validator: RegularExpressionValidator { regularExpression: /[A-Za-z_][A-Za-z0-9_]*/ } }
-                Field { id: content; width: 150; placeholderText: Tr.t("cmpExample").arg("1"); Accessible.name: Tr.t("envValue"); onAccepted: keep.clicked() }
+                Field { id: variable; width: Math.min(190, (environment.width - keep.width - 20) * 0.55); placeholderText: Tr.t("cmpExample").arg("MANGOHUD"); Accessible.name: Tr.t("envName"); validator: RegularExpressionValidator { regularExpression: /[A-Za-z_][A-Za-z0-9_]*/ } }
+                Field { id: content; width: Math.min(150, (environment.width - keep.width - 20) * 0.45); placeholderText: Tr.t("cmpExample").arg("1"); Accessible.name: Tr.t("envValue"); onAccepted: keep.clicked() }
                 PushButton { id: keep; enabled: variable.acceptableInput; text: Tr.t("cmpAdd"); onClicked: { compositor.setEnvironment(variable.text, content.text); variable.clear(); content.clear(); } }
             }
         }

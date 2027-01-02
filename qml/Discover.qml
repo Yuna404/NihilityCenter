@@ -160,6 +160,7 @@ Flickable {
                     onLastChanged: show(first)
                     interactive: false
                     contentX: first * step
+                    cacheBuffer: 4000 // the few other cards are ready for the keyboard
                     Behavior on contentX { NumberAnimation { duration: Motion.slow; easing { type: Easing.BezierSpline; bezierCurve: Motion.standard } } }
                     width: parent.width
                     height: 104
@@ -170,7 +171,9 @@ Flickable {
                     model: section.modelData.apps
                     delegate: AppCard {
                         required property var modelData
+                        required property int index
                         width: list.step - list.spacing
+                        onVisualFocusChanged: if (visualFocus) list.show(Math.max(index - root.columns + 1, Math.min(index, list.first)))
                         app: modelData
                         onOpened: key => root.opened(key)
                     }

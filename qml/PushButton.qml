@@ -30,8 +30,9 @@ Button {
         color: root.kind === "primary" ? (root.hovered ? theme.colors.accentHover : theme.colors.accent)
              : root.kind === "danger" ? theme.colors.dangerSoft
              : (root.hovered ? theme.colors.surfaceHover : theme.colors.surfaceAlt)
-        border.width: root.visualFocus ? 2 : 0
-        border.color: theme.colors.text
+        // The thin line keeps it a button on a card of nearly the same color.
+        border.width: root.visualFocus ? 2 : root.kind === "primary" ? 0 : 1
+        border.color: Qt.alpha(theme.colors.text, root.visualFocus ? 1 : 0.15)
         Behavior on color { ColorAnimation { duration: Motion.quick } }
         Ripple { control: root; radius: parent.radius; tone: root.ink }
     }

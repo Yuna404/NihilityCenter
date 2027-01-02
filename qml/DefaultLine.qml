@@ -26,9 +26,7 @@ Item {
         Accessible.name: (line.named ? line.title : line.type.endings.join(", ")) + ", " + text
         source: () => defaults.choicesFor(line.type.type).map(app => Object.assign(app, { group: Tr.t(app.fits ? "dfFits" : "dfRest") }))
         onPicked: app => defaults.choose(line.type.type, app.id)
-        ToolTip.visible: hovered && !line.type.chosen && !!line.type.app.id
-        ToolTip.text: Tr.t("dfAuto")
-        ToolTip.delay: 600
+        Hint { shown: picker.hovered && !line.type.chosen && !!line.type.app.id; text: Tr.t("dfAuto") }
         contentItem: Item {
             MenuIcon { id: icon; visible: !!line.type.app.id; anchors.verticalCenter: parent.verticalCenter; width: visible ? 24 : 6; height: 24; source: line.type.app.icon ?? ""; name: picker.text }
             Text { anchors { left: icon.right; leftMargin: 9; right: arrow.left; rightMargin: 6; verticalCenter: parent.verticalCenter } text: picker.text; color: line.type.chosen ? theme.colors.text : theme.colors.textMuted; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideRight; textFormat: Text.PlainText }

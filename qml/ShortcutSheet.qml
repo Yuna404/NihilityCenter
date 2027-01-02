@@ -14,7 +14,7 @@ Sheet {
     property string kind: "app" // "app", "action" or "other"
     property var action: undefined
     readonly property string keys: held.concat(key ? [key] : []).join("+")
-    readonly property string other: { compositor.shortcuts; return keys ? compositor.taken(keys) : ""; }
+    readonly property string other: { compositor.shortcuts; return key ? compositor.taken(keys) : ""; }
     readonly property bool clash: other !== "" && (old === "" || other !== old)
     readonly property string wanted: kind === "app" ? command.text.trim() : kind === "action" ? action?.action ?? "" : raw.text.trim()
 
@@ -70,8 +70,16 @@ Sheet {
                 width: 200
                 height: 38
                 text: sheet.key ? Tr.keys(sheet.key)[0] : Tr.t("keyPress")
-                onClicked: forceActiveFocus()
-                Keys.onPressed: event => { if (event.key !== Qt.Key_Escape || sheet.key === "") sheet.press(event); }
+                property bool waiting: false // asked with a click, Enter or Space: even Tab is then a key to keep
+                onClicked: { forceActiveFocus(); waiting = true; }
+                onActiveFocusChanged: if (!activeFocus) waiting = false
+                Keys.onPressed: event => {
+                    event.accepted = false;
+                    if (event.key === Qt.Key_Escape ? sheet.key === "" : waiting || ![Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
+                        sheet.press(event);
+                        waiting = waiting && [Qt.Key_Control, Qt.Key_Shift, Qt.Key_Alt, Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R].includes(event.key);
+                    }
+                }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: Rectangle { radius: 12; color: theme.colors.surfaceAlt; border.width: catcher.activeFocus ? 2 : 0; border.color: theme.colors.accent }
                 contentItem: Text { text: catcher.activeFocus && !sheet.key ? "..." : catcher.text; color: sheet.key ? theme.colors.text : theme.colors.textMuted; font.pixelSize: 14; font.weight: Font.Medium; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }

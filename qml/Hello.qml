@@ -44,6 +44,7 @@ ApplicationWindow {
         { id: "terminal", symbol: "terminal", kind: "terminal", free: ["Mod+Return", "Mod+T"] },
         { id: "files", symbol: "folder", kind: "files", free: ["Mod+E"] },
         { id: "browser", symbol: "browser", kind: "browser", free: ["Mod+B", "Mod+W"] },
+        { id: "tools", symbol: "grid", kind: "tools", free: ["Mod+T", "Mod+G"] },
         { id: "close", symbol: "close", kind: "", free: ["Mod+Q"] },
         { id: "maximize", symbol: "desktop", kind: "", free: ["Mod+F"] },
         { id: "shot", symbol: "image", kind: "", free: ["Print"] },
@@ -52,18 +53,22 @@ ApplicationWindow {
 
     // ---- Tour ---- //
     // Only the keys that exist.
-    readonly property var tour: !compositor.ready ? [] : [["launcher", ["launcher"]], ["terminal", ["terminal"]], ["focus", ["focus-left", "focus-right"]], ["close", ["close"]], ["spaces", ["space2", "space1"]], ["sheet", ["sheet"]]]
+    // The arrows do not go from a floating window to one that is not: Alt+Tab does.
+    readonly property var focusKeys: found["switcher"] ? ["switcher"] : ["focus-left", "focus-right"]
+    readonly property var tour: !compositor.ready ? [] : [["launcher", ["launcher"]], ["terminal", ["terminal"]], ["focus", focusKeys], ["close", ["close"]], ["spaces", ["space2", "space1"]], ["sheet", ["sheet"]]]
         .filter(step => step[1].every(id => found[id])).map(step => step[0])
-    readonly property var toPress: ({ "focus": ["focus-left", "focus-right"], "spaces": ["space2", "space1"] })[page] ?? [page]
+    readonly property var toPress: ({ "focus": focusKeys, "spaces": ["space2", "space1"] })[page] ?? [page]
     property var tried: []
     readonly property bool success: tried.includes(page)
     property int open: -1 // how many windows there were when the step began
     property bool left: false
+    // These steps need a second window, and the terminal was not opened.
+    readonly property bool alone: (page === "focus" || page === "close") && !success && compositor.windowCount === 1 && keysOf("terminal") !== ""
     property bool caught: false // the person closed this window, in the step that teaches it
 
     function succeed() { if (trying && !success) tried = tried.concat([page]); }
     function go(name) {
-        open = compositor.windows.length || -1;
+        open = compositor.windowCount || -1;
         left = false;
         page = name;
     }
@@ -80,14 +85,14 @@ ApplicationWindow {
         function onWindowsChanged() { window.count(); }
     }
     function count() {
-        const now = compositor.windows.length;
+        const now = compositor.windowCount;
         if (open >= 0 && (page === "terminal" ? now > open : page === "close" && now < open))
             succeed();
         open = now;
     }
 
-    width: 1040
-    height: 740
+    width: Math.min(1040, Screen.desktopAvailableWidth || 1040)
+    height: Math.min(740, (Screen.desktopAvailableHeight || 740) - 30) // with its buttons, on a small laptop too
     minimumWidth: 640
     minimumHeight: 520
     visible: true
@@ -105,8 +110,8 @@ ApplicationWindow {
     Connections { target: app; function onPageAsked(page) { if (window.pages.includes(page)) window.go(page); } }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: app.quit() }
 
-    component Title: Text { width: parent.width; color: theme.colors.text; font.pixelSize: 29; font.weight: Font.Bold; wrapMode: Text.WordWrap }
-    component Words: Text { width: parent.width; color: theme.quiet; font.pixelSize: 15; lineHeight: 1.25; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
+    component Title: Text { Accessible.role: Accessible.StaticText; Accessible.name: text; width: parent.width; color: theme.colors.text; font.pixelSize: 29; font.weight: Font.Bold; wrapMode: Text.WordWrap }
+    component Words: Text { Accessible.role: Accessible.StaticText; Accessible.name: text; width: parent.width; color: theme.quiet; font.pixelSize: 15; lineHeight: 1.25; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
 
     Rectangle {
         id: scene
@@ -191,7 +196,7 @@ ApplicationWindow {
         Column {
             spacing: 16
             Title { text: Tr.t("helloKeys") }
-            Words { text: Tr.t("helloKeysText") }
+            Words { text: Tr.t(window.usual.some(one => !window.found[one.id]) ? "helloKeysSome" : "helloKeysText") }
             Rectangle {
                 visible: compositor.problem !== ""
                 width: parent.width
@@ -230,7 +235,7 @@ ApplicationWindow {
                 }
             }
             Text { visible: !compositor.ready; text: Tr.t("cmpLoading"); color: theme.quiet; font.pixelSize: 14 }
-            PushButton { visible: compositor.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: compositor.undo() }
+            UndoButton { of: compositor }
         }
     }
 
@@ -239,7 +244,7 @@ ApplicationWindow {
         id: step
         Column {
             spacing: 22
-            HelloScene { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(500, parent.width); act: window.page }
+            HelloScene { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(500, parent.width, scroll.height * 0.85); act: window.page }
             Title { text: Tr.t("tour-" + window.page); horizontalAlignment: Text.AlignHCenter }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -255,7 +260,7 @@ ApplicationWindow {
                     }
                 }
             }
-            Words { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(600, parent.width); text: Tr.t("tourText-" + window.page); horizontalAlignment: Text.AlignHCenter }
+            Words { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(600, parent.width); text: window.alone ? Tr.t("tourAlone").arg(Tr.keys(window.keysOf("terminal")).join(" + ")) : Tr.t("tourText-" + window.page); horizontalAlignment: Text.AlignHCenter }
             // It keeps its place, so that nothing jumps.
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -276,7 +281,9 @@ ApplicationWindow {
             Title { text: Tr.t("helloEnd") }
             Words { text: Tr.t("helloEndText"); bottomPadding: 6 }
             Repeater {
+                // The small tools of NihilityOS, when they are there.
                 model: app.others.filter(other => other.id !== "nihility-customisation" || compositor.available)
+                    .concat(compositor.apps.filter(one => one.kind === "tools").map(one => ({ id: one.command, name: one.name, logo: "image://app/nihility-tools" })))
                 AbstractButton {
                     id: card
                     required property var modelData

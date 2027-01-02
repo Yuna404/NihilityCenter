@@ -38,16 +38,19 @@ AbstractButton {
         y: above ? -height - 6 : root.height + 6
         width: root.width
         transformOrigin: above ? Popup.Bottom : Popup.Top
-        onAboutToShow: list.positionViewAtIndex(Math.max(0, root.values.indexOf(root.current)), ListView.Center)
-        onOpened: list.forceActiveFocus()
+        // The arrows moved it the last time.
+        onAboutToShow: {
+            list.currentIndex = root.values.indexOf(root.current);
+            list.positionViewAtIndex(Math.max(0, list.currentIndex), ListView.Center);
+        }
 
         contentItem: ListView {
             id: list
+            focus: true // from the first image: a key can come before the end of the animation
             implicitHeight: Math.min(contentHeight, 252)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: root.values
-            currentIndex: root.values.indexOf(root.current)
             ScrollBar.vertical: ScrollBar { }
             Keys.onReturnPressed: if (currentItem) currentItem.clicked()
             Keys.onSpacePressed: if (currentItem) currentItem.clicked()

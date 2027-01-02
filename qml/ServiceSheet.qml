@@ -50,13 +50,13 @@ Sheet {
         Flickable {
             width: parent.width
             height: Math.min(contentHeight, Math.max(120, (sheet.parent?.height ?? 0) - 340))
-            contentHeight: more.implicitHeight
+            contentHeight: Math.ceil(more.implicitHeight) + 1 // or the lower border is cut
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { }
             Column {
                 id: more
-                width: parent.width - 12
+                width: parent.width - (parent.parent.contentHeight > parent.parent.height ? 12 : 0)
                 spacing: 14
                 Rectangle {
                     width: parent.width

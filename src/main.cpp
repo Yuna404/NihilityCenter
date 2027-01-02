@@ -1,5 +1,6 @@
 #include "app.h"
 #include "iconthemes.h"
+#include "keeper.h"
 #include "news.h"
 
 #include <QApplication>
@@ -8,6 +9,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
+#include <QKeyEvent>
 #include <QJsonDocument>
 #include <QQuickStyle>
 #include <QTextStream>
@@ -33,11 +35,35 @@ static Setup readSetup(const QCommandLineParser &parser)
         data[u"options"_s].toVariant().toStringList(), file.fileName() };
 }
 
+// Enter presses the button reached with the keyboard, like Space. Qt only does it on some desktops.
+class EnterPresses : public QObject
+{
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease)
+            return false;
+        auto *key = static_cast<QKeyEvent *>(event);
+        // "waiting" is the box of a shortcut: it takes any key.
+        if ((key->key() != Qt::Key_Return && key->key() != Qt::Key_Enter) || (key->modifiers() & ~Qt::KeypadModifier)
+            || !object->inherits("QQuickAbstractButton") || !object->property("visualFocus").toBool() || object->property("waiting").toBool())
+            return false;
+        QKeyEvent space(event->type(), Qt::Key_Space, Qt::NoModifier, u" "_s, key->isAutoRepeat());
+        QCoreApplication::sendEvent(object, &space);
+        return true;
+    }
+};
+
 int main(int argc, char *argv[])
 {
     // Without a window, so without the weight of one.
     if (argc > 1 && qstrcmp(argv[1], "--news") == 0)
         return News::run(argc, argv);
+    if (argc > 1 && qstrcmp(argv[1], "--keep-files") == 0) {
+        QCoreApplication app(argc, argv);
+        return Keeper::run();
+    }
     if (argc > 1 && qstrcmp(argv[1], "--paint-folders") == 0) {
         QCoreApplication app(argc, argv);
         return IconThemes::follow().isEmpty() ? 0 : 1;
@@ -72,6 +98,7 @@ int main(int argc, char *argv[])
         { u"hidden"_s, u"Start in the tray, without a window."_s },
         { u"news"_s, u"Say on the desktop that NihilityOS has an update, and quit. Only as the first option."_s },
         { u"paint-folders"_s, u"Give the folders the colors of the wallpaper again, and quit. Noctalia calls it. Only as the first option."_s },
+        { u"keep-files"_s, u"Keep a copy of the files that changed, when the person asked for it, and quit. Only as the first option."_s },
         { u"search"_s, u"Print the results of a search and quit."_s, u"text"_s },
         { u"setup"_s, u"Print the lines that the first start would add to a configuration, and quit."_s, u"folder"_s },
         { u"matches"_s, u"Print the applications found in both nixpkgs and Flathub, and quit."_s },
@@ -144,6 +171,7 @@ int main(int argc, char *argv[])
     app.setApplicationDisplayName(self.name);
     app.setDesktopFileName(self.id);
     app.setWindowIcon(QIcon(Application::logo(self.id)));
+    app.installEventFilter(new EnterPresses(&app));
     Application application(setup, self);
     if (!application.start(parser.isSet(u"hidden"_s), parser.value(u"open"_s)))
         return 0;

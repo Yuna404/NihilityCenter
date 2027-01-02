@@ -7,14 +7,15 @@ TunePage {
     title: Tr.t("matugen")
     text: Tr.t("matugenText")
     compositing: false
+    problem: templates.problem ? Tr.t("tplProblem-" + templates.problem) : ""
     ready: true
     Component.onCompleted: templates.load()
     // It can have changed in the settings of the shell meanwhile.
     Connections { target: Qt.application; enabled: templates.native; function onStateChanged() { if (Qt.application.state === Qt.ApplicationActive && templates.state === "ready") templates.load(); } }
 
     property string show: "here"
-    readonly property string wanted: search.text.trim().toLowerCase()
-    readonly property var found: templates.apps.filter(app => (app.name + " " + app.key).toLowerCase().includes(wanted))
+    readonly property string wanted: search.text.trim()
+    readonly property var found: templates.apps.filter(app => Tr.has(app.name + " " + app.key, wanted))
     readonly property var ones: found.filter(app => app.on)
     // Without a search, only the ones of this computer: the whole list is long.
     readonly property var groups: {
@@ -71,7 +72,6 @@ TunePage {
         }
     }
 
-    Note { visible: templates.problem !== ""; text: templates.problem ? Tr.t("tplProblem-" + templates.problem) : "" }
     Note { visible: templates.waits; good: true; text: Tr.t("tplWaits") }
     Note { visible: templates.state === "offline"; text: Tr.t("tplOffline"); PushButton { kind: "soft"; text: Tr.t("tplAgain"); onClicked: templates.load() } }
 
@@ -79,7 +79,7 @@ TunePage {
         visible: templates.apps.length > 0
         width: parent.width
         spacing: 12
-        Field { id: search; width: parent.width - where.width - 12; placeholderText: Tr.t("tplSearch"); Accessible.name: Tr.t("tplSearch") }
+        Field { id: search; finder: true; width: parent.width - where.width - 12; placeholderText: Tr.t("tplSearch"); Accessible.name: Tr.t("tplSearch") }
         Segments { id: where; name: Tr.t("matugen"); values: ["here", "all"]; current: root.wanted !== "" ? "all" : root.show; label: value => Tr.t("tplShow-" + value); onPicked: value => { if (value === "here") search.clear(); root.show = value; } }
     }
     Text { visible: templates.state === "loading" && templates.apps.length === 0; width: parent.width; text: Tr.t("tplLoading") + " " + Tr.t("tplLoadingText"); color: theme.quiet; font.pixelSize: 14; wrapMode: Text.WordWrap }

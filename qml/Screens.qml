@@ -12,7 +12,7 @@ Item {
     readonly property bool free: screens.state === "idle"
     readonly property bool asking: screens.dirty || !free
 
-    Component.onCompleted: screens.refresh()
+    Component.onCompleted: { screens.refresh(); compositor.refresh(); }
     // A monitor can be plugged while the page is open.
     Timer { interval: 3000; repeat: true; running: root.visible && root.free; onTriggered: screens.refresh() }
 
@@ -32,7 +32,8 @@ Item {
 
         Column {
             id: content
-            width: page.width - 12
+            width: Math.min(page.width - 12, 1200)
+            x: (page.width - 12 - width) / 2
             spacing: 18
 
             Column {
@@ -43,6 +44,7 @@ Item {
             }
 
             Rectangle {
+                onVisibleChanged: if (visible) page.contentY = 0
                 visible: screens.problem !== ""
                 width: parent.width
                 height: trouble.implicitHeight + 24
@@ -191,6 +193,16 @@ Item {
                         Setting { visible: card.item.hdrs.length > 0; name: "HDR"; note: Tr.t("scrHdrText"); Choice { Accessible.name: parent.parent.name; values: card.item.hdrs; current: card.item.hdr; label: value => Tr.t("scrHdr-" + value); onPicked: value => card.change("hdr", value) } }
                     }
                 }
+            }
+
+            // Used as soon as they are changed, without a try.
+            TuneCard {
+                id: old
+                readonly property var items: (compositor.pages.screens ?? []).filter(item => item.id !== "gameScreen" || root.lit > 1).concat(store.steamSize ? [{ id: "steamSize", group: "oldApps" }] : [])
+                visible: root.items.length > 0 && items.length > 0
+                title: Tr.t("cmpGroup-oldApps")
+                Repeater { model: old.items; TuneLine { } }
+                Text { visible: compositor.problem !== ""; width: parent.width; text: compositor.problem ? Tr.t("cmpProblem-" + compositor.problem).arg(compositor.name) : ""; color: theme.colors.warning; font.pixelSize: 13; wrapMode: Text.WordWrap }
             }
         }
     }

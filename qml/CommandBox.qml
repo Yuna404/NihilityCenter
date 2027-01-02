@@ -25,7 +25,7 @@ Column {
         color: theme.colors.window
         border.width: 1
         border.color: theme.colors.border
-        TextEdit { id: words; anchors { left: parent.left; right: button.left; leftMargin: 16; rightMargin: 12; verticalCenter: parent.verticalCenter } text: cell.text; readOnly: true; selectByMouse: true; color: theme.colors.text; selectionColor: theme.colors.accent; selectedTextColor: theme.colors.onAccent; font.family: "monospace"; font.pixelSize: 13; wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere; textFormat: TextEdit.PlainText }
+        TextEdit { id: words; ContextMenu.onRequested: place => EditMenu.show(words, place); anchors { left: parent.left; right: button.left; leftMargin: 16; rightMargin: 12; verticalCenter: parent.verticalCenter } text: cell.text; readOnly: true; selectByMouse: true; color: theme.colors.text; selectionColor: theme.colors.accent; selectedTextColor: theme.colors.onAccent; font.family: "monospace"; font.pixelSize: 13; wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere; textFormat: TextEdit.PlainText }
         PushButton { id: button; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } implicitHeight: 32; leftPadding: 14; rightPadding: 14; font.pixelSize: 13; kind: cell.all ? "primary" : "soft"; text: Tr.t(root.copied && cell.all ? "gmCopied" : "gmCopy"); Accessible.name: text + " " + cell.text; onClicked: root.copy(cell.text) }
     }
 

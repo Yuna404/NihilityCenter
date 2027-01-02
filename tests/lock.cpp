@@ -255,6 +255,42 @@ private slots:
         QCOMPARE(next.shell(), u"noctalia"_s);
     }
 
+    // The size of Steam: a system that cannot be built puts it back, and nothing else of the file moves.
+    void steamSize()
+    {
+        QFile::remove(path(u"wait"_s));
+        Store store(setup());
+        store.recover();
+        const QByteArray path0 = qgetenv("PATH");
+        write(u"steam"_s, "#!/bin/sh\n", true);
+        qputenv("PATH", m_folder.path().toLocal8Bit() + ':' + path0);
+        const auto text = [this] { QFile file(path(u"flake/vars.nix"_s)); return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray(); };
+        write(u"flake/vars.nix"_s, "{\n  shell = \"dms\";\n}\n");
+        QCOMPARE(store.steamSize(), QString());
+        write(u"flake/vars.nix"_s, "{\n  # steamScale = \"3\";\n  steamScale = \"1\"; # mine\n  shell = \"dms\";\n}\n");
+        QCOMPARE(store.steamSize(), u"auto"_s);
+        store.changeSteamSize(u"2\"; x = \""_s);
+        QCOMPARE(store.state(), u"idle"_s);
+
+        write(u"broken"_s, {});
+        store.changeSteamSize(u"1.5"_s);
+        QTRY_COMPARE(store.state(), u"failed"_s);
+        QVERIFY(text().contains("steamScale = \"1\"; # mine"));
+        QFile::remove(path(u"broken"_s));
+        store.acknowledge();
+
+        store.changeSteamSize(u"1.5"_s);
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QCOMPARE(text(), "{\n  # steamScale = \"3\";\n  steamScale = \"1.5\"; # mine\n  shell = \"dms\";\n}\n");
+        QCOMPARE(store.steamSize(), u"1.5"_s);
+        store.acknowledge();
+        store.changeSteamSize(u"auto"_s);
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QVERIFY(text().contains("steamScale = \"\"; # mine"));
+        store.acknowledge();
+        qputenv("PATH", path0);
+    }
+
     // A backup copies the configuration: nobody changes it meanwhile, not even its own application.
     void copy()
     {
@@ -269,6 +305,36 @@ private slots:
         store.acknowledge();
         store.apply();
         QTRY_COMPARE(store.state(), u"done"_s);
+    }
+
+    // The system of a backup runs, but its files cannot be copied: no other change before they are.
+    void unfinishedRestore()
+    {
+        QFile::remove(path(u"wait"_s));
+        write(u"backup"_s, "#!/bin/sh\n[ -e \"$TEST_FOLDER/room\" ]\n", true);
+        qputenv("NIHILITY_CENTER_BACKUP", path(u"backup"_s).toLocal8Bit());
+        QVERIFY(QDir(m_folder.path()).mkpath(u"restore"_s));
+        write(u"restore/flake.nix"_s, "{}");
+        write(u"system"_s, {});
+        QFile::remove(path(u"profile"_s));
+        QVERIFY(QFile::link(path(u"system"_s), path(u"profile"_s)));
+        const QString system = QFileInfo(path(u"profile"_s)).canonicalFilePath();
+        write(u"state/nihility-center/unfinished.json"_s, QJsonDocument(QJsonObject { { u"source"_s, path(u"restore"_s) }, { u"system"_s, system } }).toJson());
+
+        Store store(setup());
+        store.recover();
+        store.toggle(u"nix:gimp"_s);
+        store.apply();
+        QCOMPARE(store.problem(), u"half"_s);
+        QVERIFY(store.restoring());
+        QCOMPARE(list(), QStringList({ u"vlc"_s }));
+        store.acknowledge();
+
+        write(u"room"_s, {});
+        store.apply();
+        QTRY_COMPARE(store.state(), u"done"_s);
+        QVERIFY(!store.restoring());
+        qunsetenv("NIHILITY_CENTER_BACKUP");
     }
 };
 

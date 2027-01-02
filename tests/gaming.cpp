@@ -1,4 +1,5 @@
 #include "../src/gaming.h"
+#include "../src/markdown.h"
 #include "../src/protons.h"
 #include "../src/shaders.h"
 
@@ -13,6 +14,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QSignalSpy>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -62,6 +64,16 @@ class TestGaming : public QObject {
     QString m_tools;
 
 private slots:
+    void notes()
+    {
+        QCOMPARE(plainMarkdown(u"## New\r\n![a](https://x/y.png)- **one** [two](https://x)\n<!-- no\nno --><img\n src='https://x/y.png'>1 < 2"_s), u"#### New\n- **one** two\n1 < 2"_s);
+        QCOMPARE(plainMarkdown(u"```\n# kept\n```"_s), u"```\n# kept\n```"_s);
+        // What would show a picture of another server.
+        for (const auto text : { "<<b>img src=x>", "!![a](b)[c](https://x)", "![a][b]\n\n[b]: https://x", "!<b></b>[a](https://x)", "<i<b>mg src=x>" }) {
+            const QString plain = plainMarkdown(QString::fromUtf8(text));
+            QVERIFY2(!plain.contains("!["_L1) && !plain.contains(QRegularExpression(u"<[a-z]"_s)), qPrintable(plain));
+        }
+    }
     void initTestCase()
     {
         qputenv("HOME", m_home.path().toUtf8());
@@ -352,7 +364,10 @@ private slots:
         write(steam + u"/config/config.vdf"_s, "\"CompatToolMapping\"\n{\n\"0\"\n{\n\"name\"\t\t\"proton-wineland-latest-v3\"\n}\n\"100\"\n{\n\"name\"\t\t\"proton_experimental\"\n}\n}\n");
         write(steam + u"/appcache/librarycache/200/0123abcd/library_header.jpg"_s, "x");
         Gaming gaming;
+        QSignalSpy found(&gaming, &Gaming::changed);
         gaming.findGames();
+        QVERIFY(!gaming.searched());
+        QTRY_VERIFY(gaming.searched());
         const auto game = [&](const QString &id) {
             for (const QVariant &one : gaming.games())
                 if (one.toMap()[u"id"_s] == id)
@@ -361,9 +376,26 @@ private slots:
         };
         QVERIFY(game(u"300"_s).isEmpty());
         QCOMPARE(gaming.games().last().toMap()[u"name"_s].toString(), u"Zed"_s);
+        install(u"100"_s, "Zed\"\n\"LastPlayed\"\t\t\"1767000000");
+        found.clear();
+        gaming.findGames();
+        QTRY_COMPARE(found.count(), 1);
+        QCOMPARE(gaming.games().first().toMap()[u"name"_s].toString(), u"Zed"_s);
         QVERIFY(!game(u"100"_s)[u"wineland"_s].toBool() && game(u"200"_s)[u"wineland"_s].toBool());
         QVERIFY(game(u"200"_s)[u"banner"_s].toString().endsWith(u"/200/0123abcd/library_header.jpg"_s));
         QCOMPARE(game(u"100"_s)[u"banner"_s].toString(), QString());
+
+        // Started by Steam. Only a game of the list.
+        const QString steamLine = m_home.filePath(u"steam-line"_s);
+        write(m_home.filePath(u"bin/steam"_s), "#!/bin/sh\necho \"$1\" > \"" + steamLine.toUtf8() + "\"\n");
+        QFile::setPermissions(m_home.filePath(u"bin/steam"_s), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", m_home.filePath(u"bin"_s).toUtf8() + ':' + path);
+        QVERIFY(!gaming.play(u"300"_s));
+        QVERIFY(gaming.play(u"200"_s));
+        QTRY_COMPARE(QFileInfo(steamLine).size(), qint64(sizeof "steam://rungameid/200"));
+        qputenv("PATH", path);
+
         gaming.setGame(u"200"_s, { { u"PROTON_FRAME_RATE"_s, u"90"_s } });
         gaming.setGame(u"2]"_s, { { u"BAD"_s, u"1"_s } });
         QCOMPARE(game(u"200"_s)[u"variables"_s].toMap(), (QVariantMap { { u"PROTON_FRAME_RATE"_s, u"90"_s } }));

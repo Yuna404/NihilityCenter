@@ -20,7 +20,7 @@ They were made for NihilityOS, and work on any NixOS configuration that uses fla
 - **Desktops**: add another one, remove the old one, choose the login screen.
 - **Niri and Umbriel**: look, blur, window rules, shortcuts, startup and screens, without opening a file.
 - **Proton**: download Proton Wineland, CachyOS, GE and others for Steam, Heroic and Lutris.
-- **Games**: a limit of FPS and a main screen for all of them.
+- **Games**: a preset and a limit of FPS for each one or for all, a main screen, and your year on Steam in one picture.
 - **Backups**: a copy of the configuration before a change, and the way back.
 - **Storage**: what fills the disk, old generations, clean-up.
 - **Default apps**: what opens each kind of file, down to each extension.

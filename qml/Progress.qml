@@ -19,8 +19,16 @@ Rectangle {
     property bool restoring: false
     property string task: ""
     property var cause: ({}) // why it failed, see report.cause()
+    // The only application that was added: it can be opened at once.
+    property var added: ({})
+    property bool leaving: false // applications only leave
+    property bool desktops: false // a desktop or a login screen: only seen at the next start
+    readonly property bool openable: { store.revision; return step === "done" && !!added.key && store.canOpen(added.key, added.packageName ?? ""); }
+    // The applications can be tried again at once, when the next try can go better.
+    readonly property bool again: step === "failed" && !kind && ["build", "download", "password"].includes(problem) && store.pendingCount > 0
+    property string units: "" // the services that did not start: the new system is there all the same
     // There is nothing to look into when the password was not given.
-    readonly property bool reported: step === "failed" ? !["password", "not-admin", "elsewhere"].includes(problem) : ["done", "reboot"].includes(step) && store.skipped.length > 0
+    readonly property bool reported: step === "failed" ? !["password", "not-admin", "elsewhere"].includes(problem) : ["done", "reboot"].includes(step) && (store.skipped.length > 0 || units !== "")
     readonly property string kind: settingUp ? "setup-" : restoring ? "restore-" : task ? task + "-" : ""
     function follow() {
         if (open) {
@@ -30,6 +38,13 @@ Rectangle {
             restoring = store.restoring;
             task = store.task;
             cause = report.cause();
+            units = ["done", "reboot"].includes(step) ? Tr.unitsIn(store.log) : "";
+            if (step === "building") {
+                leaving = !kind && store.pending.length > 0 && store.pending.every(change => !change.adding && !change.changed);
+                desktops = !kind && store.pending.some(change => services.items.some(item => item.key === change.key && (item.sessions || item.group === "login")));
+                const coming = store.pending.filter(change => change.adding);
+                added = coming.length === 1 && !kind && /^(nix|flathub|flake):/.test(coming[0].key) ? { key: coming[0].key, packageName: catalog.app(coming[0].key).packageName } : {};
+            }
         }
     }
     Component.onCompleted: follow()
@@ -85,7 +100,7 @@ Rectangle {
                 id: reason
                 width: parent.width
                 visible: text !== ""
-                text: root.step === "failed" ? Tr.pick(root.kind, "problem-" + root.problem) : root.step === "cancelling" ? "" : Tr.pick(root.kind, root.step + (store.freed ? "Freed" : "Text")).arg(Tr.french ? store.freed.replace("iB", "io").replace(".", ",") : store.freed)
+                text: !root.step ? "" : root.step === "done" && root.desktops ? Tr.t("doneDesktop") : root.step === "done" && root.leaving ? Tr.t("doneRemoved") : root.step === "failed" ? Tr.pick(root.kind, "problem-" + root.problem) : root.step === "cancelling" ? "" : Tr.pick(root.kind, root.step + (store.freed ? "Freed" : "Text")).arg(Tr.french ? store.freed.replace("iB", "io").replace(".", ",") : store.freed)
                 color: theme.colors.textMuted
                 font.pixelSize: 14
                 wrapMode: Text.WordWrap
@@ -100,8 +115,8 @@ Rectangle {
                     id: why
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
                     spacing: 5
-                    Text { width: parent.width; text: Tr.trouble(root.cause).title; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-                    Text { width: parent.width; text: Tr.trouble(root.cause).text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    Text { width: parent.width; text: Tr.trouble(root.cause, root.restoring).title; color: theme.colors.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    Text { width: parent.width; text: Tr.trouble(root.cause, root.restoring).text; color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                 }
             }
             Text {
@@ -111,6 +126,15 @@ Rectangle {
                 color: theme.colors.warning
                 font.pixelSize: 14
                 wrapMode: Text.WordWrap
+            }
+            Text {
+                width: parent.width
+                visible: root.units !== ""
+                text: Tr.t("unitsFailed").arg(root.units)
+                color: theme.colors.warning
+                font.pixelSize: 14
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
             }
             DataReport { width: parent.width; visible: text !== "" && (root.step === "done" || root.step === "reboot") }
             Rectangle {
@@ -145,6 +169,8 @@ Rectangle {
                 Behavior on opacity { NumberAnimation { duration: Motion.slow } }
                 TextField {
                     id: password
+                    ContextMenu.menu: null
+                    ContextMenu.onRequested: place => EditMenu.show(password, place)
                     width: parent.width
                     height: 44
                     leftPadding: 18
@@ -153,6 +179,7 @@ Rectangle {
                     echoMode: TextInput.Password
                     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                     placeholderText: Tr.t("passwordField")
+                    Accessible.name: placeholderText
                     placeholderTextColor: theme.colors.textMuted
                     color: theme.colors.text
                     selectionColor: theme.colors.accent
@@ -190,7 +217,7 @@ Rectangle {
                     contentHeight: logText.implicitHeight
                     onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
                     ScrollBar.vertical: ScrollBar { }
-                    TextEdit { id: logText; width: logView.width; text: root.showLog ? store.log : ""; readOnly: true; selectByMouse: true; color: theme.colors.textMuted; font.family: "monospace"; font.pixelSize: 11; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.PlainText }
+                    TextEdit { id: logText; ContextMenu.onRequested: place => EditMenu.show(logText, place); width: logView.width; text: root.showLog ? store.log : ""; readOnly: true; selectByMouse: true; color: theme.colors.textMuted; font.family: "monospace"; font.pixelSize: 11; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.PlainText }
                 }
             }
             Item {
@@ -199,7 +226,7 @@ Rectangle {
                 Row {
                     spacing: 10
                     PushButton { kind: "soft"; text: Tr.t("details"); visible: store.log !== ""; onClicked: root.showLog = !root.showLog }
-                    CopyReport { id: copier; tip: false; visible: root.reported; shown: [headline.text, reason.text, root.cause.key ? Tr.trouble(root.cause).title : ""].filter(part => part).join("\n") }
+                    CopyReport { id: copier; tip: false; visible: root.reported; shown: [headline.text, reason.text, root.cause.key ? Tr.trouble(root.cause, root.restoring).title : ""].filter(part => part).join("\n") }
                 }
                 Row {
                     anchors.right: parent.right
@@ -209,9 +236,22 @@ Rectangle {
                     PushButton { text: Tr.pick(root.kind, "continue"); enabled: password.text !== "" && !store.checking; onClicked: root.send() }
                 }
                 PushButton {
+                    anchors { right: end.left; rightMargin: 10 }
+                    visible: root.again
+                    text: Tr.t("tplAgain")
+                    onClicked: { root.showLog = false; store.acknowledge(); store.apply(); }
+                }
+                PushButton {
+                    anchors { right: end.left; rightMargin: 10 }
+                    visible: root.openable
+                    text: Tr.t("openApp")
+                    onClicked: { store.open(root.added.key, root.added.packageName ?? ""); end.clicked(); }
+                }
+                PushButton {
+                    id: end
                     anchors.right: parent.right
                     visible: !root.asking && (root.stoppable || !root.working)
-                    kind: root.stoppable ? "soft" : "primary"
+                    kind: root.stoppable || root.openable || root.again ? "soft" : "primary"
                     enabled: root.stoppable || !leftovers.erasing
                     text: Tr.t(root.stoppable ? "cancel" : root.settingUp && root.step === "done" ? "openStore" : "close")
                     onClicked: {

@@ -19,6 +19,8 @@
 #include <QtConcurrent>
 
 #include <algorithm>
+#include <numeric>
+#include <tuple>
 #include <utility>
 #include <malloc.h>
 #include <zlib.h>
@@ -26,6 +28,25 @@
 using namespace Qt::StringLiterals;
 
 namespace {
+
+// Without capitals nor accents: "Éditeur" is found with "editeur".
+QString simple(const QString &text)
+{
+    const QString lower = text.toLower();
+    if (std::all_of(lower.begin(), lower.end(), [](QChar c) { return c.unicode() < 128; }))
+        return lower;
+    QString plain = lower.normalized(QString::NormalizationForm_D);
+    plain.removeIf([](QChar c) { return c.category() == QChar::Mark_NonSpacing; });
+    return plain;
+}
+
+// "VS Code", "vs-code" and "vscode" are the same name.
+QString tight(const QString &name)
+{
+    QString word = name.toLower();
+    word.removeIf([](QChar c) { return c == u' ' || c == u'-' || c == u'_'; });
+    return word;
+}
 
 const QString flathubUrl = u"https://dl.flathub.org/repo/appstream/x86_64/"_s;
 
@@ -354,9 +375,50 @@ QString matchAttribute(const App &app, const QHash<QString, QStringList> &names,
     return {};
 }
 
+// ---- Editions ---- //
+
+// The same application under several names: firefox-esr, firefox-beta-bin... Gives the usual one and what is special,
+// or nothing when it is not certain: another program would be hidden from the search.
+std::pair<QString, QString> editionOf(const App &app, const QHash<QString, const App *> &nix)
+{
+    static const QRegularExpression ending(
+        u"[-_](?:(?<parts>unwrapped|wrapped)|(?<ready>bin-universal|bin)|(?<test>beta|canary|ptb|development|devedition|nightly|git|unstable)"
+        "|(?<calm>esr|esr-\\d+|still|stable|lts)|(?<fresh>fresh|latest)|(?<look>qt[56]?|gtk[234]?)|(?<more>with-plugins|with-extensions|full)"
+        "|(?<less>minimal)|(?<card>cuda|rocm|hip|vulkan)|(?<phone>mobile))$"_s);
+    static const QStringList kinds { u"parts"_s, u"ready"_s, u"test"_s, u"calm"_s, u"fresh"_s, u"look"_s, u"more"_s, u"less"_s, u"card"_s, u"phone"_s };
+    if (app.attribute.contains(u'.') || app.summary.isEmpty())
+        return {};
+    const auto same = [&app](const App *other) {
+        if (!other || other->summary.isEmpty())
+            return false;
+        const QSet<QString> mine = words(app.summary);
+        const QSet<QString> theirs = words(other->summary);
+        return app.summary == other->summary || QSet<QString>(mine).intersect(theirs).size() * 2 >= std::max<int>(2, std::min(mine.size(), theirs.size()));
+    };
+
+    std::pair<QString, QString> result;
+    QString first;
+    QString name = app.attribute;
+    for (QRegularExpressionMatch match = ending.match(name); match.hasMatch(); match = ending.match(name)) {
+        // firefox-beta-bin: that it is a beta matters more.
+        if (first.isEmpty() || first == "ready"_L1)
+            first = *std::find_if(kinds.begin(), kinds.end(), [&match](const QString &kind) { return match.hasCaptured(kind); });
+        name.truncate(match.capturedStart());
+        if (same(nix.value(name)))
+            result = { name, first };
+    }
+    // Another name of the same package: gimp3 and gimp.
+    const App *usual = nix.value(app.packageName);
+    if (result.first.isEmpty() && usual && usual->attribute != app.attribute && usual->packageName == app.packageName
+        && usual->nixVersion == app.nixVersion && usual->summary == app.summary)
+        result = { usual->attribute, u"same"_s };
+    return result;
+}
+
 Index buildIndex(QList<App> nix, const QList<App> &flathub)
 {
     Index index;
+    nix.detach(); // the pointers below stay right
     const QJsonObject known = readObject(u":/qt/qml/NihilityCenter/data/matches.json"_s);
     const QJsonObject featured = readObject(u":/qt/qml/NihilityCenter/data/featured.json"_s);
 
@@ -368,8 +430,30 @@ Index buildIndex(QList<App> nix, const QList<App> &flathub)
             names[normalized(app.attribute)].append(app.attribute);
     }
 
+    // Before the merge: the descriptions of nixpkgs are compared together.
+    for (App &app : nix)
+        std::tie(app.parent, app.edition) = editionOf(app, attributes);
+    for (App &app : nix) {
+        // backintime and backintime-qt point to each other: the shorter name is the usual one.
+        if (const App *above = attributes.value(app.parent); above && above->parent == app.attribute
+            && std::pair(app.attribute.size(), app.attribute) < std::pair(above->attribute.size(), above->attribute)) {
+            app.parent.clear();
+            app.edition.clear();
+        }
+    }
+    for (App &app : nix) {
+        // gimp3-with-plugins is the same as gimp-with-plugins, which is an edition of gimp.
+        // A few steps only: a circle would never end.
+        for (int i = 0; i < 5; ++i)
+            if (const App *above = attributes.value(app.parent); above && !above->parent.isEmpty() && above->parent != app.attribute)
+                app.parent = above->parent;
+    }
+
+    // https://usebottles.com/blog/an-open-letter
+    static const QSet<QString> flathubFirst { u"com.usebottles.bottles"_s };
     QSet<QString> used;
     for (App app : flathub) {
+        app.flathubFirst = flathubFirst.contains(app.flatpak);
         const QString attribute = matchAttribute(app, names, attributes, known);
         if (!attribute.isEmpty() && !used.contains(attribute)) {
             const App *source = attributes.value(attribute);
@@ -392,7 +476,7 @@ Index buildIndex(QList<App> nix, const QList<App> &flathub)
     for (int i = 0; i < index.apps.size(); ++i) {
         App &app = index.apps[i];
         app.featured = highlights.contains(app.flatpak) || highlights.contains(app.attribute);
-        app.haystack = QStringList { app.name, app.attribute, app.flatpak, app.summary }.join(u'\n').toLower();
+        app.haystack = simple(QStringList { app.name, app.attribute, app.flatpak, app.summary }.join(u'\n')) + u'\n' + tight(app.name);
         app.kind = kindOf(app);
         app.englishSummary.clear();
         app.englishDescription.clear();
@@ -401,7 +485,36 @@ Index buildIndex(QList<App> nix, const QList<App> &flathub)
         if (!app.flatpak.isEmpty())
             index.byFlatpak.insert(app.flatpak, i);
     }
+    for (int i = 0; i < index.apps.size(); ++i) {
+        if (const QString parent = index.apps[i].parent; !parent.isEmpty())
+            index.editions[parent].append(i);
+    }
     return index;
+}
+
+// How many letters to add, remove, change or swap between two words. Stops above "most".
+int distance(const QString &one, const QString &other, int most)
+{
+    if (std::abs(one.size() - other.size()) > most)
+        return most + 1;
+    QList<int> before(other.size() + 1);
+    QList<int> last(other.size() + 1);
+    QList<int> now(other.size() + 1);
+    std::iota(last.begin(), last.end(), 0);
+    for (qsizetype i = 1; i <= one.size(); ++i) {
+        now[0] = int(i);
+        for (qsizetype j = 1; j <= other.size(); ++j) {
+            const bool same = one[i - 1] == other[j - 1];
+            now[j] = std::min({ last[j] + 1, now[j - 1] + 1, last[j - 1] + !same });
+            if (i > 1 && j > 1 && one[i - 1] == other[j - 2] && one[i - 2] == other[j - 1])
+                now[j] = std::min(now[j], before[j - 2] + 1);
+        }
+        if (*std::min_element(now.cbegin(), now.cend()) > most)
+            return most + 1;
+        before = last;
+        last = now;
+    }
+    return last.last();
 }
 
 int score(const App &app, const QString &query, const QStringList &tokens)
@@ -410,17 +523,22 @@ int score(const App &app, const QString &query, const QStringList &tokens)
         if (!app.haystack.contains(token))
             return 0;
 
-    const QString name = app.name.toLower();
+    const QString name = simple(app.name);
     const QString attribute = app.attribute.toLower();
-    int points = 10;
-    if (name == query || attribute == query)
+    const QString together = tight(query);
+    int points = 70; // more than what a long name takes away: 0 means not found
+    if (name == query || attribute == query || tight(name) == together || tight(attribute) == together)
         points += 1000;
+    else if (attribute == query + "-desktop"_L1) // the application itself, before its tools
+        points += 600;
     else if (name.startsWith(query) || attribute.startsWith(query))
         points += 400;
     else if (name.contains(u' ' + query) || attribute.contains(u'-' + query))
         points += 250;
     else if (name.contains(query) || attribute.contains(query))
         points += 150;
+    else if (tokens.size() > 1 && app.haystack.contains(query))
+        points += 60;
     if (!app.flatpak.isEmpty())
         points += 200;
     if (app.featured)
@@ -727,12 +845,15 @@ QVariantMap Catalog::toMap(const App &app)
         { u"flatpak"_s, app.flatpak },
         { u"flatpakVersion"_s, app.flatpakVersion },
         { u"verified"_s, app.verified },
+        { u"flathubFirst"_s, app.flathubFirst },
+        { u"parent"_s, app.parent },
+        { u"edition"_s, app.edition },
     };
 }
 
 QVariantList Catalog::search(const QString &text, int limit) const
 {
-    const QString query = text.toLower().simplified();
+    const QString query = simple(text).simplified();
     if (query.isEmpty())
         return {};
     const QStringList tokens = query.split(u' ');
@@ -741,12 +862,46 @@ QVariantList Catalog::search(const QString &text, int limit) const
     for (int i = 0; i < m_index.apps.size(); ++i)
         if (const int points = score(m_index.apps[i], query, tokens); points > 0 && usable(m_index.apps[i]))
             found.append({ -points, i });
+    // A special edition stays in the page of the usual one, except when the search asks for it: "firefox beta".
+    QSet<QString> shown;
+    for (const auto &[points, i] : std::as_const(found))
+        shown.insert(m_index.apps[i].attribute);
+    found.removeIf([&](const std::pair<int, int> &entry) {
+        const App &app = m_index.apps[entry.second];
+        return !app.parent.isEmpty() && app.attribute.toLower() != query && shown.contains(app.parent);
+    });
     const int size = std::min<int>(limit, found.size());
     std::partial_sort(found.begin(), found.begin() + size, found.end());
 
     QVariantList result;
     for (int i = 0; i < size; ++i)
         result << toMap(m_index.apps[found[i].second]);
+    return result;
+}
+
+QVariantList Catalog::near(const QString &text, int limit) const
+{
+    const QString query = tight(simple(text));
+    if (query.size() < 4)
+        return {};
+    int most = query.size() < 6 ? 1 : 2;
+    QList<std::pair<int, int>> found;
+    for (int i = 0; i < m_index.apps.size(); ++i) {
+        const App &app = m_index.apps[i];
+        if (!app.parent.isEmpty() || !usable(app))
+            continue;
+        const int far = std::min(distance(query, tight(simple(app.name)), most), distance(query, tight(app.attribute.toLower()), most));
+        // Only the nearest ones, and the most known one first.
+        if (far < most)
+            found.clear();
+        if (far <= most)
+            found.append({ -score(app, {}, {}), i });
+        most = std::min(most, far);
+    }
+    std::sort(found.begin(), found.end());
+    QVariantList result;
+    for (const auto &[points, i] : found.first(std::min<qsizetype>(limit, found.size())))
+        result << toMap(m_index.apps[i]);
     return result;
 }
 
@@ -764,6 +919,15 @@ QVariantList Catalog::category(const QString &name, int limit) const
         return a->name.localeAwareCompare(b->name) < 0;
     });
 
+    // Only Flathub sorts its applications. Without it, the chosen ones.
+    if (found.isEmpty() && !m_flathubReady) {
+        static const QHash<QString, QString> titles { { u"WebBrowser"_s, u"browsers"_s }, { u"InstantMessaging"_s, u"chat"_s }, { u"Game"_s, u"games"_s },
+            { u"Audio"_s, u"music"_s }, { u"Video"_s, u"video"_s }, { u"Graphics"_s, u"creation"_s }, { u"Office"_s, u"office"_s }, { u"Utility"_s, u"tools"_s } };
+        for (const QVariant &section : featured())
+            if (section.toMap()[u"title"_s] == titles.value(name))
+                return section.toMap()[u"apps"_s].toList();
+    }
+
     QVariantList result;
     for (const App *app : found.first(std::min<int>(limit, found.size())))
         result << toMap(*app);
@@ -774,10 +938,15 @@ QVariantList Catalog::featured() const
 {
     QVariantList result;
     const QJsonObject data = readObject(u":/qt/qml/NihilityCenter/data/featured.json"_s);
+    const QJsonObject known = readObject(u":/qt/qml/NihilityCenter/data/matches.json"_s);
     for (const QJsonValue &section : data["sections"_L1].toArray()) {
         QVariantList apps;
         for (const QJsonValue &item : section["apps"_L1].toArray()) {
-            const int index = m_index.byFlatpak.value(item.toString(), m_index.byAttribute.value(item.toString(), -1));
+            const QString id = item.toString();
+            int index = m_index.byFlatpak.value(id, m_index.byAttribute.value(id, -1));
+            // Without Flathub, the same application of nixpkgs.
+            if (index < 0 && !m_flathubReady)
+                index = m_index.byAttribute.value(known.contains(id) ? known[id].toString() : id.section(u'.', -1).toLower(), -1);
             if (index >= 0 && usable(m_index.apps[index]))
                 apps << toMap(m_index.apps[index]);
         }
@@ -813,6 +982,12 @@ QVariantMap Catalog::app(const QString &key) const
     map.insert(u"developer"_s, app.developer);
     map.insert(u"homepage"_s, app.homepage);
     map.insert(u"screenshots"_s, app.screenshots);
+    QVariantList editions;
+    for (const bool parts : { false, true }) // the technical pieces at the end
+        for (const int i : m_index.editions.value(app.attribute))
+            if ((m_index.apps[i].edition == "parts"_L1) == parts)
+                editions << toMap(m_index.apps[i]);
+    map.insert(u"editions"_s, editions);
     return map;
 }
 

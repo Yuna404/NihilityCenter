@@ -57,6 +57,9 @@ public:
     virtual void matchRule(int index, const QStringList &apps, const QString &title) = 0;
     virtual void removeRule(int index) = 0;
 
+    // The screen of the notifications of Steam, in the rule that already places them, or in a new one.
+    void sendToasts(const QList<Setting> &known, const Setting &output, const QString &screen);
+
     virtual QStringList startup() = 0;
     virtual void addStartup(const QString &command) = 0;
     virtual void removeStartup(int index) = 0;

@@ -85,7 +85,9 @@ QString gameName(const QString &id)
     return {};
 }
 
-bool gameRuns()
+} // namespace
+
+bool Shaders::gameRuns()
 {
     for (const QString &process : QDir(u"/proc"_s).entryList({ u"[0-9]*"_s }, QDir::Dirs)) {
         const QByteArray name = content(u"/proc/"_s + process + u"/comm"_s);
@@ -95,8 +97,6 @@ bool gameRuns()
     }
     return false;
 }
-
-} // namespace
 
 Shaders::Shaders(QObject *parent)
     : QObject(parent)

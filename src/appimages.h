@@ -53,6 +53,7 @@ public:
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void acknowledge();
     Q_INVOKABLE void remove(const QString &id);
+    Q_INVOKABLE bool open(const QString &id) const;
     // Takes the newest file of the link.
     Q_INVOKABLE void update(const QString &id);
     // Downloads the exact file of the list again.

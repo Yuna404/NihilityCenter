@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include <QFileInfo>
+#include <QHash>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
@@ -46,6 +47,24 @@ void CompositorFile::cut(QString *text, qsizetype from, qsizetype to)
         text->remove(start, end + 1 - start);
     else
         text->remove(from, to - from);
+}
+
+void CompositorFile::sendToasts(const QList<Setting> &known, const Setting &output, const QString &screen)
+{
+    bool found = false;
+    const QList<Rule> all = rules(known);
+    for (qsizetype i = all.size() - 1; i >= 0; --i) { // from the end: one can leave
+        const Rule &rule = all[i];
+        if (rule.titles.isEmpty() || !rule.titles.join(u' ').contains("notificationtoasts"_L1))
+            continue;
+        found = true;
+        if (screen.isEmpty() && rule.hidden == 0 && rule.effects.keys() == QStringList(output.id))
+            removeRule(int(i)); // it only had the screen
+        else if (!screen.isEmpty() || rule.effects.contains(output.id))
+            changeRule(int(i), { { output, screen.isEmpty() ? QVariant() : QVariant(screen) } });
+    }
+    if (!found && !screen.isEmpty())
+        addRule({}, u"^notificationtoasts_.+_desktop"_s, { { output, screen } });
 }
 
 QString CompositorFile::chord(const QString &keys)
@@ -301,6 +320,9 @@ public:
             if (const QVariantMap table = read(file, line).toMap(); !table.isEmpty()) {
                 const QString part = table.contains(u"action"_s) || !table.contains(u"release"_s) ? u"action"_s : u"release"_s;
                 assignIn(file, { u"keybinds"_s, written, part }, -1, content);
+                // A held key opens an application once. A command that was already there keeps its own way: the volume repeats.
+                if (command && part == "action"_L1 && !table.contains(u"repeat"_s) && !table[part].toString().startsWith("spawn "_L1))
+                    assignIn(file, { u"keybinds"_s, written, u"repeat"_s }, -1, u"false"_s);
                 return;
             }
         // Held keys repeat: an application would open many times.
@@ -322,15 +344,28 @@ private:
     static inline const QStringList ruleList { u"[]"_s, u"window_rule"_s };
     static inline const Setting autostart { u"autostart"_s, u"list"_s, { u"general"_s, u"autostart"_s }, {}, {}, {}, false };
 
-    QStringList files() const { return umbrielFiles(m_root).isEmpty() ? QStringList(m_root) : umbrielFiles(m_root); }
+    QStringList files()
+    {
+        if (m_files.isEmpty())
+            m_files = umbrielFiles(m_root);
+        return m_files.isEmpty() ? QStringList(m_root) : m_files;
+    }
+    QStringList m_files;
 
     QList<Line> lines(const QString &file)
     {
-        Toml toml(text(file));
-        const QList<Line> list = toml.lines();
-        m_failed |= toml.failed;
+        // Asked again for each setting: read once for the same text.
+        const QString content = text(file);
+        auto &[known, list] = m_lines[file];
+        if (known.isNull() || known != content) {
+            Toml toml(content);
+            list = toml.lines();
+            m_failed |= toml.failed;
+            known = content;
+        }
         return list;
     }
+    QHash<QString, QPair<QString, QList<Line>>> m_lines;
 
     QVariant read(const QString &file, const Line &line) { return Toml::read(text(file).mid(line.value, line.end - line.value)); }
 
@@ -885,9 +920,17 @@ public:
         for (const Place &place : bindNodes()) {
             Kdl kdl(text(place.file));
             Shortcut shortcut { place.node.name, {} };
-            for (const Node &action : kdl.children(place.node)) {
+            for (Node action : kdl.children(place.node)) {
                 if (action.ignored)
                     continue;
+                // { press { … } release { … } }: what it does is one step deeper.
+                if ((action.name == "press"_L1 || action.name == "release"_L1) && action.open >= 0) {
+                    const QList<Node> inside = kdl.children(action);
+                    const auto first = std::ranges::find(inside, false, &Node::ignored);
+                    if (first == inside.end())
+                        continue;
+                    action = *first;
+                }
                 shortcut.command = action.name == "spawn"_L1 || action.name == "spawn-sh"_L1;
                 shortcut.action = shortcut.command ? command(action) : text(place.file).mid(action.start, action.end - action.start).trimmed();
                 break;
@@ -917,8 +960,19 @@ public:
         QString text = this->text(old.file);
         if (old.node.open < 0)
             text.insert(old.node.end, u" { %1; }"_s.arg(content));
-        else
-            text.replace(old.node.open, old.node.close + 1 - old.node.open, u"{ %1; }"_s.arg(content));
+        else {
+            // Done when the key goes up: it stays so.
+            const QList<Node> parts = Kdl(text).children(old.node);
+            const auto real = [](const Node &part) { return !part.ignored; };
+            const bool release = std::ranges::count_if(parts, real) == 1 && std::ranges::find_if(parts, real)->name == "release"_L1;
+            // The title of the old action would lie in the help of Niri.
+            static const QRegularExpression title(u"hotkey-overlay-title=\"(?:\\\\.|[^\"\\\\])*\"\\s*"_s);
+            QString head = text.mid(old.node.start, old.node.open - old.node.start).remove(title);
+            // A held key opens an application once. A command that was already there keeps its own way: the volume repeats.
+            if (command && !release && !head.contains("repeat="_L1) && !QStringView(text).mid(old.node.open, old.node.close - old.node.open).contains("spawn"_L1))
+                head += u"repeat=false "_s;
+            text.replace(old.node.start, old.node.close + 1 - old.node.start, (release ? u"%1{ release { %2; }; }"_s : u"%1{ %2; }"_s).arg(head, content));
+        }
         put(old.file, text);
     }
 
@@ -938,11 +992,18 @@ public:
 private:
     QList<Node> top(const QString &file)
     {
-        Kdl kdl(text(file));
-        const QList<Node> list = kdl.nodes(0);
-        m_failed |= kdl.failed;
+        // Asked again for each setting: read once for the same text.
+        const QString content = text(file);
+        auto &[known, list] = m_tops[file];
+        if (known.isNull() || known != content) {
+            Kdl kdl(content);
+            list = kdl.nodes(0);
+            m_failed |= kdl.failed;
+            known = content;
+        }
         return list;
     }
+    QHash<QString, QPair<QString, QList<Node>>> m_tops;
 
     // All the pieces of the files, in the order Niri reads them.
     QList<Place> pieces()

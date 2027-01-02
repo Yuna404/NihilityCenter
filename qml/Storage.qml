@@ -205,7 +205,8 @@ Flickable {
 
     Column {
         id: content
-        width: root.width - 12
+        width: Math.min(root.width - 12, 1200) // a button stays near its name on a large screen
+        x: (root.width - 12 - width) / 2
         spacing: 14
 
         Item {
@@ -242,13 +243,7 @@ Flickable {
                         color: modelData.tone
                         opacity: over.hovered ? 0.8 : 1
                         HoverHandler { id: over }
-                        ToolTip {
-                            id: hint
-                            visible: over.hovered
-                            text: Tr.t("part-" + part.modelData.name) + "  ·  " + root.size(part.modelData.size)
-                            contentItem: Text { text: hint.text; color: theme.colors.text; font.pixelSize: 12 }
-                            background: Glass { radius: 8; tint: theme.colors.surfaceAlt }
-                        }
+                        Hint { shown: over.hovered; delay: 0; text: Tr.t("part-" + part.modelData.name) + "  ·  " + root.size(part.modelData.size) }
                     }
                 }
                 Rectangle {

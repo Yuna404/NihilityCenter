@@ -32,7 +32,7 @@ class Templates : public QObject {
         QString project;
         QString commit;
         bool native = false;
-        QHash<QString, QString> looks = {}; // where the picture of an application is: a name of icon, or a site
+        QHash<QString, QString> looks = {}; // where the picture of an application is: a name of icon, a site, or the picture itself
         QString folder() const;
         bool ready() const;
     };
@@ -57,6 +57,7 @@ public:
     Q_INVOKABLE QString help(const QString &key) const;
     Q_INVOKABLE QString page(const QString &key) const;
     Q_INVOKABLE void openShellSettings() const;
+    Q_INVOKABLE void openWallpapers() const; // where the shell shows them
 
     // Without the threads, for the checks. They give the problem.
     struct Place {

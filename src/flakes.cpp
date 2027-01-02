@@ -160,7 +160,7 @@ void Flakes::findFolder(const QString &flake)
             readAll(flake);
             return;
         }
-        setState(u"failed"_s, code == 403 || code == 429 ? u"github"_s : u"no-flake"_s);
+        setState(u"failed"_s, code == 403 || code == 429 ? u"github"_s : code == 0 ? u"network"_s : u"no-flake"_s);
     });
 }
 
@@ -242,8 +242,10 @@ void Flakes::readChannels(const QString &project)
     git->setStandardInputFile(QProcess::nullDevice());
     connect(git, &QProcess::finished, m_channelRound, [this, git, project](int code) {
         git->deleteLater();
-        if (code != 0)
+        if (code != 0) {
+            m_channelsOf.clear(); // asked again the next time
             return;
+        }
         // "ref: refs/heads/main<tab>HEAD", then "<commit><tab>refs/heads/stable"
         for (const QString &line : QString::fromUtf8(git->readAllStandardOutput()).split(u'\n')) {
             const QString name = line.section(u'\t', 1);
@@ -758,6 +760,8 @@ void Flakes::compareAll(const QStringList &keys, const QString &latest, const st
 
 // ---- Search ---- //
 
+static const QString shopTopic = u"topic:nix-flake"_s;
+
 void Flakes::search(const QString &text)
 {
     ++m_search;
@@ -765,30 +769,31 @@ void Flakes::search(const QString &text)
     m_searchProblem.clear();
     const QString words = text.simplified();
     // The most known ones alone hide the projects made for Nix, so both are asked.
-    const QStringList questions = words.isEmpty() ? QStringList { u"topic:nix-flake"_s } : QStringList { words, words + u" flake"_s };
+    const QStringList questions = words.isEmpty() ? QStringList { shopTopic, u"repo:fufexan/nix-gaming repo:mrshmllow/affinity-nix"_s } : QStringList { words, words + u" flake"_s };
     m_waiting = int(questions.size());
     for (const QString &question : questions) {
         QUrl url(u"https://api.github.com/search/repositories"_s);
         QUrlQuery query;
         query.addQueryItem(u"q"_s, QString::fromLatin1(QUrl::toPercentEncoding(question)));
         query.addQueryItem(u"sort"_s, u"stars"_s);
-        query.addQueryItem(u"per_page"_s, u"30"_s);
+        query.addQueryItem(u"per_page"_s, words.isEmpty() ? u"60"_s : u"30"_s);
         url.setQuery(query);
         QNetworkRequest request(url);
         request.setHeader(QNetworkRequest::UserAgentHeader, u"nihility-center"_s);
         request.setTransferTimeout(15000);
         QNetworkReply *reply = m_network.get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, search = m_search] {
+        connect(reply, &QNetworkReply::finished, this, [this, reply, search = m_search, shop = question == shopTopic] {
             reply->deleteLater();
             if (search == m_search)
-                readSearch(reply);
+                readSearch(reply, shop);
         });
     }
     emit searched();
 }
 
 // GitHub cannot search for a file without an account, so the flake.nix of each project is checked.
-void Flakes::readSearch(QNetworkReply *reply)
+// "shop": nobody typed a name, so what is only for the people who write Nix stays out.
+void Flakes::readSearch(QNetworkReply *reply, bool shop)
 {
     const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (reply->error() != QNetworkReply::NoError)
@@ -799,7 +804,12 @@ void Flakes::readSearch(QNetworkReply *reply)
         const QString project = item["full_name"_L1].toString();
         if (address(project).isEmpty() || personal.match(project).hasMatch())
             continue;
-        const QVariantMap result { { u"project"_s, project }, { u"description"_s, item["description"_L1].toString().simplified() }, { u"stars"_s, item["stargazers_count"_L1].toInt() } };
+        static const QRegularExpression craft(u"\\b(config(uration)?s?|dots|rice|book|guide|learn|tutorials?|templates?|librar(y|ies)|functions|modules?|framework|devshells?|deploy(ment)?|nixos|flakes|files|darwin|derivations|expression|homebrew|nix package manager)\\b"_s, QRegularExpression::CaseInsensitiveOption);
+        if (shop && craft.match(project.section(u'/', 1) + u' ' + item["description"_L1].toString()).hasMatch())
+            continue;
+        // ":heart:" is a drawing on GitHub only.
+        static const QRegularExpression drawing(u":[a-z][a-z0-9_+-]*:"_s);
+        const QVariantMap result { { u"project"_s, project }, { u"description"_s, item["description"_L1].toString().remove(drawing).simplified() }, { u"stars"_s, item["stargazers_count"_L1].toInt() } };
         QNetworkRequest request(QUrl(u"https://raw.githubusercontent.com/"_s + project + u"/HEAD/flake.nix"_s));
         request.setTransferTimeout(8000);
         QNetworkReply *check = m_network.head(request);

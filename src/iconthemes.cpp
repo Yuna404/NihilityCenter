@@ -276,8 +276,14 @@ void IconThemes::paint(bool on, bool dark)
     if (m_busy || !canPaint())
         return;
     run([on, dark, shell = m_shell] {
-        const QString problem = setPainted(shell, on);
-        return !problem.isEmpty() || shell == "dms"_L1 ? problem : use(shell, family(inUse()), dark);
+        QString problem = setPainted(shell, on);
+        if (!problem.isEmpty() || shell == "dms"_L1)
+            return problem;
+        problem = use(shell, family(inUse()), dark);
+        // Not dressed: the order given to Noctalia goes back to what the box says.
+        if (!problem.isEmpty())
+            setPainted(shell, !on);
+        return problem;
     }, [this, on] { m_painted = on; });
 }
 

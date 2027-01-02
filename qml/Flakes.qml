@@ -6,6 +6,8 @@ Item {
     id: root
 
     property string tab: "search"
+    property string asked: "" // a link to open at once, or the tab of the installed ones
+    onAskedChanged: if (asked === "installed") tab = asked; else if (asked) { field.text = asked; add(); }
     signal applyAsked()
     signal serviceAsked(string id)
     signal flatpakRemoveAsked()
@@ -61,7 +63,7 @@ Item {
     }
     function called(key) {
         const one = parts(key);
-        return one.label === "default" ? one.name : store.picture(key).name || one.label;
+        return store.picture(key).name || (one.label === "default" ? one.name : one.label);
     }
     function remove(key) {
         removal.ask(key, called(key), "", paths => { store.toggle(key); leftovers.plan(key, paths); });
@@ -357,11 +359,14 @@ Item {
                 height: 40
                 TextField {
                     id: field
+                    ContextMenu.menu: null
+                    ContextMenu.onRequested: place => EditMenu.show(field, place)
                     anchors { left: parent.left; right: start.left; rightMargin: 10 }
                     height: 40
                     leftPadding: 18
                     rightPadding: 18
                     placeholderText: Tr.t("flakeField")
+                    Accessible.name: placeholderText
                     placeholderTextColor: theme.colors.textMuted
                     color: theme.colors.text
                     selectionColor: theme.colors.accent

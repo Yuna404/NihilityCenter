@@ -242,6 +242,28 @@ in
           };
         };
 
+        # Yesterday's files: a copy of what changed in the folders that the user chose. Without the choice, nothing starts.
+        systemd.user.services.nihility-center-files = {
+          description = "Keep a copy of the files that changed";
+          unitConfig = {
+            ConditionUser = cfg.user;
+            ConditionPathExists = "%E/nihility-center/files.ini";
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            Nice = 19;
+            IOSchedulingClass = "idle";
+            ExecStart = "${lib.getExe cfg.package} --keep-files";
+          };
+        };
+        systemd.user.timers.nihility-center-files = {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnStartupSec = "5min";
+            OnUnitInactiveSec = "30min";
+          };
+        };
+
         environment.etc."nihility-center/services.json".source = services;
         environment.etc."nihility-center/icons.json".source = "${icons}/index.json";
         # What the user meets at the start of the computer: a change must leave at least one of each.

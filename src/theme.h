@@ -29,6 +29,10 @@ class Theme : public QObject {
     Q_PROPERTY(QStringList hidden READ hidden NOTIFY hiddenChanged)
     // A message on the desktop for each update of NihilityOS, see news.cpp.
     Q_PROPERTY(bool announce READ announce WRITE setAnnounce NOTIFY announceChanged)
+    // A backup is offered before applications are installed or removed.
+    Q_PROPERTY(bool announceFlakes READ announceFlakes WRITE setAnnounceFlakes NOTIFY announceFlakesChanged)
+    Q_PROPERTY(bool menuFolded READ menuFolded WRITE setMenuFolded NOTIFY menuFoldedChanged)
+    Q_PROPERTY(bool offerSave READ offerSave WRITE setOfferSave NOTIFY offerSaveChanged)
     Q_PROPERTY(bool french READ french NOTIFY languageChanged)
 
 public:
@@ -61,7 +65,13 @@ public:
     bool french() const;
 
     bool announce() const { return m_announce; }
+    bool announceFlakes() const { return m_announceFlakes; }
+    bool menuFolded() const { return m_menuFolded; }
+    bool offerSave() const { return m_offerSave; }
     void setAnnounce(bool on);
+    void setAnnounceFlakes(bool on);
+    void setMenuFolded(bool on);
+    void setOfferSave(bool on);
 
     // The categories of the menu that are closed.
     QStringList folded() const { return m_folded; }
@@ -79,6 +89,9 @@ signals:
     void foldedChanged();
     void hiddenChanged();
     void announceChanged();
+    void announceFlakesChanged();
+    void menuFoldedChanged();
+    void offerSaveChanged();
 
 private:
     void readSettings();
@@ -91,6 +104,9 @@ private:
     QStringList m_folded;
     QStringList m_hidden;
     bool m_announce = true;
+    bool m_announceFlakes = true;
+    bool m_menuFolded = false;
+    bool m_offerSave = true;
     // What a card or a popup can let through. Never more than 18 % of the wallpaper: a white one keeps the text readable.
     double shownAtMost() const { return 0.18 / std::max(m_transparency, 0.01); }
     QColor seeThrough(const QString &color, double part) const;

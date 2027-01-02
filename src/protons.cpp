@@ -1,6 +1,7 @@
 #include "protons.h"
 
 #include "desktop.h"
+#include "markdown.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -220,6 +221,7 @@ QVariantList Protons::families() const
                 one = file;
             }
             map[u"builds"_s] = builds;
+            map.remove(u"notes"_s); // long, and read one at a time
             version = map;
         }
         // "own": the ones that are not in the list anymore, or that another application installed.
@@ -270,7 +272,7 @@ QVariantList Protons::read(const Family &family, const QByteArray &answer)
             }
         const QString tag = release["tag_name"_L1].toString();
         versions << QVariantMap { { u"tag"_s, tag }, { u"name"_s, QString(tag).remove(family.strip) }, { u"date"_s, QDateTime::fromString(release["published_at"_L1].toString(), Qt::ISODate) },
-            { u"preview"_s, release["prerelease"_L1].toBool() }, { u"warned"_s, warned.match(release["name"_L1].toString()).hasMatch() }, { u"builds"_s, files } };
+            { u"preview"_s, release["prerelease"_L1].toBool() }, { u"warned"_s, warned.match(release["name"_L1].toString()).hasMatch() }, { u"builds"_s, files }, { u"notes"_s, release["body"_L1].toString().left(40000) } };
     }
     std::ranges::stable_sort(versions, [](const QVariant &one, const QVariant &other) { return one.toMap()[u"date"_s].toDateTime() > other.toMap()[u"date"_s].toDateTime(); });
     return versions;
@@ -288,6 +290,15 @@ QVariantMap Protons::latest(const Family &family, const QString &channel, const 
                 return found;
             }
     }
+    return {};
+}
+
+QString Protons::notes(const QString &id, const QString &tag) const
+{
+    for (const Family &family : m_families)
+        for (const QVariant &version : family.id == id ? family.versions : QVariantList())
+            if (const QVariantMap map = version.toMap(); map[u"tag"_s] == tag)
+                return plainMarkdown(map[u"notes"_s].toString());
     return {};
 }
 

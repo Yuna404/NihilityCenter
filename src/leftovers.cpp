@@ -11,7 +11,6 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
-#include <QStorageInfo>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -248,8 +247,8 @@ bool Leftovers::allowed(const QString &path, const QStringList &kept)
     if (::lstat(QFile::encodeName(path).constData(), &info) != 0 || info.st_uid != ::getuid() || !(S_ISDIR(info.st_mode) || S_ISREG(info.st_mode)))
         return false;
     // Another disk that is mounted inside would be emptied.
-    for (const QStorageInfo &disk : QStorageInfo::mountedVolumes())
-        if (disk.rootPath() == real || disk.rootPath().startsWith(real + u'/'))
+    for (const auto &[place, device] : mounts())
+        if (place == real || place.startsWith(real + u'/'))
             return false;
     // Written by the configuration: it would come back at the next rebuild.
     if (S_ISDIR(info.st_mode))

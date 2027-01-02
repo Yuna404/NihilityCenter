@@ -8,6 +8,7 @@ Item {
 
     property string result: ""
     signal opened(string key)
+    signal browse()
 
     readonly property bool personal: { store.revision; return store.flakes.some(key => store.settings(key).length > 0); }
 
@@ -223,6 +224,8 @@ Item {
             text: Tr.t("channelOld").arg(newer.old.map(channel => channel === "stable" ? channels.number : channel).join(", "))
             color: theme.colors.text
             font.pixelSize: 14
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
             elide: Text.ElideRight
         }
         PushButton { id: newerButton; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } text: Tr.t("update"); enabled: store.state === "idle"; onClicked: store.updateChannels() }
@@ -234,5 +237,10 @@ Item {
         apps: { catalog.count; return store.managed.map(key => Object.assign(catalog.app(key), { entry: key })); } // the catalog puts Nix and Flathub under one key
         onOpened: key => root.opened(key)
     }
-    Message { visible: mine.count === 0; icon: "check"; text: Tr.t("nothingInstalled") }
+    Message {
+        visible: mine.count === 0
+        icon: "check"
+        text: Tr.t("nothingInstalled")
+        PushButton { anchors.horizontalCenter: parent.horizontalCenter; text: Tr.t("heroButton"); onClicked: root.browse() }
+    }
 }

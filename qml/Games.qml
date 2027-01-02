@@ -7,11 +7,13 @@ TunePage {
     title: Tr.t("myGames")
     text: Tr.t("gamesText")
     compositing: false
+    cards: true
+    problem: !gaming.writable || gaming.failed ? Tr.t("gmLocked") : ""
     ready: true
     signal protonsAsked()
     property string query: ""
     readonly property string card: PresetList.cards[gaming.card] ? gaming.card : "rtx"
-    readonly property var shown: gaming.games.filter(game => game.name.toLowerCase().includes(query.trim().toLowerCase()))
+    readonly property var shown: gaming.games.filter(game => Tr.has(game.name, query))
     function limitName(limit) { return limit === "-1" ? Tr.t("gaNoLimit") : limit + " FPS"; }
     // What this game has of its own, or nothing.
     function summary(variables) {
@@ -34,36 +36,45 @@ TunePage {
         Text { visible: !picture.visible; anchors { fill: parent; margins: 14 } text: banner.game.name ?? ""; color: theme.colors.textMuted; font.pixelSize: 17; font.weight: Font.Bold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap; elide: Text.ElideRight; textFormat: Text.PlainText }
     }
 
-    Note { title: Tr.t("gmOnlyWineland"); text: Tr.t("gaOnlyWinelandText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: root.protonsAsked() } }
-    Note { visible: !gaming.writable || gaming.failed; text: Tr.t("gmLocked") }
-    Note { visible: gaming.games.length === 0; good: true; title: Tr.t("gaNone"); text: Tr.t("gaNoneText") }
-    Field { visible: gaming.games.length > 8; width: parent.width; placeholderText: Tr.t("gaSearch"); Accessible.name: placeholderText; onTextChanged: root.query = text }
+    Note { visible: gaming.games.some(game => !game.wineland); title: Tr.t("gmOnlyWineland"); text: Tr.t("gaOnlyWinelandText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: root.protonsAsked() } }
+    Note { visible: gaming.searched && gaming.games.length === 0; good: true; title: Tr.t("gaNone"); text: Tr.t("gaNoneText") }
+    Field { finder: true; visible: gaming.games.length > 8; width: parent.width; placeholderText: Tr.t("gaSearch"); Accessible.name: placeholderText; onTextChanged: root.query = text }
 
     Grid {
         id: grid
         width: parent.width
         columns: Math.max(2, Math.floor((width + 14) / 254))
         spacing: 14
+        readonly property real place: { root.view.contentHeight; return mapToItem(root.view.contentItem, 0, 0).y; }
         Repeater {
             model: root.shown
-            AbstractButton {
-                id: tile
+            Loader {
+                id: spot
                 required property var modelData
-                readonly property string own: root.summary(modelData.variables)
+                required property int index
                 width: (grid.width - (grid.columns - 1) * grid.spacing) / grid.columns
-                height: image.height + 58
-                text: modelData.name
-                Accessible.description: own
-                onClicked: sheet.ask(modelData.id)
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                background: Rectangle { radius: 14; color: tile.hovered ? theme.cardHover : theme.card; border.width: tile.visualFocus ? 2 : 1; border.color: tile.visualFocus || tile.hovered || tile.own !== "" ? theme.colors.accent : theme.colors.border; Behavior on color { ColorAnimation { duration: Motion.quick } } }
-                contentItem: Item {
-                    Banner { id: image; x: 6; y: 6; width: parent.width - 12; height: Math.round(width * 215 / 460); game: tile.modelData }
-                    Column {
-                        anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; top: image.bottom; topMargin: 7 }
-                        spacing: 2
-                        Text { width: parent.width; text: tile.modelData.name; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; textFormat: Text.PlainText }
-                        Text { width: parent.width; text: tile.own || Tr.t(tile.modelData.wineland ? "gaSame" : "gaOtherProton"); color: tile.own ? theme.colors.accent : theme.quiet; font.pixelSize: 12; elide: Text.ElideRight }
+                height: Math.round((width - 12) * 215 / 460) + 58
+                // With hundreds of games, only the ones near the screen exist.
+                readonly property real far: grid.place + Math.floor(index / grid.columns) * (height + grid.spacing) - root.view.contentY
+                sourceComponent: far < root.view.height * 2 && far + height > -root.view.height ? whole : null
+                readonly property Component whole: AbstractButton {
+                    id: tile
+                    width: spot.width
+                    height: spot.height
+                    readonly property string own: root.summary(spot.modelData.variables)
+                    text: spot.modelData.name
+                    Accessible.description: own
+                    onClicked: sheet.ask(spot.modelData.id)
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    background: Rectangle { radius: 14; color: tile.hovered ? theme.cardHover : theme.card; border.width: tile.visualFocus ? 2 : 1; border.color: tile.visualFocus || tile.hovered || tile.own !== "" ? theme.colors.accent : theme.colors.border; Behavior on color { ColorAnimation { duration: Motion.quick } } }
+                    contentItem: Item {
+                        Banner { id: image; x: 6; y: 6; width: parent.width - 12; height: Math.round(width * 215 / 460); game: spot.modelData }
+                        Column {
+                            anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; top: image.bottom; topMargin: 7 }
+                            spacing: 2
+                            Text { width: parent.width; text: spot.modelData.name; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; textFormat: Text.PlainText }
+                            Text { width: parent.width; text: tile.own || Tr.t(spot.modelData.wineland ? "gaSame" : "gaOtherProton"); color: tile.own ? theme.colors.accent : theme.quiet; font.pixelSize: 12; elide: Text.ElideRight }
+                        }
                     }
                 }
             }
@@ -79,7 +90,9 @@ TunePage {
         readonly property string style: PresetList.styleOf(found.variables)
         readonly property string limit: found.variables.PROTON_FRAME_RATE ?? ""
         readonly property bool empty: Object.keys(PresetList.cards[root.card]).length === 0
-        function ask(id) { game = id; open(); }
+        property string started: ""
+        function ask(id) { game = id; started = ""; open(); }
+        Timer { id: again; interval: 8000; onTriggered: sheet.started = "" }
         contentItem: Column {
             spacing: 14
             Row {
@@ -88,13 +101,15 @@ TunePage {
                 Banner { id: small; width: 200; height: 94; game: sheet.found }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - small.width - 18
+                    width: parent.width - small.width - play.width - 36
                     spacing: 5
                     Text { width: parent.width; text: sheet.found.name; color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; textFormat: Text.PlainText }
-                    Text { width: parent.width; text: Tr.t("gaNext"); color: theme.colors.textMuted; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                    Text { width: parent.width; text: Tr.t(sheet.started || "gaNext"); color: theme.colors.textMuted; font.pixelSize: 13; wrapMode: Text.WordWrap }
                 }
+                // Two clicks would start it twice.
+                PushButton { id: play; anchors.verticalCenter: parent.verticalCenter; enabled: !again.running; text: Tr.t("gaPlay"); onClicked: { const good = gaming.play(sheet.game); sheet.started = good ? "gaPlaying" : "gaPlayFailed"; if (good) again.restart(); } }
             }
-            Note { visible: !sheet.found.wineland; title: Tr.t("gaOtherProton"); text: Tr.t("gaOtherProtonText") }
+            Note { visible: !sheet.found.wineland; title: Tr.t("gaOtherProton"); text: Tr.t("gaOtherProtonText"); PushButton { kind: "soft"; text: Tr.t("gmSeeProtons"); onClicked: { sheet.close(); root.protonsAsked(); } } }
             Column {
                 width: parent.width
                 spacing: 8
@@ -106,7 +121,8 @@ TunePage {
                 width: parent.width
                 spacing: 8
                 Text { text: Tr.t("gmLimitName"); color: theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold }
-                Row {
+                Flow {
+                    width: parent.width
                     spacing: 10
                     Segments { name: Tr.t("gmLimitName"); values: ["", "-1"].concat(PresetList.limits); current: sheet.limit; label: value => value === "" ? Tr.t("gaStyle-all") : value === "-1" ? Tr.t("gmNoLimit") : value; plain: ""; enabled: gaming.writable; onPicked: value => gaming.setGame(sheet.game, { PROTON_FRAME_RATE: value }) }
                     Field {
@@ -123,7 +139,16 @@ TunePage {
                 }
                 Text { visible: sheet.limit === "" && !!gaming.everywhere.PROTON_FRAME_RATE; text: Tr.t("gaLimitAll").arg(root.limitName(gaming.everywhere.PROTON_FRAME_RATE)); color: theme.colors.textMuted; font.pixelSize: 12 }
             }
-            PushButton { anchors.right: parent.right; text: Tr.t("gaDone"); onClicked: { forceActiveFocus(); sheet.close(); } }
+            Item {
+                width: parent.width
+                height: 38
+                PushButton { kind: "soft"; text: Tr.t("crAsk"); onClicked: { sheet.close(); doctor.ask(sheet.found); } }
+                PushButton { anchors.right: parent.right; text: Tr.t("gaDone"); onClicked: { forceActiveFocus(); sheet.close(); } }
+            }
         }
+    }
+    GameCrash {
+        id: doctor
+        Connections { target: gaming; function onChanged() { doctor.game = gaming.games.find(one => one.id === doctor.game.id) ?? doctor.game; } }
     }
 }

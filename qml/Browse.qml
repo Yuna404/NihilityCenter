@@ -23,6 +23,7 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property bool active: root.current === index
+                Accessible.name: label.text
                 implicitWidth: label.implicitWidth + 28
                 implicitHeight: 34
                 onClicked: {
@@ -63,5 +64,6 @@ Item {
             onOpened: key => root.opened(key)
             Entrance { id: change; page: grid; dy: 10 }
         }
+        Message { visible: catalog.nixReady && catalog.count > 0 && grid.apps.length === 0; icon: "grid"; title: Tr.t("browseEmpty"); text: Tr.t("browseEmptyText") }
     }
 }

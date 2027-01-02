@@ -6,13 +6,18 @@
 #include "channels.h"
 #include "compositor.h"
 #include "computer.h"
+#include "crash.h"
 #include "defaults.h"
 #include "flakes.h"
 #include "gaming.h"
+#include "keeper.h"
 #include "recap.h"
 #include "shaders.h"
+#include "health.h"
 #include "leftovers.h"
+#include "news.h"
 #include "permissions.h"
+#include "pointers.h"
 #include "pictures.h"
 #include "protons.h"
 #include "report.h"
@@ -29,6 +34,7 @@
 #include "updates.h"
 #include "wizard.h"
 
+#include <QDBusUnixFileDescriptor>
 #include <QLocalServer>
 #include <QMenu>
 #include <QQmlApplicationEngine>
@@ -63,7 +69,7 @@ public:
 
     // False when it already runs: its window is opened instead.
     bool start(bool hidden, const QString &page);
-    Q_INVOKABLE void openOther(const QString &id, const QString &page = {});
+    Q_INVOKABLE void openOther(const QString &id, const QString &page = {}, const QString &allowed = {});
     Q_INVOKABLE void closeWindow();
     // Tray icon included. An installation is never cut: then only the window closes.
     Q_INVOKABLE void quit();
@@ -93,6 +99,10 @@ private:
     void notify();
     void watch();
     void tell();
+    bool seen() const;
+    void say(const QString &title, const QString &message, QSystemTrayIcon::MessageIcon icon = QSystemTrayIcon::Information);
+    void stayAwake();
+    void keepClipboard();
     void translate();
 
     const Member m_self;
@@ -111,6 +121,7 @@ private:
     Screens m_screens;
     Compositor m_compositor;
     Templates m_templates;
+    Pointers m_pointers;
     IconThemes m_iconThemes { m_templates.shell() };
     Looks m_looks { m_templates.shell(), { m_compositor.name(), [this] { return m_compositor.look(); }, [this](const QVariantMap &values, bool foreign) { return m_compositor.wear(values, foreign); } } };
     Updates m_updates;
@@ -118,22 +129,27 @@ private:
     Protons m_protons;
     Gaming m_gaming;
     Recap m_recap;
+    Crash m_crash;
     Shaders m_shaders;
     Wizard m_wizard;
     Theme m_theme;
     Computer m_computer;
+    Health m_health;
     Defaults m_defaults;
+    Keeper m_keeper;
     Storage m_storage;
     QLocalServer m_server;
     QSystemTrayIcon m_tray;
     QMenu m_menu;
+    bool m_called = false; // a message was shown while the window was open somewhere else
+    QDBusUnixFileDescriptor m_awake; // the computer does not sleep as long as it is there
     bool m_released = false;
     bool m_renewed = false; // an update of NihilityOS can bring another version of this application
     bool m_stale = false; // another application changed the system: what this one read at its start is old
     QString m_config;
     QByteArray m_known; // the content of m_config at the start
     QString m_program; // the installed version at the start
-    QString m_news; // the page of the last message of the tray, in Nihility Store
+    Message m_message; // about the flakes
     QAction *m_open = nullptr;
     QAction *m_quit = nullptr;
     std::unique_ptr<QQmlApplicationEngine> m_engine;

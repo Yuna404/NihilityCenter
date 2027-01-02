@@ -76,6 +76,18 @@ void Theme::readSettings()
         m_announce = announce;
         emit announceChanged();
     }
+    if (const bool announce = settings.value("announceFlakes", true).toBool(); announce != m_announceFlakes) {
+        m_announceFlakes = announce;
+        emit announceFlakesChanged();
+    }
+    if (const bool folded = settings.value("menuFolded", false).toBool(); folded != m_menuFolded) {
+        m_menuFolded = folded;
+        emit menuFoldedChanged();
+    }
+    if (const bool offer = settings.value("offerSave", true).toBool(); offer != m_offerSave) {
+        m_offerSave = offer;
+        emit offerSaveChanged();
+    }
     if (const QStringList hidden = settings.value("hidden").toStringList(); hidden != m_hidden) {
         m_hidden = hidden;
         emit hiddenChanged();
@@ -157,6 +169,33 @@ void Theme::setAnnounce(bool on)
     m_announce = on;
     QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("announce", on);
     emit announceChanged();
+}
+
+void Theme::setAnnounceFlakes(bool on)
+{
+    if (on == m_announceFlakes)
+        return;
+    m_announceFlakes = on;
+    QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("announceFlakes", on);
+    emit announceFlakesChanged();
+}
+
+void Theme::setMenuFolded(bool on)
+{
+    if (on == m_menuFolded)
+        return;
+    m_menuFolded = on;
+    QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("menuFolded", on);
+    emit menuFoldedChanged();
+}
+
+void Theme::setOfferSave(bool on)
+{
+    if (on == m_offerSave)
+        return;
+    m_offerSave = on;
+    QSettings(m_folder + u"/settings.ini"_s, QSettings::IniFormat).setValue("offerSave", on);
+    emit offerSaveChanged();
 }
 
 // Closes an open category, or opens a closed one.
@@ -250,6 +289,13 @@ void Theme::load()
     for (auto it = own.begin(); it != own.end(); ++it)
         if (m_matugen.contains(it.key()) && QColor::isValidColorName(it->toString()))
             m_matugen[it.key()] = it->toString();
+    // Under the pointer: the accent, a little closer to the text. The one of matugen can hide the words of a button.
+    if (!own.isEmpty()) {
+        const QColor accent(m_matugen[u"accent"_s].toString());
+        const QColor text(m_matugen[u"text"_s].toString());
+        const auto closer = [](float from, float to) { return from + (to - from) * 0.15F; };
+        m_matugen[u"accentHover"_s] = QColor::fromRgbF(closer(accent.redF(), text.redF()), closer(accent.greenF(), text.greenF()), closer(accent.blueF(), text.blueF())).name();
+    }
 
     m_hero = { u"#160a2b"_s, u"#4a1a80"_s, u"#b3173f"_s };
     if (choice() == "matugen"_L1) {

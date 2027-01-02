@@ -8,6 +8,10 @@ TunePage {
     title: Tr.t("looks")
     text: Tr.t("looksText")
     compositing: false
+    cards: true
+    problem: looks.problem ? Tr.t("looksProblem-" + looks.problem) : ""
+    readonly property string news: looks.sent + looks.missed.join()
+    onNewsChanged: if (news) view.contentY = 0 // it is told at the top
     ready: compositor.ready
     Component.onCompleted: { compositor.refresh(); iconThemes.refresh(); looks.refresh(); }
 
@@ -24,8 +28,8 @@ TunePage {
     // What will be different here, before it is put on.
     function differences(look) {
         const list = [];
-        if (!look.sameShell && !look.wallColors)
-            list.push(Tr.t("looksShell").arg(shell(look.shell) || "?"));
+        if (!look.sameShell && !look.wallColors && shell(look.shell))
+            list.push(Tr.t("looksShell").arg(shell(look.shell)));
         if (look.compositor && look.compositor !== compositor.name)
             list.push(Tr.t("looksCompositor").arg(look.compositor).arg(compositor.name));
         if (!look.iconsHere)
@@ -60,7 +64,6 @@ TunePage {
 
     actions: PushButton { kind: "soft"; enabled: root.idle; text: Tr.t(looks.busy === "import" ? "looksOpening" : "looksOpen"); onClicked: picker.ask("") }
 
-    Note { visible: looks.problem !== ""; text: looks.problem ? Tr.t("looksProblem-" + looks.problem) : "" }
     Note { visible: compositor.problem !== ""; title: Tr.t("looksDesk"); text: compositor.problem ? Tr.t("cmpProblem-" + compositor.problem).arg(compositor.name) : "" }
     Note { visible: looks.sent !== ""; good: true; title: Tr.t("looksSent"); text: looks.sent }
     Note { visible: looks.missed.length > 0; title: Tr.t("looksMissed"); text: [...new Set(looks.missed.map(part => ["wallpaper", "colors", "icons"].includes(part) ? part : part === "cursorTheme" ? "pointer" : "settings"))].map(part => Tr.t("looksMissed-" + part)).join("\n") }

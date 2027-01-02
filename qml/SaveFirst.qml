@@ -17,8 +17,24 @@ Sheet {
         failed = false;
         name.clear();
         pinned.checked = false;
+        never.checked = false;
+        never.visible = false;
         open();
         name.forceActiveFocus();
+    }
+    // Before the list of applications changes. Not asked again when the person said so, except for a service or a desktop.
+    function apply() {
+        const light = store.pending.every(change => !change.key.startsWith("service:"));
+        if (light && !theme.offerSave) {
+            store.apply();
+            return;
+        }
+        ask(() => {
+            if (light && never.checked)
+                theme.offerSave = false;
+            store.apply();
+        });
+        never.visible = light;
     }
     function save() {
         failed = false;
@@ -52,6 +68,8 @@ Sheet {
         Text { width: parent.width; text: root.about ? root.about.text + "\n\n" + Tr.t("versionSave") : Tr.t(root.action ? "saveFirstText" : "saveNewText"); color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
         TextField {
             id: name
+            ContextMenu.menu: null
+            ContextMenu.onRequested: place => EditMenu.show(name, place)
             width: parent.width
             height: 44
             leftPadding: 18
@@ -59,6 +77,7 @@ Sheet {
             maximumLength: 60
             enabled: !root.waiting
             placeholderText: Tr.t("saveName")
+            Accessible.name: placeholderText
             placeholderTextColor: theme.colors.textMuted
             color: theme.colors.text
             selectionColor: theme.colors.accent
@@ -75,7 +94,8 @@ Sheet {
         }
         Check { id: pinned; width: parent.width; enabled: !root.waiting; text: Tr.t("savePin") }
         Text { width: parent.width; text: Tr.t("savePinText"); color: theme.quiet; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
-        Text { visible: root.failed; width: parent.width; text: backups.reachable ? Tr.t("saveFailed") : Tr.t("backupAway").arg(backups.shown(backups.folder)); color: theme.colors.danger; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
+        Check { id: never; width: parent.width; enabled: !root.waiting; text: Tr.t("saveNever") }
+        Text { visible: root.failed; width: parent.width; text: backups.reachable ? Tr.t(backups.full() ? "saveFull" : "saveFailed") : Tr.t("backupAway").arg(backups.shown(backups.folder)); color: theme.colors.danger; font.pixelSize: 13; lineHeight: 1.15; wrapMode: Text.WordWrap }
         Flow {
             width: parent.width
             layoutDirection: Qt.RightToLeft

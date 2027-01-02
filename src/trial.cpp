@@ -35,7 +35,7 @@ void Trial::start(const QString &flake, const QString &nixpkgsInput, const QStri
             setState(u"terminal"_s);
             return;
         }
-        setState(launch(line) ? u"opened"_s : u"failed"_s);
+        setState(launchLine(line) ? u"opened"_s : u"failed"_s);
     });
     connect(m_process, &QProcess::errorOccurred, this, [this, process = m_process.data()](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart || process != m_process)
@@ -86,25 +86,6 @@ QStringList Trial::line(const QString &file, const QString &programs)
         line.first() = inside.isEmpty() ? QStandardPaths::findExecutable(line.first()) : inside;
     }
     return line.first().isEmpty() ? QStringList() : line;
-}
-
-bool Trial::launch(QStringList line)
-{
-    if (line.isEmpty())
-        return false;
-    QProcess application;
-    // The libraries of Nihility Center are not the ones of the application.
-    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    for (const QString &name : { u"QT_PLUGIN_PATH"_s, u"QML2_IMPORT_PATH"_s, u"NIXPKGS_QT6_QML_IMPORT_PATH"_s, u"QSG_USE_SIMPLE_ANIMATION_DRIVER"_s })
-        environment.remove(name);
-    application.setProcessEnvironment(environment);
-    application.setProgram(line.takeFirst());
-    application.setArguments(line);
-    application.setWorkingDirectory(QDir::homePath());
-    application.setStandardInputFile(QProcess::nullDevice());
-    application.setStandardOutputFile(QProcess::nullDevice());
-    application.setStandardErrorFile(QProcess::nullDevice());
-    return application.startDetached();
 }
 
 void Trial::cancel()

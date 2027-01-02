@@ -1,5 +1,6 @@
 // The settings, the rules, the shortcuts and the session of Niri and Umbriel in their files. Built with -DBUILD_TESTING=ON, run by ctest.
 #include "../src/compositorfile.h"
+#include "../src/desktop.h"
 
 #include <QDir>
 #include <QFile>
@@ -79,6 +80,27 @@ private slots:
         QVERIFY(!file->failed());
     }
 
+    // The main screen also takes the notifications of Steam.
+    void toasts()
+    {
+        const QString before = u"[[window_rule]]\nmatch.title = [\n  \"^notificationtoasts_.+_desktop\",\n]\n\ndefault_position = { x = 0, y = 0, anchor = \"bottom_right\" }\ndefault_pinned = true\n\n[[window_rule]]\nmatch.app_id = \"^steam$\"\nblur = true\n"_s;
+        put(u"config.toml"_s, before);
+        const Setting output { u"output"_s, u"string"_s, { u"default_output"_s }, {}, {}, {}, false };
+        const auto send = [&](const QString &screen) {
+            auto file = CompositorFile::open(false, path(u"config.toml"_s));
+            file->sendToasts({ output }, output, screen);
+            return after(*file, u"config.toml"_s);
+        };
+        QCOMPARE(send(u"DP-1"_s).count(u"default_output = \"DP-1\""_s), 1);
+        QCOMPARE(send(u"DP-2"_s).count(u"default_output"_s), 1);
+        QCOMPARE(send({}), before);
+
+        // Without a rule for them: a new one, that leaves with the choice.
+        put(u"config.toml"_s, u"[layout]\ngap = 3\n"_s);
+        QVERIFY(send(u"DP-1"_s).contains(u"match.title = [\n  \"^notificationtoasts_.+_desktop\",\n]\n\ndefault_output = \"DP-1\"\n"_s));
+        QVERIFY(!send({}).contains(u"window_rule"_s));
+    }
+
     void umbrielRules()
     {
         const QString first = u"# Terminal\n[[window_rule]]\nmatch.app_id = [\n  \"^underterm$\",\n]\n\nblur = true\nwindow_effect = \"x\"\n\n"_s;
@@ -135,6 +157,36 @@ private slots:
         QCOMPARE(ConfigText::readText(path(u"shell.toml"_s)), u"[keybinds]\n"_s);
         QCOMPARE(file->shortcuts().size(), 2);
         QVERIFY(!file->failed());
+        // A command in place of an action does not repeat. One in place of a command stays as it was.
+        put(u"config.toml"_s, u"[keybinds]\n\"Mod+Q\" = { action = \"window-close\", locked = true }\n\"Mod+V\" = { action = \"spawn louder\", locked = true }\n"_s);
+        file = CompositorFile::open(false, path(u"config.toml"_s));
+        file->setShortcut(u"Mod+Q"_s, u"files"_s, true);
+        file->setShortcut(u"Mod+V"_s, u"quieter"_s, true);
+        QCOMPARE(after(*file, u"config.toml"_s), u"[keybinds]\n\"Mod+Q\" = { action = \"spawn files\", locked = true, repeat = false }\n\"Mod+V\" = { action = \"spawn quieter\", locked = true }\n"_s);
+    }
+
+    // A file is read while someone writes it: any part of it must do no harm.
+    void cutFiles()
+    {
+        const QString toml = u"[a]\nb = { c = \"d\\u00e9\", \"e f\" = { g = [1, 2] } }\n[[window_rule]]\nmatch.app_id = [\n  \"^x$\",\n]\nh = \"\"\"\n\\\n  i\"\"\"\n"_s;
+        const QString kdl = u"/* a */ b r#\"c\"# (d)e=1 \\\n f { g \"h\\n\"; /-i { j; } }\n"_s;
+        QVERIFY(!(ConfigText::Toml(toml).lines().isEmpty()));
+        for (qsizetype size = 0; size <= std::max(toml.size(), kdl.size()); ++size) {
+            ConfigText::Toml one(toml.left(size));
+            for (const ConfigText::Line &line : one.lines())
+                QVERIFY(one.failed || (line.start < line.end && line.end <= size && (line.section || line.value < line.end)));
+            ConfigText::Kdl other(kdl.left(size));
+            for (const ConfigText::Node &node : other.nodes(0))
+                QVERIFY(other.failed || (node.start < node.end && node.end <= size));
+        }
+        for (const QString &open : { u"a = ["_s, u"a = {"_s, u"[ a."_s, u"a = { a = "_s }) {
+            put(u"config.toml"_s, open.repeated(20000));
+            CompositorFile::open(false, path(u"config.toml"_s))->shortcuts();
+            ConfigText::Toml::read(open.sliced(4).repeated(20000));
+        }
+        ConfigText::Kdl deep(u"a { "_s.repeated(20000));
+        deep.nodes(0);
+        QVERIFY(deep.failed);
     }
 
     void niriSettings()
@@ -183,12 +235,25 @@ private slots:
         QVERIFY(!file->failed());
     }
 
+    // Niri 26: what a shortcut does can be inside "press" or "release".
+    void niriRelease()
+    {
+        put(u"config.kdl"_s, u"binds {\n    Mod {\n        /- press { quit; }\n        release { toggle-overview; }\n    }\n    F9 {\n        press { spawn \"a\" \"on\"; }\n        release { spawn \"a\" \"off\"; }\n    }\n    F8 { release { }; }\n}\n"_s);
+        auto file = CompositorFile::open(true, path(u"config.kdl"_s));
+        QCOMPARE(file->shortcuts().size(), 3);
+        QCOMPARE(file->shortcuts()[0].action, u"toggle-overview"_s);
+        QVERIFY(file->shortcuts()[1].command && file->shortcuts()[1].action == "a on"_L1);
+        file->setShortcut(u"Mod"_s, u"fuzzel"_s, true);
+        file->setShortcut(u"F9"_s, u"close-window"_s, false);
+        QCOMPARE(after(*file, u"config.kdl"_s), u"binds {\n    Mod { release { spawn-sh \"fuzzel\"; }; }\n    F9 { close-window; }\n    F8 { release { }; }\n}\n"_s);
+    }
+
     void niriRest()
     {
         put(u"config.kdl"_s, u"spawn-at-startup \"bar\" \"--a b\"\nspawn-sh-at-startup \"x | y\"\nenvironment {\n    A \"1\"\n    B null\n}\n"
                              "window-rule {\n    match app-id=r#\"^a\\.b$\"#\n    opacity 0.9\n    background-effect { blur true; xray false; }\n    baba-is-float true\n}\n"
                              "window-rule {\n    match is-focused=true\n    match title=\"t\"\n    block-out-from \"screencast\"\n}\n"
-                             "binds {\n    Mod+T hotkey-overlay-title=\"T\" { spawn \"foot\"; }\n    Mod+1 { focus-workspace 1; }\n}\n"_s);
+                             "binds {\n    Mod+T hotkey-overlay-title=\"T\" { spawn \"foot\"; }\n    Mod+1 { focus-workspace 1; }\n    Mod+2 { focus-workspace 2; }\n}\n"_s);
         const QList<Setting> known { { u"blur"_s, u"bool"_s, { u"background-effect"_s, u"blur"_s }, {}, {}, {}, false }, { u"opacity"_s, u"float"_s, { u"opacity"_s }, {}, {}, {}, false },
             { u"hidden"_s, u"bool"_s, { u"block-out-from"_s }, {}, u"screencast"_s, {}, false }, { u"size"_s, u"size"_s, { u"size"_s }, {}, {}, {}, false } };
         auto file = CompositorFile::open(true, path(u"config.kdl"_s));
@@ -220,14 +285,15 @@ private slots:
         const QString text = after(*file, u"config.kdl"_s);
         QVERIFY2(text.contains(u"xray false;"_s) && text.contains(u"baba-is-float true"_s), qPrintable(text));
 
-        QCOMPARE(file->shortcuts().size(), 2);
+        QCOMPARE(file->shortcuts().size(), 3);
         QVERIFY(file->shortcuts()[0].command && file->shortcuts()[0].action == "foot"_L1);
         file->setShortcut(u"mod+t"_s, u"foot -e \"x\""_s, true);
         file->setShortcut(u"Mod+Q"_s, u"close-window"_s, false);
         file->removeShortcut(u"Mod+1"_s);
+        file->setShortcut(u"Mod+2"_s, u"files"_s, true);
         file->removeRule(1);
         const QString last = after(*file, u"config.kdl"_s);
-        QVERIFY2(last.endsWith(u"binds {\n    Mod+T hotkey-overlay-title=\"T\" { spawn-sh \"foot -e \\\"x\\\"\"; }\n    Mod+Q { close-window; }\n}\n\nwindow-rule {\n    match app-id=\"^e$\" title=\"^f$\"\n"
+        QVERIFY2(last.endsWith(u"binds {\n    Mod+T { spawn-sh \"foot -e \\\"x\\\"\"; }\n    Mod+2 repeat=false { spawn-sh \"files\"; }\n    Mod+Q { close-window; }\n}\n\nwindow-rule {\n    match app-id=\"^e$\" title=\"^f$\"\n"
                                 "    background-effect { blur true; }\n    block-out-from \"screencast\"\n}\n"_s), qPrintable(last));
         QVERIFY(!file->failed());
     }
@@ -261,6 +327,15 @@ private slots:
     }
 
     // A spring ignores the milliseconds: the speed is its stiffness.
+    // A start or a shortcut left behind by an application that is gone.
+    void programs()
+    {
+        for (const QString &good : { u"sh"_s, u"env A=1 sh -c true"_s, u"cd /nowhere"_s, u"nothing-like-this; sh"_s, u"~/nothing"_s, u""_s })
+            QVERIFY2(canRun(good), qPrintable(good));
+        for (const QString &gone : { u"nothing-like-this --silent"_s, u"A=1 nothing-like-this"_s, u"/nowhere/app"_s })
+            QVERIFY2(!canRun(gone), qPrintable(gone));
+    }
+
     void speed()
     {
         const auto at = [](const QString &event, const QString &kind, const QString &usual) { return Setting { kind, u"float"_s, { u"animation"_s, event, u"curve"_s }, kind, {}, usual, false }; };

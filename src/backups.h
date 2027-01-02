@@ -25,6 +25,7 @@ public:
 
     QVariantList items() const { return m_items; }
     bool saving() const { return m_saving; }
+    Q_INVOKABLE bool full() const; // no room left where the backups go
     QVariantMap details() const { return m_details; }
 
     QString folder() const;

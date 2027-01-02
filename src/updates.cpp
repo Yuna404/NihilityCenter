@@ -1,9 +1,14 @@
 #include "updates.h"
 
+#include "configtext.h"
+
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QLocale>
 #include <QProcess>
+#include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
 
@@ -25,6 +30,36 @@ QJsonObject Updates::source() const
     const QString node = nodes[lock["root"_L1].toString()]["inputs"_L1]["nihilityos"_L1].toString();
     return nodes[node].toObject();
 }
+
+// ---- In Advance ---- //
+
+// A service of NihilityOS follows this file.
+static QString choice()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/nihilityos/updates"_s;
+}
+
+bool Updates::canPrepare() const
+{
+    return m_available && QFile::exists(qEnvironmentVariable("NIHILITY_CENTER_PREPARE", u"/etc/systemd/user/prepare-update.service"_s));
+}
+
+bool Updates::prepare() const
+{
+    return ConfigText::readText(choice()).trimmed() == "advance"_L1;
+}
+
+void Updates::setPrepare(bool on)
+{
+    const QString file = choice();
+    if (!on)
+        QFile::remove(file);
+    else if (QDir().mkpath(QFileInfo(file).path()))
+        ConfigText::writeText(file, u"advance\n"_s);
+    emit prepareChanged();
+}
+
+// ---- Newest Version ---- //
 
 // Nix downloads the newest version and reads its changelog. Nothing of the configuration changes.
 void Updates::check()

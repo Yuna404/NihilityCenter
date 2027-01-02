@@ -2,6 +2,8 @@
 #include "channels.h"
 #include "forge.h"
 #include "services.h"
+#include "desktop.h"
+#include "trial.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -214,6 +216,12 @@ bool Store::begin()
         setState(u"failed"_s, u"elsewhere"_s);
         return false;
     }
+    // The files of a backup still wait: a change built from the old ones would undo it.
+    if (const QString source = QJsonDocument::fromJson(content(journal()))["source"_L1].toString(); !source.isEmpty()) {
+        m_source = source;
+        setState(u"failed"_s, u"half"_s);
+        return false;
+    }
     if (QSet<QString> keys; readList(keys))
         m_installed = keys;
     return true;
@@ -286,9 +294,10 @@ bool Store::repair()
         const bool started = data.contains("system"_L1) && QFileInfo(systemProfile()).canonicalFilePath() == data["system"_L1].toString();
         // The system of a backup was started just before the interruption: its files follow.
         if (const QString source = data["source"_L1].toString(); !source.isEmpty() && m_setup.valid()) {
-            if (started)
-                QProcess::execute(backupHelper(), { m_setup.flake, u"finish"_s, source, data["backups"_L1].toString() });
-            QFile::remove(journal());
+            const bool copied = !started || QProcess::execute(backupHelper(), { m_setup.flake, u"finish"_s, source, data["backups"_L1].toString() }) == 0;
+            // A full disk, most often: it is tried again the next time, as long as there is something to copy.
+            if (copied || !QFile::exists(source + u"/flake.nix"_s))
+                QFile::remove(journal());
             return true;
         }
         const bool setup = data["setup"_L1].toBool();
@@ -804,6 +813,28 @@ QStringList Store::packages(const QStringList &names) const
         if (names.contains(packageName(path), Qt::CaseInsensitive))
             found << path;
     return found;
+}
+
+// What starts an installed application, empty when it has no window.
+QStringList Store::line(const QString &key, const QString &packageName) const
+{
+    const QString name = key.section(u':', 1);
+    if (key.startsWith("nix:"_L1))
+        return packageName.isEmpty() ? QStringList() : Trial::command(packages({ packageName }));
+    if (key.startsWith("flake:"_L1)) {
+        const QString package = picture(key)[u"package"_s].toString();
+        return package.isEmpty() ? QStringList() : Trial::command({ package });
+    }
+    const QString flatpak = QStandardPaths::findExecutable(u"flatpak"_s);
+    if (!key.startsWith("flathub:"_L1) || flatpak.isEmpty() || !m_systemFlatpaks.contains(name)
+        || QStandardPaths::locate(QStandardPaths::ApplicationsLocation, name + u".desktop"_s).isEmpty())
+        return {};
+    return { flatpak, u"run"_s, name };
+}
+
+bool Store::open(const QString &key, const QString &packageName) const
+{
+    return launchLine(line(key, packageName));
 }
 
 // ---- Changes ---- //
@@ -1375,7 +1406,7 @@ bool Store::startUpdate(const QString &task)
     QStringList files { lockFile() };
     if (task == "goback"_L1)
         files = { m_setup.file, lockFile() };
-    if (task == "shell"_L1)
+    if (task == "shell"_L1 || task == "steam"_L1)
         files = { choicesFile() };
     else if (task == "goback"_L1 && !shell().isEmpty())
         files << choicesFile();
@@ -1421,6 +1452,36 @@ void Store::changeShell(const QString &shell)
         else
             finish(u"failed"_s, u"write"_s);
     });
+}
+
+static const QRegularExpression &steamLine()
+{
+    static const QRegularExpression line(u"^(\\s*steamScale\\s*=\\s*\")([0-9.]*)(\"\\s*;)"_s, QRegularExpression::MultilineOption);
+    return line;
+}
+
+QString Store::steamSize() const
+{
+    if (!m_setup.valid() || QStandardPaths::findExecutable(u"steam"_s).isEmpty())
+        return {};
+    const QRegularExpressionMatch found = steamLine().match(QString::fromUtf8(content(choicesFile())));
+    // "1" comes from the first installer: nobody chose it, and NihilityOS follows the screen with it too.
+    return !found.hasMatch() ? QString() : found.captured(2).isEmpty() || found.captured(2) == "1"_L1 ? u"auto"_s : found.captured(2);
+}
+
+void Store::changeSteamSize(const QString &size)
+{
+    static const QRegularExpression number(u"^(auto|[1-4](\\.[0-9]{1,2})?)$"_s);
+    if (const QString now = steamSize(); now.isEmpty() || size == now || !number.match(size).hasMatch() || !startUpdate(u"steam"_s))
+        return;
+    QString text = QString::fromUtf8(content(choicesFile()));
+    const QRegularExpressionMatch found = steamLine().match(text);
+    text.replace(found.capturedStart(2), found.capturedLength(2), size == "auto"_L1 ? QString() : size);
+    if (!found.hasMatch() || !writeFile(choicesFile(), text.toUtf8())) {
+        finish(u"failed"_s, u"write"_s);
+        return;
+    }
+    build();
 }
 
 // An old CachyOS kernel can leave the internet: the one of NihilityOS can be gone.
@@ -1681,7 +1742,7 @@ QProcess *Store::startHelper(const QString &program, const QStringList &argument
 
 void Store::finishActivation(int code)
 {
-    if (!m_task.isEmpty() && !updating() && !rebuilding() && !switching()) {
+    if (!m_task.isEmpty() && !updating() && !rebuilding() && !switching() && !sizing()) {
         looked(code);
         return;
     }
@@ -1729,6 +1790,9 @@ void Store::finish(const QString &state, const QString &problem)
             saveHistory(m_saved.first().content);
         m_saved.clear();
         QFile::remove(journal());
+        // What was downloaded in advance is installed, or the person left it: the disk gets its place back.
+        if (updating())
+            QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + u"/nihilityos/next-version"_s);
         QSet<QString> left;
         if (!m_remove.isEmpty() && readList(left)) {
             QSet<QString> applications;
@@ -1790,11 +1854,12 @@ void Store::setState(const QString &state, const QString &problem)
 void Store::appendLog(const QByteArray &data)
 {
     static const QRegularExpression colors(u"\x1b\\[[0-9;?]*[A-Za-z]"_s);
-    QString text = QString::fromUtf8(data).remove(colors);
+    const QString read = m_letters(data); // a letter like "é" can come in two parts
+    QString text = QString(read).remove(colors);
     text.replace(u'\r', u'\n');
     m_log += text;
     // The console only shows the end.
-    m_painted += QString::fromUtf8(data).replace(u'\r', u'\n');
+    m_painted += QString(read).replace(u'\r', u'\n');
     if (m_painted.size() > 40000)
         m_painted = m_painted.sliced(m_painted.indexOf(u'\n', m_painted.size() - 20000) + 1);
     if (m_log.size() > 200000)

@@ -21,6 +21,8 @@ class Gaming : public QObject {
     // False when the file belongs to the configuration of NixOS.
     Q_PROPERTY(bool writable READ writable NOTIFY changed)
     Q_PROPERTY(bool failed READ failed NOTIFY changed)
+    // True once the games were looked for.
+    Q_PROPERTY(bool searched READ searched NOTIFY changed)
 
 public:
     explicit Gaming(QObject *parent = nullptr);
@@ -32,6 +34,7 @@ public:
     QString performance() const;
     bool writable() const { return m_writable; }
     bool failed() const { return m_failed; }
+    bool searched() const { return m_searched; }
 
     // Reads the file again: it can be edited by hand.
     Q_INVOKABLE void refresh();
@@ -40,6 +43,8 @@ public:
     Q_INVOKABLE void findGames();
     // The same for one game of Steam, by its number. It wins over the ones of every game.
     Q_INVOKABLE void setGame(const QString &id, const QVariantMap &variables);
+    // Steam starts it, and opens first when it is closed. False without Steam.
+    Q_INVOKABLE bool play(const QString &id) const;
     // The service of NihilityOS sees the change by itself. "always" takes the file away.
     Q_INVOKABLE void setPerformance(const QString &when);
     Q_INVOKABLE void copy(const QString &text);
@@ -57,6 +62,7 @@ signals:
     void changed();
 
 private:
+    static QVariantList lookForGames();
     void write(const QString &part, const QVariantMap &variables);
     void reload();
 
@@ -67,4 +73,6 @@ private:
     QVariantMap m_everywhere;
     bool m_writable = true;
     bool m_failed = false;
+    bool m_looking = false;
+    bool m_searched = false;
 };

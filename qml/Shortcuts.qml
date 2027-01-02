@@ -23,7 +23,7 @@ TunePage {
             found.set(id, line);
         }
         return [...found.values()].map(line => line.numbers.length > 1 ? Object.assign(line, { text: Tr.t("keySeries-" + line.series).arg(Math.min(...line.numbers)).arg(Math.max(...line.numbers)) }) : line)
-            .filter(line => query === "" || (line.text + " " + line.shortcuts.map(one => one.keys + " " + Tr.keys(one.keys).join(" ") + " " + one.action).join(" ")).toLowerCase().includes(query));
+            .filter(line => query === "" || Tr.has(line.text + " " + line.shortcuts.map(one => one.keys + " " + Tr.keys(one.keys).join(" ") + " " + one.action).join(" "), query));
     }
 
     readonly property string first: groups.find(group => lines.some(line => line.group === group[0]))?.[0] ?? ""
@@ -41,8 +41,8 @@ TunePage {
         const known = compositor.commands.find(one => action.includes(one[0]));
         if (known)
             return { text: Tr.t((Tr.words["act-" + known[1]] ? "act-" : "cmd-") + known[1]), group: known[2], number: 0, series: "", icon: "", known: "command " + known[1] };
-        const program = compositor.apps.find(app => app.command.split(" ")[0].split("/").pop() === action.split(" ")[0].split("/").pop());
-        return program ? { text: Tr.t("keyOpens").arg(program.name), group: "apps", number: 0, series: "", icon: program.icon } : { text: Tr.t("keyRuns").arg(action), group: "other", number: 0, series: "", icon: "" };
+        const program = compositor.apps.find(app => !app.command.includes("://") && app.command.split(" ")[0].split("/").pop() === action.split(" ")[0].split("/").pop());
+        return program ? { text: Tr.t("keyOpens").arg(program.name), group: "apps", number: 0, series: "", icon: program.icon } : { text: Tr.t(compositor.runnable(action) ? "keyRuns" : "keyGone").arg(action), group: "other", number: 0, series: "", icon: "" };
     }
     function told(shortcut) { return about(shortcut).text; }
 
@@ -85,7 +85,7 @@ TunePage {
         Flow { id: place; anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: Math.round(parent.width * 0.52); layoutDirection: Qt.RightToLeft; spacing: 4 }
     }
 
-    Field { width: Math.min(420, parent.width); placeholderText: Tr.t("keySearch"); onTextChanged: root.query = text.trim().toLowerCase() }
+    Field { finder: true; width: Math.min(420, parent.width); placeholderText: Tr.t("keySearch"); Accessible.name: placeholderText; onTextChanged: root.query = text.trim() }
 
     Repeater {
         model: root.groups

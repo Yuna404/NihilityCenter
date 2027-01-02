@@ -5,6 +5,7 @@ import QtQuick.Controls.Basic
 Popup {
     y: -height - 6
     padding: 6
+    focus: true // Tab goes through the menu
     margins: 8 // never past the edge of the window
     transformOrigin: Popup.BottomLeft
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent

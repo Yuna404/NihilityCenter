@@ -87,6 +87,7 @@ QString seed(bool niri)
 QList<Node> Kdl::nodes(qsizetype from, qsizetype *stop)
 {
     m_at = from;
+    const Depth depth(&m_depth, &failed);
     QList<Node> list;
     while (!failed) {
         blank(true);
@@ -255,7 +256,9 @@ QList<Line> Toml::lines()
         line.value = m_at;
         QList<Line> inside;
         value(&inside, line);
-        line.end = m_at;
+        // A file cut in the middle: its end is the limit.
+        failed |= m_at <= line.value;
+        line.end = m_at = std::min(m_at, m_text.size());
         while (line.end > line.start && m_text[line.end - 1].isSpace())
             --line.end;
         list << line << inside;
@@ -345,6 +348,7 @@ QStringList Toml::key()
 // Goes over a value. The settings of a table between braces are given too.
 void Toml::value(QList<Line> *inside, const Line &parent)
 {
+    const Depth depths(&m_depth, &failed);
     if (inside && m_at < m_text.size() && m_text[m_at] == u'{') {
         ++m_at;
         while (!failed) {
@@ -365,7 +369,8 @@ void Toml::value(QList<Line> *inside, const Line &parent)
             line.value = m_at;
             QList<Line> deeper;
             value(&deeper, line);
-            line.end = m_at;
+            failed |= m_at <= line.value;
+            line.end = m_at = std::min(m_at, m_text.size());
             while (line.end > line.start && m_text[line.end - 1].isSpace())
                 --line.end;
             *inside << line << deeper;
@@ -395,6 +400,7 @@ void Toml::value(QList<Line> *inside, const Line &parent)
 
 QVariant Toml::content()
 {
+    const Depth depth(&m_depth, &failed);
     blank();
     if (m_at >= m_text.size())
         return {};

@@ -25,7 +25,8 @@ class Compositor : public QObject {
     Q_PROPERTY(QStringList startup READ startup NOTIFY changed)
     Q_PROPERTY(QVariantList environment READ environment NOTIFY changed)
     Q_PROPERTY(QVariantList shortcuts READ shortcuts NOTIFY changed)
-    Q_PROPERTY(QVariantList windows READ windows NOTIFY windowsChanged) // the open ones
+    Q_PROPERTY(QVariantList windows READ windows NOTIFY windowsChanged) // the open ones, without doubles
+    Q_PROPERTY(int windowCount READ windowCount NOTIFY windowsChanged) // all of them
     Q_PROPERTY(QVariantList apps READ apps NOTIFY loaded)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
     // "", "locked", "broken", "refused", "other" or "moved"
@@ -51,6 +52,7 @@ public:
     QVariantList environment() const { return m_state.environment; }
     QVariantList shortcuts() const { return m_state.shortcuts; }
     QVariantList windows() const { return m_windows; }
+    int windowCount() const { return m_windowCount; }
     QVariantList apps() const { return m_apps; }
     bool canUndo() const { return !m_history.isEmpty(); }
     QString problem() const { return m_problem; }
@@ -58,6 +60,7 @@ public:
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void refreshWindows();
+    Q_INVOKABLE void refreshPointers(); // after a new theme
     Q_INVOKABLE void set(const QString &id, const QVariant &value);
     Q_INVOKABLE void setAll(const QVariantMap &values);
     // What makes a look: the spaces, the blur, the animations, the pointer. The colors are not there, they follow the wallpaper.
@@ -85,6 +88,8 @@ public:
     Q_INVOKABLE static QString expression(const QStringList &names);
     Q_INVOKABLE static QString containing(const QString &text);
     Q_INVOKABLE QVariantMap who(const QString &expression);
+    // See canRun.
+    Q_INVOKABLE static bool runnable(const QString &command);
     // The name of the application, without the signs of its regular expression.
     Q_INVOKABLE static QString plain(const QString &expression);
 
@@ -155,6 +160,7 @@ private:
     QVariantList m_apps;
     QHash<QString, QVariantMap> m_who;
     QVariantList m_windows;
+    int m_windowCount = 0;
     QList<Setting> m_settings;
     QList<Setting> m_ruleSettings;
     State m_state;

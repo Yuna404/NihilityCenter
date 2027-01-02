@@ -7,8 +7,10 @@ TunePage {
     title: Tr.t("defaults")
     text: Tr.t("dfText")
     compositing: false
+    cards: true
+    problem: defaults.problem ? Tr.t("dfProblem-" + defaults.problem) : ""
     ready: true
-    actions: PushButton { visible: defaults.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: defaults.undo() }
+    actions: UndoButton { of: defaults }
 
     readonly property var found: { defaults.kinds; return defaults.search(search.text); }
 
@@ -16,9 +18,8 @@ TunePage {
     // An application can be installed, or chosen elsewhere, while the page is open.
     Connections { target: Qt.application; function onStateChanged() { if (Qt.application.state === Qt.ApplicationActive) defaults.refresh(); } }
 
-    Note { visible: defaults.problem !== ""; text: defaults.problem ? Tr.t("dfProblem-" + defaults.problem) : "" }
 
-    Field { id: search; width: Math.min(parent.width, 420); implicitHeight: 42; placeholderText: Tr.t("dfSearch"); Accessible.name: placeholderText; Keys.onEscapePressed: clear() }
+    Field { id: search; finder: true; width: Math.min(parent.width, 420); implicitHeight: 42; placeholderText: Tr.t("dfSearch"); Accessible.name: placeholderText }
 
     TuneCard {
         visible: search.text.trim() !== ""
@@ -50,9 +51,7 @@ TunePage {
                 Accessible.name: text + ", " + who.text
                 onClicked: sheet.show(kind.id)
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                ToolTip.visible: hovered && !kind.chosen && !!kind.app.id
-                ToolTip.text: Tr.t("dfAuto")
-                ToolTip.delay: 600
+                Hint { shown: card.hovered && !kind.chosen && !!kind.app.id; text: Tr.t("dfAuto") }
                 background: Rectangle {
                     radius: 18
                     color: card.hovered ? theme.cardHover : theme.card

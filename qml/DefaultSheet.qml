@@ -111,7 +111,7 @@ Sheet {
         Row {
             anchors.right: parent.right
             spacing: 10
-            PushButton { visible: defaults.canUndo; kind: "soft"; text: Tr.t("cmpUndo"); onClicked: defaults.undo() }
+            UndoButton { of: defaults }
             PushButton { text: Tr.t("close"); onClicked: sheet.close() }
         }
     }

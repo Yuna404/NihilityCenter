@@ -25,6 +25,7 @@
     {
         "id": "smooth",
         "items": [
+            {"name": "__NV_PRIME_RENDER_OFFLOAD", "kind": "switch", "protons": "all", "value": "1", "gpu": "nvidia", "program": "nvidia-offload", "with": {"__NV_PRIME_RENDER_OFFLOAD_PROVIDER": "NVIDIA-G0", "__GLX_VENDOR_LIBRARY_NAME": "nvidia", "__VK_LAYER_NV_optimus": "NVIDIA_only"}},
             {"name": "PROTON_FRAME_RATE", "kind": "number", "protons": "wineland"},
             {"name": "DXVK_FRAME_RATE", "kind": "number", "protons": "cachyos ge"},
             {"name": "PROTON_DXVK_LOWLATENCY", "kind": "switch", "protons": "wineland cachyos", "value": "1"},

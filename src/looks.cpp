@@ -462,7 +462,8 @@ QStringList Looks::wear(const QString &shell, const QJsonObject &look, const QSt
         const bool paint = look["icons"_L1]["painted"_L1].toBool();
         if (!shell.isEmpty() && !IconThemes::setPainted(shell, paint).isEmpty() && paint && !missed.contains(u"colors"_s))
             missed << u"colors"_s;
-        if (!IconThemes::use(shell, theme, !light).isEmpty())
+        // A theme already in use needs nothing, even when its folder is not found.
+        if (!IconThemes::use(shell, theme, !light).isEmpty() && IconThemes::family(IconThemes::inUse()) != theme)
             missed << u"icons"_s;
     }
     return missed;
