@@ -418,6 +418,7 @@ void Application::openOther(const QString &id, const QString &page)
     }
     connect(front, &QWaylandWindow::xdgActivationTokenCreated, process, start, Qt::SingleShotConnection);
     front->requestXdgActivationToken(wayland->lastInputSerial());
+    QTimer::singleShot(500, process, [start]() mutable { start({}); }); // a desktop that never answers
 }
 
 QByteArray Application::configuration() const
