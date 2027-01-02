@@ -45,26 +45,36 @@ TunePage {
         width: parent.width
         columns: Math.max(2, Math.floor((width + 14) / 254))
         spacing: 14
+        readonly property real place: { root.view.contentHeight; return mapToItem(root.view.contentItem, 0, 0).y; }
         Repeater {
             model: root.shown
-            AbstractButton {
-                id: tile
+            Loader {
+                id: spot
                 required property var modelData
-                readonly property string own: root.summary(modelData.variables)
+                required property int index
                 width: (grid.width - (grid.columns - 1) * grid.spacing) / grid.columns
-                height: image.height + 58
-                text: modelData.name
-                Accessible.description: own
-                onClicked: sheet.ask(modelData.id)
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                background: Rectangle { radius: 14; color: tile.hovered ? theme.cardHover : theme.card; border.width: tile.visualFocus ? 2 : 1; border.color: tile.visualFocus || tile.hovered || tile.own !== "" ? theme.colors.accent : theme.colors.border; Behavior on color { ColorAnimation { duration: Motion.quick } } }
-                contentItem: Item {
-                    Banner { id: image; x: 6; y: 6; width: parent.width - 12; height: Math.round(width * 215 / 460); game: tile.modelData }
-                    Column {
-                        anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; top: image.bottom; topMargin: 7 }
-                        spacing: 2
-                        Text { width: parent.width; text: tile.modelData.name; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; textFormat: Text.PlainText }
-                        Text { width: parent.width; text: tile.own || Tr.t(tile.modelData.wineland ? "gaSame" : "gaOtherProton"); color: tile.own ? theme.colors.accent : theme.quiet; font.pixelSize: 12; elide: Text.ElideRight }
+                height: Math.round((width - 12) * 215 / 460) + 58
+                // With hundreds of games, only the ones near the screen exist.
+                readonly property real far: grid.place + Math.floor(index / grid.columns) * (height + grid.spacing) - root.view.contentY
+                sourceComponent: far < root.view.height * 2 && far + height > -root.view.height ? whole : null
+                readonly property Component whole: AbstractButton {
+                    id: tile
+                    width: spot.width
+                    height: spot.height
+                    readonly property string own: root.summary(spot.modelData.variables)
+                    text: spot.modelData.name
+                    Accessible.description: own
+                    onClicked: sheet.ask(spot.modelData.id)
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    background: Rectangle { radius: 14; color: tile.hovered ? theme.cardHover : theme.card; border.width: tile.visualFocus ? 2 : 1; border.color: tile.visualFocus || tile.hovered || tile.own !== "" ? theme.colors.accent : theme.colors.border; Behavior on color { ColorAnimation { duration: Motion.quick } } }
+                    contentItem: Item {
+                        Banner { id: image; x: 6; y: 6; width: parent.width - 12; height: Math.round(width * 215 / 460); game: spot.modelData }
+                        Column {
+                            anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; top: image.bottom; topMargin: 7 }
+                            spacing: 2
+                            Text { width: parent.width; text: spot.modelData.name; color: theme.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; textFormat: Text.PlainText }
+                            Text { width: parent.width; text: tile.own || Tr.t(spot.modelData.wineland ? "gaSame" : "gaOtherProton"); color: tile.own ? theme.colors.accent : theme.quiet; font.pixelSize: 12; elide: Text.ElideRight }
+                        }
                     }
                 }
             }
