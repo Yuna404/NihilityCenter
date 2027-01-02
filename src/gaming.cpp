@@ -63,7 +63,14 @@ Gaming::Gaming(QObject *parent)
 {
     QFile list(u":/qt/qml/NihilityCenter/data/variables.json"_s);
     if (list.open(QIODevice::ReadOnly))
-        m_groups = QJsonDocument::fromJson(list.readAll()).array().toVariantList();
+        for (const QJsonValue &value : QJsonDocument::fromJson(list.readAll()).array()) {
+            QVariantMap group = value.toVariant().toMap();
+            QVariantList items = group[u"items"_s].toList();
+            // nvidia-offload: only computers with two cards have it.
+            items.removeIf([](const QVariant &item) { const QString program = item.toMap()[u"program"_s].toString(); return !program.isEmpty() && QStandardPaths::findExecutable(program).isEmpty(); });
+            group[u"items"_s] = items;
+            m_groups << group;
+        }
     refresh();
 }
 

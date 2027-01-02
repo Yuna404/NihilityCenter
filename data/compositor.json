@@ -85,6 +85,8 @@
     {"id": "switcher", "page": "windows", "group": "overview", "umbriel": "overview.switcher.style"},
     {"id": "cheatsheet", "page": "windows", "group": "overview", "umbriel": "general.show_cheatsheet", "niri": {"path": "hotkey-overlay/skip-at-startup", "type": "bool", "default": false, "kind": "flag", "opposite": true}},
     {"id": "shotPath", "page": "windows", "group": "shots", "umbriel": "screenshot.path", "niri": {"path": "screenshot-path", "type": "string", "default": "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"}},
+    {"id": "gameScreen", "page": "screens", "group": "oldApps", "umbriel": "general.xwayland_primary_output"},
+    {"id": "oldSharp", "page": "screens", "group": "oldApps", "umbriel": "general.xwayland_native_resolution"},
     {"id": "kbLayout", "values": ["", "fr", "be", "ch", "ca", "us", "gb", "de", "es", "it", "pt", "br", "nl", "pl", "se", "no", "dk", "fi", "ru", "ua", "tr", "jp", "fr,us", "us,fr"], "page": "input", "group": "keyboard", "umbriel": "input.keyboard.layout", "niri": {"path": "input/keyboard/xkb/layout", "type": "string", "default": ""}},
     {"id": "kbVariant", "page": "input", "group": "keyboard", "umbriel": "input.keyboard.variant", "niri": {"path": "input/keyboard/xkb/variant", "type": "string", "default": ""}},
     {"id": "kbOptions", "page": "input", "group": "keyboard", "umbriel": "input.keyboard.options", "niri": {"path": "input/keyboard/xkb/options", "type": "string", "default": ""}},

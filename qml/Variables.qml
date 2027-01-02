@@ -26,8 +26,11 @@ Item {
     readonly property var opposites: ({ DXVK_HDR: "DXVK_NO_HDR", DXVK_NO_HDR: "DXVK_HDR" })
     function put(item, value) {
         const other = value === "" ? "" : opposites[item.name] ?? "";
+        const company = Object.assign({}, item.with ?? {}); // what goes in and out with it
+        if (value === "")
+            Object.keys(company).forEach(name => company[name] = "");
         if (everywhere) {
-            const one = {};
+            const one = company;
             one[item.name] = value;
             if (values[other])
                 one[other] = "";
@@ -36,6 +39,8 @@ Item {
         }
         const next = Object.assign({}, chosen);
         delete next[other];
+        for (const name in company)
+            value === "" ? delete next[name] : next[name] = company[name];
         if (value === "")
             delete next[item.name];
         else
