@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_options(-Wall -Wextra)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2 Network Concurrent DBus Widgets Svg ShaderTools)
+find_package(Qt6 REQUIRED COMPONENTS GuiPrivate Quick QuickControls2 Network Concurrent DBus Widgets Svg ShaderTools)
 find_package(ZLIB REQUIRED)
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -62,7 +62,7 @@ set_source_files_properties(qml/Tr.qml qml/Motion.qml qml/PresetList.qml qml/Edi
 
 qt_add_qml_module(nihility-center URI NihilityCenter QML_FILES ${QML_FILES} RESOURCES data/compositor.json data/featured.json data/filetypes.json data/matches.json data/services.json data/templates.json data/iconthemes.json data/protons.json data/variables.json data/options.nix data/nihility-center.svg ${APP_ICONS} data/acheron.png ${LOGOS} ${FOLDERS})
 qt_add_shaders(nihility-center shaders PREFIX /qt/qml/NihilityCenter FILES qml/glass.frag OUTPUTS glass.frag.qsb)
-target_link_libraries(nihility-center PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::DBus Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
+target_link_libraries(nihility-center PRIVATE Qt6::GuiPrivate Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::DBus Qt6::Widgets Qt6::Svg ZLIB::ZLIB)
 
 include(GNUInstallDirs)
 install(TARGETS nihility-center RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

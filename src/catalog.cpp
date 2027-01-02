@@ -435,15 +435,18 @@ Index buildIndex(QList<App> nix, const QList<App> &flathub)
         std::tie(app.parent, app.edition) = editionOf(app, attributes);
     for (App &app : nix) {
         // backintime and backintime-qt point to each other: the shorter name is the usual one.
-        if (const App *above = attributes.value(app.parent); above && above->parent == app.attribute && app.attribute.size() < above->attribute.size()) {
+        if (const App *above = attributes.value(app.parent); above && above->parent == app.attribute
+            && std::pair(app.attribute.size(), app.attribute) < std::pair(above->attribute.size(), above->attribute)) {
             app.parent.clear();
             app.edition.clear();
         }
     }
     for (App &app : nix) {
         // gimp3-with-plugins is the same as gimp-with-plugins, which is an edition of gimp.
-        for (const App *above = attributes.value(app.parent); above && !above->parent.isEmpty() && above->parent != app.attribute; above = attributes.value(app.parent))
-            app.parent = above->parent;
+        // A few steps only: a circle would never end.
+        for (int i = 0; i < 5; ++i)
+            if (const App *above = attributes.value(app.parent); above && !above->parent.isEmpty() && above->parent != app.attribute)
+                app.parent = above->parent;
     }
 
     // https://usebottles.com/blog/an-open-letter

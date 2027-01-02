@@ -20,6 +20,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QWindow>
+#include <qpa/qplatformwindow_p.h>
 
 #include <unistd.h>
 
@@ -194,7 +195,8 @@ bool Application::start(bool hidden, const QString &page)
     QLocalSocket other;
     other.connectToServer(name);
     if (other.waitForConnected(300)) {
-        other.write("open " + page.toUtf8());
+        // The right to come in front, that the launcher gives to the program that it starts.
+        other.write("open " + page.toUtf8() + '\n' + qgetenv("XDG_ACTIVATION_TOKEN"));
         other.waitForBytesWritten(300);
         return false;
     }
@@ -204,9 +206,11 @@ bool Application::start(bool hidden, const QString &page)
     connect(&m_server, &QLocalServer::newConnection, this, [this] {
         QLocalSocket *client = m_server.nextPendingConnection();
         client->waitForReadyRead(200);
-        const QString page = QString::fromUtf8(client->read(200)).section(u' ', 1);
+        const QList<QByteArray> lines = client->read(1000).split('\n');
         client->deleteLater();
-        open(page);
+        if (const QByteArray token = lines.value(1); !token.isEmpty())
+            qputenv("XDG_ACTIVATION_TOKEN", token); // Qt takes it there
+        open(QString::fromUtf8(lines.first()).section(u' ', 1));
     });
 
     m_store.recover();
@@ -383,18 +387,35 @@ QVariantList Application::others() const
 // They are all in the folder of this one. After an update, the installed ones are newer.
 void Application::openOther(const QString &id, const QString &page)
 {
-    QProcess process;
-    process.setProgram(QCoreApplication::applicationDirPath() + u'/' + id);
+    QString program = QCoreApplication::applicationDirPath() + u'/' + id;
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     if (m_renewed && QFileInfo(installed(id)).isExecutable()) {
-        process.setProgram(installed(id));
-        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        program = installed(id);
         for (const QString &name : { u"NIHILITY_CENTER_ACTIVATE"_s, u"NIHILITY_CENTER_BACKUP"_s, u"NIHILITY_CENTER_CLEAN"_s })
             environment.remove(name);
-        process.setProcessEnvironment(environment);
     }
+    auto *process = new QProcess(this);
+    process->setProgram(program);
     if (!page.isEmpty())
-        process.setArguments({ u"--open"_s, page });
-    process.startDetached();
+        process->setArguments({ u"--open"_s, page });
+    auto start = [process, environment](const QString &token) mutable {
+        if (!token.isEmpty())
+            environment.insert(u"XDG_ACTIVATION_TOKEN"_s, token);
+        process->setProcessEnvironment(environment);
+        process->startDetached();
+        process->deleteLater();
+    };
+    // Its window can be on another desktop: only the one in front can let it come.
+    using namespace QNativeInterface::Private;
+    QWindow *window = QGuiApplication::focusWindow();
+    auto *front = window ? window->nativeInterface<QWaylandWindow>() : nullptr;
+    const auto *wayland = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+    if (!front || !wayland) {
+        start({});
+        return;
+    }
+    connect(front, &QWaylandWindow::xdgActivationTokenCreated, process, start, Qt::SingleShotConnection);
+    front->requestXdgActivationToken(wayland->lastInputSerial());
 }
 
 QByteArray Application::configuration() const
