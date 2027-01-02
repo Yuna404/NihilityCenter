@@ -32,7 +32,7 @@ class Templates : public QObject {
         QString project;
         QString commit;
         bool native = false;
-        QHash<QString, QString> looks = {}; // where the picture of an application is: a name of icon, or a site
+        QHash<QString, QString> looks = {}; // where the picture of an application is: a name of icon, a site, or the picture itself
         QString folder() const;
         bool ready() const;
     };

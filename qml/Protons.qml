@@ -22,8 +22,8 @@ TunePage {
     Note { visible: protons.steam && protons.twintail; good: true; text: Tr.t("prTwintail") }
 
     // The model is only the numbers, so an opened card stays open when the list changes.
-    Repeater { model: root.places.first.length; ProtonCard { required property int index; first: true; family: protons.families[root.places.first[index]]; onRemoveAsked: folder => sheet.ask(folder) } }
-    Repeater { model: root.places.good.length; ProtonCard { required property int index; family: protons.families[root.places.good[index]]; onRemoveAsked: folder => sheet.ask(folder) } }
+    Repeater { model: root.places.first.length; ProtonCard { required property int index; first: true; family: protons.families[root.places.first[index]]; onRemoveAsked: folder => sheet.ask(folder); onNotesAsked: version => notes.show(family, version) } }
+    Repeater { model: root.places.good.length; ProtonCard { required property int index; family: protons.families[root.places.good[index]]; onRemoveAsked: folder => sheet.ask(folder); onNotesAsked: version => notes.show(family, version) } }
 
     Rectangle {
         width: parent.width
@@ -54,7 +54,7 @@ TunePage {
             anchors { left: parent.left; right: parent.right; top: more.bottom; topMargin: 8; leftMargin: 20; rightMargin: 20 }
             spacing: 12
             Note { text: Tr.t("prOthersText") }
-            Repeater { model: root.places.other.length; ProtonCard { required property int index; plain: true; family: protons.families[root.places.other[index]]; onRemoveAsked: folder => sheet.ask(folder) } }
+            Repeater { model: root.places.other.length; ProtonCard { required property int index; plain: true; family: protons.families[root.places.other[index]]; onRemoveAsked: folder => sheet.ask(folder); onNotesAsked: version => notes.show(family, version) } }
         }
     }
 
@@ -73,6 +73,44 @@ TunePage {
                 spacing: 10
                 PushButton { kind: "soft"; text: Tr.t("cancel"); onClicked: sheet.close() }
                 PushButton { kind: "danger"; text: Tr.t("prRemove"); onClicked: { protons.remove(sheet.folder); sheet.close(); } }
+            }
+        }
+    }
+
+    // What is new in the latest version, in the words of its author.
+    Sheet {
+        id: notes
+        property string title: ""
+        property string body: ""
+        property string page: ""
+        function show(family, version) {
+            notes.title = Tr.t("pr-" + family.id) + "  ·  " + version.name;
+            notes.body = protons.notes(family.id, version.tag);
+            notes.page = family.page + "/releases/tag/" + encodeURIComponent(version.tag);
+            view.contentY = 0;
+            open();
+        }
+        width: Math.min(680, (parent?.width ?? 700) - 60)
+        contentItem: Column {
+            spacing: 14
+            Text { id: name; width: parent.width; text: notes.title; color: theme.colors.text; font.pixelSize: 20; font.weight: Font.Bold; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
+            Text { id: aside; width: parent.width; text: Tr.t(notes.body ? "prNotesText" : "prNotesNone"); color: theme.quiet; font.pixelSize: 13; wrapMode: Text.WordWrap }
+            Flickable {
+                id: view
+                visible: notes.body !== ""
+                width: parent.width
+                height: Math.min(contentHeight, (notes.parent?.height ?? 600) - name.height - aside.height - 200)
+                contentHeight: words.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { }
+                Text { id: words; width: parent.width - 14; text: notes.body; color: theme.colors.text; font.pixelSize: 14; lineHeight: 1.1; textFormat: Text.MarkdownText; wrapMode: Text.Wrap }
+            }
+            Row {
+                anchors.right: parent.right
+                spacing: 10
+                PushButton { kind: "soft"; text: Tr.t("prNotesPage"); onClicked: Qt.openUrlExternally(notes.page) }
+                PushButton { text: Tr.t("close"); onClicked: notes.close() }
             }
         }
     }

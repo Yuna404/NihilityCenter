@@ -110,7 +110,8 @@ To add one: its name and boxes in `data/services.json`, what it turns on in `nix
 
 This category has the name of the compositor that is running, and shows only what it can do.
 
-- *Look*, *Windows* and *Keyboard and mouse* hold the common settings, with a drawing of the result. The rarer ones are only in the files, and stay as they are. The themes of the pointer are the ones in `~/.icons`, the `icons` folders of the system and `XCURSOR_PATH`.
+- *Look*, *Cursors*, *Windows* and *Keyboard and mouse* hold the common settings, with a drawing of the result. The rarer ones are only in the files, and stay as they are. The themes of the pointer are the ones in `~/.icons`, the `icons` folders of the system and `XCURSOR_PATH`.
+- A zip or a folder of Windows cursors (`.ani`, `.cur`, `install.inf`) is converted in `~/.icons`, in five sizes, and used at once. Nothing in it runs, a zip is only read in memory, and a theme that we did not make is never replaced.
 - *Window rules*: choose one or several applications, then what they do: blur, opacity, size, workspace... The rules for windows that are not in the menu are under *Special rules*. A condition that cannot be shown is kept, and an expression that was not touched is written back as it was.
 - *Animations*: the speed and the style of all the movements, or of one of them. With Umbriel the speed of a spring is its stiffness, so this is what changes; Niri has one speed for everything.
 - *Folders* (*Dossiers*): the theme of the icons of the whole computer, with what each one looks like. With DankMaterialShell it is a setting of the shell, that gives it to GTK and Qt. Otherwise the files of GTK, of qt5ct, qt6ct, KDE and qtengine are written, all of them or none. With Noctalia, the box for the colors of the wallpaper adds `~/.config/noctalia/nihility_folders.toml`: Noctalia then calls `nihility-center --paint-folders` at each change of color, which makes a small theme `<name>-nihility-<number>` on top of the real one in `~/.local/share/icons`. The colors to replace in each pack (`src/folderpaint.cpp`) come from DankMaterialShell (MIT License, Copyright 2025 Avenge Media LLC); a pack that is not in the list keeps its own. The themes to install are in `data/iconthemes.json`; their pictures in `data/folders` come from these themes, under their own licenses (GPL-3 or public domain).
@@ -295,6 +296,7 @@ output_path = "~/.config/nihility-center/theme.json"
 | `src/compositorfile.cpp` | Changes settings, rules and shortcuts in the files of Niri and Umbriel |
 | `src/configtext.cpp` | Finds these files, and reads KDL and TOML |
 | `src/iconthemes.cpp` | The Folders page: finds the themes of icons, and puts one everywhere |
+| `src/pointers.cpp` | Converts the cursors of Windows |
 | `src/folderpaint.cpp` | The folders in the colors of the wallpaper with Noctalia |
 | `src/looks.cpp` | The Full looks page: keeps, puts on, sends and receives a look. `clean()` decides what a file of somebody else can hold |
 | `src/templates.cpp` | The Matugen page: downloads the templates, turns them on and off |

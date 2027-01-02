@@ -1,4 +1,5 @@
 #include "../src/gaming.h"
+#include "../src/markdown.h"
 #include "../src/protons.h"
 #include "../src/shaders.h"
 
@@ -63,6 +64,16 @@ class TestGaming : public QObject {
     QString m_tools;
 
 private slots:
+    void notes()
+    {
+        QCOMPARE(plainMarkdown(u"## New\r\n![a](https://x/y.png)- **one** [two](https://x)\n<!-- no\nno --><img\n src='https://x/y.png'>1 < 2"_s), u"#### New\n- **one** two\n1 < 2"_s);
+        QCOMPARE(plainMarkdown(u"```\n# kept\n```"_s), u"```\n# kept\n```"_s);
+        // What would show a picture of another server.
+        for (const auto text : { "<<b>img src=x>", "!![a](b)[c](https://x)", "![a][b]\n\n[b]: https://x", "!<b></b>[a](https://x)", "<i<b>mg src=x>" }) {
+            const QString plain = plainMarkdown(QString::fromUtf8(text));
+            QVERIFY2(!plain.contains("!["_L1) && !plain.contains(QRegularExpression(u"<[a-z]"_s)), qPrintable(plain));
+        }
+    }
     void initTestCase()
     {
         qputenv("HOME", m_home.path().toUtf8());

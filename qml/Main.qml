@@ -14,9 +14,12 @@ ApplicationWindow {
     readonly property var pagesHere: ({
         "nihility-store": [["discover", "home"], ["browse", "grid"], ["flakes", "flake"], ["appimages", "package"], ["installed", "check"]],
         "nihility-center": [["overview", "computer"]].concat(updates.available ? [["updates", "sync"]] : [], [["defaults", "open"], ["backup", "backup"], ["storage", "disk"]]),
-        "nihility-customisation": !compositor.available ? [] : [["look", "drop"], ["windows", "columns"], ["rules", "rule"], ["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]].concat(screens.available ? [["screens", "screens"]] : [], [["motion", "motion"], ["iconset", "folder"], ["looks", "image"]], templates.shell ? [["matugen", "palette"]] : []),
+        "nihility-customisation": !compositor.available ? [] : stylePages.concat(compositorPages),
         "nihility-gaming": [["protons", "package"], ["presets", "rocket"], ["games", "game"], ["variables", "settings"], ["shaders", "chip"], ["recap", "star"]]
     })[app.id]
+    // The two parts of Nihility Customisation: the colors and the drawings, then how Niri or Umbriel works.
+    readonly property var stylePages: [["look", "drop"]].concat(templates.shell ? [["matugen", "palette"]] : [], [["iconset", "folder"], ["pointer", "pointer"], ["looks", "image"]])
+    readonly property var compositorPages: [["windows", "columns"], ["rules", "rule"], ["motion", "motion"]].concat(screens.available ? [["screens", "screens"]] : [], [["input", "mouse"], ["shortcuts", "keyboard"], ["startup", "rocket"]])
     readonly property var systemPages: inStore ? [["services", "power"], ["desktops", "desktop"]] : []
     function has(name) { return pagesHere.concat(systemPages).some(entry => entry[0] === name); }
 
@@ -38,7 +41,7 @@ ApplicationWindow {
     property bool spread: false // and it opens over the page
     readonly property bool slim: small && !spread
     onNarrowChanged: spread = false
-    readonly property var tuned: ["look", "windows", "input"] // the pages of settings of Niri or Umbriel
+    readonly property var tuned: ["look", "windows", "pointer", "input"] // the pages of settings of Niri or Umbriel
 
     // On a small screen, room is left for the bar. Never below the minimum: without a screen, its size is 0.
     width: Math.max(minimumWidth, Math.min(1280, Screen.width - 40))
@@ -442,10 +445,13 @@ ApplicationWindow {
                     width: parent.width
                     spacing: 14
                     Column {
+                        visible: !window.inCustomisation
                         width: parent.width
                         spacing: 4
-                        Repeater { model: window.pagesHere; NavItem { required property var modelData; page: modelData[0]; symbol: modelData[1] } }
+                        Repeater { model: window.inCustomisation ? [] : window.pagesHere; NavItem { required property var modelData; page: modelData[0]; symbol: modelData[1] } }
                     }
+                    Section { visible: window.has("look"); name: "style"; pages: visible ? window.stylePages : [] }
+                    Section { visible: window.has("look"); name: "compositor"; label: Tr.t("section-compositor").arg(compositor.name); pages: visible ? window.compositorPages : [] }
                     Section { visible: window.inStore; name: "system"; pages: window.systemPages }
                     // Always the last one.
                     Section {

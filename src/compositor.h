@@ -60,6 +60,7 @@ public:
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void refreshWindows();
+    Q_INVOKABLE void refreshPointers(); // after a new theme
     Q_INVOKABLE void set(const QString &id, const QVariant &value);
     Q_INVOKABLE void setAll(const QVariantMap &values);
     // What makes a look: the spaces, the blur, the animations, the pointer. The colors are not there, they follow the wallpaper.

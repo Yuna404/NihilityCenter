@@ -268,6 +268,18 @@ void Compositor::refresh()
     }));
 }
 
+void Compositor::refreshPointers()
+{
+    QVariantList settings = m_pages[u"pointer"_s].toList();
+    for (QVariant &setting : settings)
+        if (QVariantMap about = setting.toMap(); about[u"id"_s] == "cursorTheme"_L1) {
+            about[u"choices"_s] = PointerImages::themes();
+            setting = about;
+        }
+    m_pages[u"pointer"_s] = settings;
+    emit loaded();
+}
+
 void Compositor::refreshWindows()
 {
     if (!available())
@@ -469,11 +481,11 @@ void Compositor::setAll(const QVariantMap &values)
 QVariantList Compositor::lookSettings() const
 {
     QVariantList list;
-    for (const auto page : { "look"_L1, "motion"_L1, "input"_L1 })
+    for (const auto page : { "look"_L1, "motion"_L1, "pointer"_L1 })
         for (const QVariant &setting : m_pages.value(page).toList()) {
             const QVariantMap about = setting.toMap();
             const QString id = about[u"id"_s].toString();
-            if (about[u"type"_s] != "color"_L1 && (page != "input"_L1 || id == "cursorTheme"_L1 || id == "cursorSize"_L1))
+            if (about[u"type"_s] != "color"_L1 && id != "cursorTyping"_L1)
                 list << about;
         }
     return list;

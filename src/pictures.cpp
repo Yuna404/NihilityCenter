@@ -53,20 +53,20 @@ QImage read(QByteArray data)
         image = image.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 
     qint64 seen = 0;
-    qint64 light = 0;
+    qint64 black = 0;
     for (int y = 0; y < image.height(); ++y) {
         const auto *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
         for (int x = 0; x < image.width(); ++x)
             if (qAlpha(line[x]) > 127) {
                 ++seen;
-                light += qGray(line[x]);
+                black += qGray(line[x]) < 45;
             }
     }
     const qint64 all = qint64(image.width()) * image.height();
     if (seen * 50 < all)
         return {};
-    // A black drawing without a background disappears on a dark card.
-    if (seen * 10 < all * 9 && light / seen < 45) {
+    // A drawing that is mostly black, without a background, disappears on a dark card.
+    if (seen * 10 < all * 9 && black * 2 > seen) {
         QImage tile(side, side, QImage::Format_ARGB32);
         tile.fill(Qt::transparent);
         QPainter painter(&tile);
@@ -108,8 +108,10 @@ QStringList spellings(const QString &name)
 Pictures::Pictures(const Store *store, QObject *parent)
     : QObject(parent)
     , m_store(store)
-    , m_folder(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/flakes/"_s)
+    , m_folder(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/pictures/"_s)
 {
+    // Some of the old ones are black on a dark card.
+    removeFolder(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/flakes"_s);
     m_network.setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
     // The results of the searches are kept too: only the last ones stay.
     const QFileInfoList files = QDir(m_folder).entryInfoList(QDir::Files, QDir::Time);
@@ -214,6 +216,10 @@ QString Pictures::product(const QString &key, const QStringList &names, const QS
     auto task = std::make_shared<Search>();
     task->id = id;
     task->file = file;
+    // The list can give the picture itself.
+    static const QRegularExpression drawing(u"\\.(png|svg)$"_s);
+    if (homepage.contains(drawing))
+        task->links << QUrl(homepage);
     task->steps << [this, task = std::weak_ptr(task), plain] { collections(task.lock(), plain); } << [this, task = std::weak_ptr(task), names] {
         // The names of Flathub are written with their capitals there.
         static const QRegularExpression safe(u"^[A-Za-z0-9][A-Za-z0-9._-]*$"_s);
@@ -222,7 +228,8 @@ QString Pictures::product(const QString &key, const QStringList &names, const QS
                 task.lock()->links << QUrl(u"https://raw.githubusercontent.com/PapirusDevelopmentTeam/papirus-icon-theme/master/Papirus/64x64/apps/"_s + name + u".svg"_s);
         next(task.lock());
     };
-    this->homepage(task, homepage, {}, key.section(u'-', 1));
+    if (task->links.isEmpty())
+        this->homepage(task, homepage, {}, key.section(u'-', 1));
     QMetaObject::invokeMethod(this, [this, task] { next(task); }, Qt::QueuedConnection);
     return {};
 }

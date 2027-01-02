@@ -60,6 +60,8 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void acknowledge();
+    // What its author wrote about a version.
+    Q_INVOKABLE QString notes(const QString &family, const QString &tag) const;
     // How many games of Steam were set on this one.
     Q_INVOKABLE int users(const QString &folder) const;
     Q_INVOKABLE void remove(const QString &folder);

@@ -2,6 +2,7 @@
 
 #include "configtext.h"
 #include "desktop.h"
+#include "markdown.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -61,7 +62,8 @@ QString simple(const QString &name)
 // The installed applications, by all the names they have, with their icon.
 QHash<QString, QString> installed()
 {
-    QHash<QString, QString> found;
+    // The surest names first: its file, then what it says, then its program.
+    QList<std::pair<QString, QString>> names[3];
     for (const QString &folder : QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation))
         for (const QString &file : QDir(folder).entryList({ u"*.desktop"_s }, QDir::Files)) {
             const QMap<QString, QString> entry = readDesktop(folder + u'/' + file);
@@ -69,11 +71,19 @@ QHash<QString, QString> installed()
                 continue;
             const QString id = file.chopped(8);
             const QString icon = entry.value(u"Icon"_s, id);
-            const QString program = QFileInfo(entry.value(u"Exec"_s).section(u' ', 0, 0).remove(u'"')).fileName();
-            for (const QString &name : { id, id.section(u'.', -1), entry.value(u"Name"_s), entry.value(u"StartupWMClass"_s), program })
-                if (const QString text = simple(name); !text.isEmpty() && !found.contains(text) && name != "flatpak"_L1 && name != "env"_L1)
-                    found.insert(text, icon);
+            const QString command = entry.value(u"Exec"_s);
+            names[0].emplaceBack(id, icon);
+            for (const QString &name : { id.section(u'.', -1), entry.value(u"Name"_s), entry.value(u"StartupWMClass"_s) })
+                names[1].emplaceBack(name, icon);
+            // "steam steam://rungameid/1": the shortcut of a game is not its launcher.
+            if (const QString program = QFileInfo(command.section(u' ', 0, 0).remove(u'"')).fileName(); program != "flatpak"_L1 && program != "env"_L1 && !command.contains("://"_L1))
+                names[2].emplaceBack(program, icon);
         }
+    QHash<QString, QString> found;
+    for (const auto &list : names)
+        for (const auto &[name, icon] : list)
+            if (const QString text = simple(name); !text.isEmpty() && !found.contains(text))
+                found.insert(text, icon);
     return found;
 }
 
@@ -446,19 +456,8 @@ QString Templates::scripts(const QString &key) const
 
 QString Templates::help(const QString &key) const
 {
-    QString text = ConfigText::readText(m_known.value(key).folder + u"/README.md"_s);
-    static const QRegularExpression extra(u"^#[^\\n]*\\n|!\\[[^\\]]*\\]\\([^)]*\\)|<[^>\\n]+>"_s);
-    static const QRegularExpression link(u"\\[([^\\]]*)\\]\\([^)]*\\)"_s);
-    // Smaller titles, and no links: the page has its own button for GitHub
-    QStringList lines = text.remove(extra).replace(link, u"\\1"_s).split(u'\n');
-    bool code = false;
-    for (QString &line : lines) {
-        if (line.trimmed().startsWith("```"_L1))
-            code = !code;
-        else if (!code && line.startsWith(u'#'))
-            line = u"#### "_s + line.mid(line.indexOf(u' ') + 1);
-    }
-    return lines.join(u'\n').trimmed();
+    static const QRegularExpression title(u"^#[^\\n]*\\n"_s); // the window has its own, and a button for GitHub
+    return plainMarkdown(ConfigText::readText(m_known.value(key).folder + u"/README.md"_s).remove(title));
 }
 
 QString Templates::page(const QString &key) const

@@ -35,8 +35,9 @@ qt_add_executable(nihility-center
   src/compositor.cpp src/compositor.h
   src/icons.cpp src/icons.h
   src/iconthemes.cpp src/iconthemes.h src/folderpaint.cpp src/folderpaint.h
+  src/pointers.cpp src/pointers.h
   src/looks.cpp src/looks.h
-  src/templatefile.cpp src/templatefile.h
+  src/templatefile.cpp src/templatefile.h src/markdown.h
   src/templates.cpp src/templates.h
   src/nixerror.cpp src/nixerror.h
   src/report.cpp src/report.h
@@ -99,6 +100,10 @@ if(BUILD_TESTING)
   qt_add_executable(test-looks tests/looks.cpp src/looks.cpp src/looks.h src/iconthemes.cpp src/iconthemes.h src/folderpaint.cpp src/folderpaint.h src/icons.cpp src/icons.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-looks PRIVATE Qt6::Test Qt6::Quick Qt6::Svg Qt6::Concurrent)
   add_test(NAME looks COMMAND test-looks)
+  qt_add_executable(test-pointers tests/pointers.cpp src/pointers.cpp src/pointers.h src/icons.cpp src/icons.h)
+  target_link_libraries(test-pointers PRIVATE Qt6::Test Qt6::Quick Qt6::Concurrent ZLIB::ZLIB)
+  add_test(NAME pointers COMMAND test-pointers)
+  set_tests_properties(pointers PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
   qt_add_executable(test-templates tests/templates.cpp src/templates.cpp src/templates.h src/templatefile.cpp src/templatefile.h src/configtext.cpp src/configtext.h)
   target_link_libraries(test-templates PRIVATE Qt6::Test Qt6::Network Qt6::Concurrent)
   add_test(NAME templates COMMAND test-templates)

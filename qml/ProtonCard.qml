@@ -13,6 +13,7 @@ Rectangle {
     property string channel: "stable"
     property string build: "standard"
     signal removeAsked(string folder)
+    signal notesAsked(var version)
 
     readonly property var versions: family.versions ?? []
     readonly property bool channels: versions.some(version => version.preview)
@@ -86,6 +87,7 @@ Rectangle {
                     Accessible.name: text + " " + Tr.t("pr-" + card.family.id)
                     onClicked: protons.follow(card.family.id, card.channel, card.build)
                 }
+                PushButton { visible: card.newest !== null; kind: "soft"; text: Tr.t("prNotes"); Accessible.name: text + " " + Tr.t("pr-" + card.family.id); onClicked: card.notesAsked(card.newest) }
                 PushButton {
                     id: toggle
                     visible: card.versions.length > 0 || (card.family.own ?? []).length > 0

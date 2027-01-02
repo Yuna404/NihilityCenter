@@ -139,6 +139,11 @@ Application::Application(const Setup &setup, const Member &self, QObject *parent
     m_tray.setIcon(icon);
     m_tray.setToolTip(m_self.name);
     m_tray.setContextMenu(&m_menu);
+    // The new one is used at once.
+    connect(&m_pointers, &Pointers::finished, this, [this](const QStringList &themes) {
+        m_compositor.set(u"cursorTheme"_s, themes.first());
+        m_compositor.refreshPointers();
+    });
     connect(&m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger)
             toggle();
@@ -266,6 +271,7 @@ void Application::open(const QString &page)
         { u"services"_s, QVariant::fromValue<QObject *>(&m_services) },
         { u"screens"_s, QVariant::fromValue<QObject *>(&m_screens) },
         { u"compositor"_s, QVariant::fromValue<QObject *>(&m_compositor) },
+        { u"windowsPointers"_s, QVariant::fromValue<QObject *>(&m_pointers) },
         { u"templates"_s, QVariant::fromValue<QObject *>(&m_templates) },
         { u"iconThemes"_s, QVariant::fromValue<QObject *>(&m_iconThemes) },
         { u"looks"_s, QVariant::fromValue<QObject *>(&m_looks) },

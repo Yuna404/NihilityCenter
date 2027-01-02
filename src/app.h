@@ -14,6 +14,7 @@
 #include "leftovers.h"
 #include "news.h"
 #include "permissions.h"
+#include "pointers.h"
 #include "pictures.h"
 #include "protons.h"
 #include "report.h"
@@ -117,6 +118,7 @@ private:
     Screens m_screens;
     Compositor m_compositor;
     Templates m_templates;
+    Pointers m_pointers;
     IconThemes m_iconThemes { m_templates.shell() };
     Looks m_looks { m_templates.shell(), { m_compositor.name(), [this] { return m_compositor.look(); }, [this](const QVariantMap &values, bool foreign) { return m_compositor.wear(values, foreign); } } };
     Updates m_updates;

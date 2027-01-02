@@ -55,5 +55,28 @@ Column {
             }
         }
     }
+    Setting {
+        name: Tr.t("pointerAdd")
+        note: Tr.t("pointerAddText")
+        Row {
+            spacing: 10
+            PushButton { kind: "soft"; enabled: !windowsPointers.busy; text: Tr.t(windowsPointers.busy ? "pointerBusy" : "pointerZip"); onClicked: chooser.source = "FilePicker.qml" }
+            PushButton { kind: "soft"; enabled: !windowsPointers.busy; text: Tr.t("pointerFolder"); onClicked: chooser.source = "FolderPicker.qml" }
+        }
+    }
+    Note { visible: windowsPointers.added.length > 0; good: true; title: Tr.t("pointerAdded").arg(windowsPointers.added.join(", ")); text: Tr.t("pointerAddedText"); PushButton { kind: "soft"; text: Tr.t("prOk"); onClicked: windowsPointers.acknowledge() } }
+    Note { visible: windowsPointers.problem !== ""; text: windowsPointers.problem ? Tr.t("pointerProblem-" + windowsPointers.problem) : ""; PushButton { kind: "soft"; text: Tr.t("prOk"); onClicked: windowsPointers.acknowledge() } }
+    Loader {
+        id: chooser
+        function done(address) { source = ""; if (address) windowsPointers.add(address); }
+        visible: false
+        onLoaded: {
+            item.title = Tr.t("pointerAdd");
+            if (source.toString().endsWith("FilePicker.qml"))
+                item.nameFilters = ["Zip (*.zip *.ZIP)", "* (*)"];
+            item.open();
+        }
+        Connections { target: chooser.item; function onPicked(address) { chooser.done(address.toString()); } function onClosed() { chooser.done(""); } }
+    }
     PushButton { visible: root.list.length > grid.columns * 3; kind: "soft"; text: root.all ? Tr.t("pointerLess") : Tr.t("pointerAll").arg(root.list.length); onClicked: root.all = !root.all }
 }

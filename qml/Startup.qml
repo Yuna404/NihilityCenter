@@ -7,10 +7,10 @@ TunePage {
     title: Tr.t("startup")
     text: Tr.t("startupText").arg(compositor.name)
 
-    // An application by its command, or by its program: "steam -silent" is Steam.
+    // An application by its command, or by its program: "steam -silent" is Steam, not one of its games.
     function known(command) {
         const program = text => text.split(" ").find(word => word !== "env" && !word.includes("="))?.split("/").pop();
-        return compositor.apps.find(app => app.command === command) ?? compositor.apps.find(app => !app.command.includes("flatpak run") && program(app.command) === program(command));
+        return compositor.apps.find(app => app.command === command) ?? compositor.apps.find(app => !/flatpak run|:\/\//.test(app.command) && program(app.command) === program(command));
     }
 
     component Line: Item {
