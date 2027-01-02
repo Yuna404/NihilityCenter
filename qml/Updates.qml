@@ -268,7 +268,7 @@ Flickable {
             contentHeight: output.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { }
-            TextEdit { id: output; width: screen.width - 12; readOnly: true; selectByMouse: true; color: terminal.ink; selectionColor: theme.colors.accent; selectedTextColor: theme.colors.onAccent; font.family: "monospace"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.RichText }
+            TextEdit { id: output; ContextMenu.onRequested: place => EditMenu.show(output, place); width: screen.width - 12; readOnly: true; selectByMouse: true; color: terminal.ink; selectionColor: theme.colors.accent; selectedTextColor: theme.colors.onAccent; font.family: "monospace"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.RichText }
         }
     }
 }

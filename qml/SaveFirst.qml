@@ -68,6 +68,8 @@ Sheet {
         Text { width: parent.width; text: root.about ? root.about.text + "\n\n" + Tr.t("versionSave") : Tr.t(root.action ? "saveFirstText" : "saveNewText"); color: theme.quiet; font.pixelSize: 14; lineHeight: 1.15; wrapMode: Text.WordWrap }
         TextField {
             id: name
+            ContextMenu.menu: null
+            ContextMenu.onRequested: place => EditMenu.show(name, place)
             width: parent.width
             height: 44
             leftPadding: 18

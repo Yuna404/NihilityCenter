@@ -88,6 +88,8 @@ Flickable {
                     spacing: 10
                     TextField {
                         id: link
+                        ContextMenu.menu: null
+                        ContextMenu.onRequested: place => EditMenu.show(link, place)
                         width: parent.width >= 560 ? parent.width - install.width - choose.width - 20 : parent.width
                         height: 40
                         leftPadding: 18

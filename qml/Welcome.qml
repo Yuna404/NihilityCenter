@@ -44,6 +44,7 @@ Rectangle {
         color: theme.colors.sidebar
         TextEdit {
             id: code
+            ContextMenu.onRequested: place => EditMenu.show(code, place)
             anchors { left: parent.left; right: copyButton.left; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 10 }
             text: snippet.text
             readOnly: true

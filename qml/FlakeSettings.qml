@@ -176,6 +176,8 @@ Popup {
             height: 40
             TextField {
                 id: filter
+                ContextMenu.menu: null
+                ContextMenu.onRequested: place => EditMenu.show(filter, place)
                 anchors { left: parent.left; right: changedOnly.left; rightMargin: 10 }
                 height: 40
                 leftPadding: 18
@@ -313,6 +315,8 @@ Popup {
                     id: entry
                     TextField {
                         id: input
+                        ContextMenu.menu: null
+                        ContextMenu.onRequested: place => EditMenu.show(input, place)
                         readonly property bool number: row.modelData.type === "number"
                         width: 190
                         height: 36

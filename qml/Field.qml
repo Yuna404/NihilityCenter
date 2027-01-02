@@ -4,6 +4,8 @@ import QtQuick.Controls.Basic
 // One line of text. "accepted" and "editingFinished" say when it is done.
 TextField {
     id: root
+    ContextMenu.menu: null
+    ContextMenu.onRequested: place => EditMenu.show(root, place)
     property bool finder: false // the search of its page: Ctrl+F goes there, Escape empties it
     implicitWidth: 230
     implicitHeight: 38

@@ -359,6 +359,8 @@ Item {
                 height: 40
                 TextField {
                     id: field
+                    ContextMenu.menu: null
+                    ContextMenu.onRequested: place => EditMenu.show(field, place)
                     anchors { left: parent.left; right: start.left; rightMargin: 10 }
                     height: 40
                     leftPadding: 18

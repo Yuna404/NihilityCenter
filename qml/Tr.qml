@@ -1950,6 +1950,8 @@ QtObject {
         "addAndInstall": ["Add and install", "Ajouter et installer"],
         "openStore": ["Open Nihility Center", "Ouvrir Nihility Center"],
         "copy": ["Copy", "Copier"],
+        "cut": ["Cut", "Couper"],
+        "paste": ["Paste", "Coller"],
         "copied": ["Copied", "Copié"],
         "checkAgain": ["Check again", "Vérifier à nouveau"],
         "manualInput": ["1. In flake.nix, with the other inputs:", "1. Dans flake.nix, avec les autres inputs :"],

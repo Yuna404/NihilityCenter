@@ -378,6 +378,8 @@ ApplicationWindow {
 
             TextField {
                 id: search
+                ContextMenu.menu: null
+                ContextMenu.onRequested: place => EditMenu.show(search, place)
                 width: Math.min(520, rebuild.x - 14)
                 // The line keeps its height in Nihility Center, for the button on the right.
                 height: window.light ? 0 : 42

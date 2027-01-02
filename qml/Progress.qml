@@ -169,6 +169,8 @@ Rectangle {
                 Behavior on opacity { NumberAnimation { duration: Motion.slow } }
                 TextField {
                     id: password
+                    ContextMenu.menu: null
+                    ContextMenu.onRequested: place => EditMenu.show(password, place)
                     width: parent.width
                     height: 44
                     leftPadding: 18
@@ -215,7 +217,7 @@ Rectangle {
                     contentHeight: logText.implicitHeight
                     onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
                     ScrollBar.vertical: ScrollBar { }
-                    TextEdit { id: logText; width: logView.width; text: root.showLog ? store.log : ""; readOnly: true; selectByMouse: true; color: theme.colors.textMuted; font.family: "monospace"; font.pixelSize: 11; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.PlainText }
+                    TextEdit { id: logText; ContextMenu.onRequested: place => EditMenu.show(logText, place); width: logView.width; text: root.showLog ? store.log : ""; readOnly: true; selectByMouse: true; color: theme.colors.textMuted; font.family: "monospace"; font.pixelSize: 11; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.PlainText }
                 }
             }
             Item {
