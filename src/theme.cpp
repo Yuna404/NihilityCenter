@@ -263,6 +263,12 @@ void Theme::load()
     for (auto it = own.begin(); it != own.end(); ++it)
         if (m_matugen.contains(it.key()) && QColor::isValidColorName(it->toString()))
             m_matugen[it.key()] = it->toString();
+    // Under the pointer: the accent, a little closer to the text. The one of matugen can hide the words of a button.
+    const QColor accent(m_matugen[u"accent"_s].toString());
+    const QColor text(m_matugen[u"text"_s].toString());
+    const auto closer = [](float from, float to) { return from + (to - from) * 0.15F; };
+    if (!own.isEmpty())
+        m_matugen[u"accentHover"_s] = QColor::fromRgbF(closer(accent.redF(), text.redF()), closer(accent.greenF(), text.greenF()), closer(accent.blueF(), text.blueF())).name();
 
     m_hero = { u"#160a2b"_s, u"#4a1a80"_s, u"#b3173f"_s };
     if (choice() == "matugen"_L1) {
